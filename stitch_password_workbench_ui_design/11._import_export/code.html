@@ -1,0 +1,474 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Import &amp; Export — Password Workbench</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-navy': '#243B53',
+        'on-deep-navy': '#FFFFFF',
+        'primary-blue': '#356AE6',
+        'light-blue': '#EAF1FF',
+        'on-light-blue': '#1E3A8A',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'danger': '#DC2626',
+        'on-danger': '#FFFFFF',
+        'danger-container': '#FEE2E2',
+        'on-danger-container': '#7F1D1D',
+        'light-primary': '#356AE6',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#EAF1FF',
+        'light-on-primary-container': '#1E3A8A',
+        'light-app-bg': '#F5F7FA',
+        'light-surface': '#FFFFFF',
+        'light-sidebar': '#F0F3F7',
+        'light-surface-subtle': '#F8FAFC',
+        'light-on-surface': '#1F2937',
+        'light-on-surface-secondary': '#667085',
+        'light-on-surface-muted': '#6B7280',
+        'light-outline': '#E4E7EC',
+        'light-outline-strong': '#D0D5DD',
+        'dark-primary': '#608BFF',
+        'dark-on-primary': '#00174A',
+        'dark-primary-container': '#1A324A',
+        'dark-on-primary-container': '#D0E4FF',
+        'dark-app-bg': '#111C2D',
+        'dark-surface': '#172234',
+        'dark-sidebar': '#0E1726',
+        'dark-surface-subtle': '#1E2A3D',
+        'dark-on-surface': '#F3F4F6',
+        'dark-on-surface-secondary': '#9CA3AF',
+        'dark-on-surface-muted': '#9CA3AF',
+        'dark-outline': '#273143',
+        'dark-outline-strong': '#3D475A',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        'sidebar': '240px',
+        'titlebar': '36px',
+      },
+      fontFamily: {
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'page-title': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'section-title': ['18px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'card-title': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '180ms',
+        'surface-exit': '120ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-app-bg text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col bg-light-app-bg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Windows 11 Desktop Title Bar -->
+    <header class="h-titlebar bg-light-sidebar border-b border-light-outline flex items-center justify-between px-md select-none shrink-0">
+      <div class="flex items-center gap-sm">
+        <div class="w-5 h-5 rounded-sm bg-deep-navy flex items-center justify-center" aria-hidden="true">
+          <svg class="w-3.5 h-3.5 text-on-deep-navy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+            <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+          </svg>
+        </div>
+        <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Password Workbench</span>
+        <span class="font-mono text-mono-sm text-deep-navy" data-design-text-token="mono-sm">· PersonalVault.pwb · Import &amp; Export</span>
+      </div>
+      <div class="flex items-center">
+        <button type="button" aria-label="Minimize window" class="w-9 h-titlebar inline-flex items-center justify-center text-light-on-surface-secondary hover:bg-light-outline">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">remove</span>
+        </button>
+        <button type="button" aria-label="Maximize window" class="w-9 h-titlebar inline-flex items-center justify-center text-light-on-surface-secondary hover:bg-light-outline">
+          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">crop_square</span>
+        </button>
+        <button type="button" aria-label="Close window" class="w-9 h-titlebar inline-flex items-center justify-center text-light-on-surface-secondary hover:bg-danger hover:text-on-danger">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="flex-1 flex min-w-0">
+
+      <!-- Left Navigation Sidebar -->
+      <aside class="w-sidebar shrink-0 bg-light-sidebar border-r border-light-outline flex flex-col justify-between p-lg">
+        <div class="flex flex-col gap-xl">
+          <!-- Vault Brand -->
+          <div class="flex items-center gap-sm px-sm">
+            <div class="w-8 h-8 rounded bg-deep-navy text-on-deep-navy flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">shield_lock</span>
+            </div>
+            <div class="min-w-0">
+              <p class="font-label text-label-md text-light-on-surface truncate" data-design-text-token="label-md">Personal Vault</p>
+              <p class="font-label text-label-sm text-success flex items-center gap-xs" data-design-text-token="label-sm">
+                <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+                Unlocked · Local
+              </p>
+            </div>
+          </div>
+
+          <!-- Primary Navigation -->
+          <nav aria-label="Vault navigation" class="flex flex-col gap-xs">
+            <a href="../main-dashboard/MainDashboard.html" class="flex items-center justify-between h-9 px-md rounded text-light-on-surface hover:bg-light-outline/60 transition-colors">
+              <span class="flex items-center gap-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">apps</span>
+                <span class="font-label text-label-md" data-design-text-token="label-md">All Websites</span>
+              </span>
+              <span class="font-label text-label-sm text-deep-navy tabular-nums" data-design-text-token="label-sm">42</span>
+            </a>
+            <a href="#favorites" class="flex items-center justify-between h-9 px-md rounded text-light-on-surface hover:bg-light-outline/60 transition-colors">
+              <span class="flex items-center gap-sm">
+                <span class="material-symbols-outlined text-[18px] text-warning" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">star</span>
+                <span class="font-label text-label-md" data-design-text-token="label-md">Favorites</span>
+              </span>
+              <span class="font-label text-label-sm text-deep-navy tabular-nums" data-design-text-token="label-sm">6</span>
+            </a>
+            <a href="#recent" class="flex items-center justify-between h-9 px-md rounded text-light-on-surface hover:bg-light-outline/60 transition-colors">
+              <span class="flex items-center gap-sm">
+                <span class="material-symbols-outlined text-[18px] text-light-on-surface-secondary" aria-hidden="true">history</span>
+                <span class="font-label text-label-md" data-design-text-token="label-md">Recently Used</span>
+              </span>
+              <span class="font-label text-label-sm text-deep-navy tabular-nums" data-design-text-token="label-sm">5</span>
+            </a>
+          </nav>
+
+          <!-- Categories -->
+          <div class="flex flex-col gap-xs">
+            <span class="px-md font-label text-label-sm text-deep-navy" data-design-text-token="label-sm">Categories</span>
+            <nav aria-label="Categories" class="flex flex-col gap-xs">
+              <a href="#cat-office" class="flex items-center justify-between h-8 px-md rounded text-light-on-surface hover:bg-light-outline/60">
+                <span class="font-body text-body-sm" data-design-text-token="body-sm">Office</span>
+                <span class="font-label text-label-sm text-deep-navy tabular-nums" data-design-text-token="label-sm">8</span>
+              </a>
+              <a href="#cat-finance" class="flex items-center justify-between h-8 px-md rounded text-light-on-surface hover:bg-light-outline/60">
+                <span class="font-body text-body-sm" data-design-text-token="body-sm">Finance</span>
+                <span class="font-label text-label-sm text-deep-navy tabular-nums" data-design-text-token="label-sm">5</span>
+              </a>
+              <a href="#cat-cs" class="flex items-center justify-between h-8 px-md rounded text-light-on-surface hover:bg-light-outline/60">
+                <span class="font-body text-body-sm" data-design-text-token="body-sm">Customer Service</span>
+                <span class="font-label text-label-sm text-deep-navy tabular-nums" data-design-text-token="label-sm">4</span>
+              </a>
+              <a href="#cat-ops" class="flex items-center justify-between h-8 px-md rounded text-light-on-surface hover:bg-light-outline/60">
+                <span class="font-body text-body-sm" data-design-text-token="body-sm">Operations</span>
+                <span class="font-label text-label-sm text-deep-navy tabular-nums" data-design-text-token="label-sm">6</span>
+              </a>
+              <a href="#cat-dev" class="flex items-center justify-between h-8 px-md rounded text-light-on-surface hover:bg-light-outline/60">
+                <span class="font-body text-body-sm" data-design-text-token="body-sm">Development</span>
+                <span class="font-label text-label-sm text-deep-navy tabular-nums" data-design-text-token="label-sm">11</span>
+              </a>
+              <a href="#cat-email" class="flex items-center justify-between h-8 px-md rounded text-light-on-surface hover:bg-light-outline/60">
+                <span class="font-body text-body-sm" data-design-text-token="body-sm">Email</span>
+                <span class="font-label text-label-sm text-deep-navy tabular-nums" data-design-text-token="label-sm">4</span>
+              </a>
+              <a href="#cat-other" class="flex items-center justify-between h-8 px-md rounded text-light-on-surface hover:bg-light-outline/60">
+                <span class="font-body text-body-sm" data-design-text-token="body-sm">Other</span>
+                <span class="font-label text-label-sm text-deep-navy tabular-nums" data-design-text-token="label-sm">4</span>
+              </a>
+            </nav>
+          </div>
+        </div>
+
+        <!-- Bottom System & Lock Controls -->
+        <div class="flex flex-col gap-sm pt-lg border-t border-light-outline">
+          <a href="../import-export/ImportExport.html" class="flex items-center gap-sm h-8 px-md rounded bg-light-primary-container text-light-on-primary-container">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">import_export</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Import &amp; Export</span>
+          </a>
+          <a href="../settings/Settings.html" class="flex items-center gap-sm h-8 px-md rounded text-light-on-surface hover:bg-light-outline/60">
+            <span class="material-symbols-outlined text-[18px] text-light-on-surface-secondary" aria-hidden="true">settings</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Settings</span>
+          </a>
+          <a href="../locked-vault/LockedVault.html" class="mt-xs flex items-center justify-center gap-sm h-9 px-md rounded bg-light-surface border border-light-outline-strong text-light-on-surface hover:bg-danger-container hover:text-on-danger-container transition-colors">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">lock</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Lock Vault</span>
+          </a>
+        </div>
+      </aside>
+
+      <!-- Main Import & Export Content -->
+      <main class="flex-1 min-w-0 p-2xl">
+        <div class="max-w-5xl mx-auto flex flex-col gap-xl">
+
+          <div class="pb-lg border-b border-light-outline">
+            <h1 class="font-title text-page-title text-light-on-surface" data-design-text-token="page-title">Import &amp; Export</h1>
+            <p class="font-body text-body-sm text-light-on-surface-secondary" data-design-text-token="body-sm">Create encrypted local backups or migrate websites and accounts from another local vault file.</p>
+          </div>
+
+          <!-- Two-Column Migration Workspace: Export + Import -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-xl items-start">
+
+            <!-- EXPORT PANEL -->
+            <section class="bg-light-surface border border-light-outline rounded-md p-xl flex flex-col gap-lg">
+              <div class="flex items-center gap-sm">
+                <div class="w-9 h-9 rounded bg-light-primary-container text-light-primary flex items-center justify-center">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">upload_file</span>
+                </div>
+                <div>
+                  <h2 class="font-title text-section-title text-light-on-surface" data-design-text-token="section-title">Export Vault</h2>
+                  <p class="font-body text-body-sm text-light-on-surface-secondary" data-design-text-token="body-sm">Save an encrypted archive to your local drive.</p>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-xs">
+                <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Export Mode</span>
+                <div class="grid grid-cols-2 gap-sm">
+                  <label class="cursor-pointer">
+                    <input type="radio" name="export-mode" checked class="sr-only peer">
+                    <span class="flex items-center justify-center h-9 px-sm rounded border border-light-outline-strong bg-light-surface font-label text-label-sm text-light-on-surface peer-checked:border-light-primary peer-checked:bg-light-primary-container peer-checked:text-light-on-primary-container" data-design-text-token="label-sm">Password-Protected File</span>
+                  </label>
+                  <label class="cursor-pointer">
+                    <input type="radio" name="export-mode" class="sr-only peer">
+                    <span class="flex items-center justify-center h-9 px-sm rounded border border-light-outline-strong bg-light-surface font-label text-label-sm text-light-on-surface peer-checked:border-light-primary peer-checked:bg-light-primary-container peer-checked:text-light-on-primary-container" data-design-text-token="label-sm">Export Entire Vault</span>
+                  </label>
+                </div>
+              </div>
+
+              <label class="flex flex-col gap-xs">
+                <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Choose Export Password <span class="text-danger">*</span></span>
+                <input type="password" value="ExportKey#2026!" class="h-10 px-md rounded border border-light-outline-strong bg-light-surface font-mono text-mono-md text-light-on-surface">
+              </label>
+
+              <label class="flex flex-col gap-xs">
+                <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Confirm Export Password <span class="text-danger">*</span></span>
+                <input type="password" value="ExportKey#2026!" class="h-10 px-md rounded border border-light-outline-strong bg-light-surface font-mono text-mono-md text-light-on-surface">
+              </label>
+
+              <div class="flex flex-col gap-xs">
+                <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Local Save Location</span>
+                <div class="flex items-center gap-sm">
+                  <input type="text" readonly value="D:\USB_Backups\PersonalVault_2026-12-17.pwbx" class="flex-1 h-10 px-md rounded border border-light-outline-strong bg-light-surface-subtle font-mono text-mono-sm text-light-on-surface">
+                  <button type="button" class="h-10 px-md rounded bg-light-surface border border-light-outline-strong text-light-on-surface hover:bg-light-sidebar font-label text-label-sm">Browse</button>
+                </div>
+              </div>
+
+              <!-- Security Warning -->
+              <div class="bg-warning-container border border-warning rounded p-md flex items-start gap-sm">
+                <span class="material-symbols-outlined text-[18px] text-warning shrink-0 mt-0.5" aria-hidden="true">warning</span>
+                <p class="font-body text-body-sm text-on-warning-container text-pretty" data-design-text-token="body-sm">
+                  Exported files contain sensitive information even when encrypted. Do not place them in public or untrusted shared folders.
+                </p>
+              </div>
+
+              <div id="export-toast" hidden role="status" class="bg-success-container border border-success rounded p-md flex items-center justify-between gap-sm">
+                <span class="inline-flex items-center gap-xs font-label text-label-sm text-on-success-container" data-design-text-token="label-sm">
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+                  Encrypted vault exported locally.
+                </span>
+                <button type="button" onclick="this.parentElement.setAttribute(&#39;hidden&#39;,&#39;&#39;)" class="font-label text-label-sm text-on-success-container hover:underline">Dismiss</button>
+              </div>
+
+              <button id="export-btn" type="button" onclick="runExport()" class="w-full inline-flex items-center justify-center gap-sm h-10 px-lg rounded bg-light-primary text-light-on-primary hover:bg-deep-navy font-label text-label-md">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
+                <span id="export-btn-text" data-design-text-token="label-md">Export Encrypted Vault</span>
+              </button>
+            </section>
+
+            <!-- IMPORT PANEL -->
+            <section class="bg-light-surface border border-light-outline rounded-md p-xl flex flex-col gap-lg">
+              <div class="flex items-center gap-sm">
+                <div class="w-9 h-9 rounded bg-light-sidebar text-deep-navy flex items-center justify-center">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">file_open</span>
+                </div>
+                <div>
+                  <h2 class="font-title text-section-title text-light-on-surface" data-design-text-token="section-title">Import Vault</h2>
+                  <p class="font-body text-body-sm text-light-on-surface-secondary" data-design-text-token="body-sm">Validate and merge or replace from a local backup file.</p>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-xs">
+                <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Select Local Vault File</span>
+                <div class="flex items-center gap-sm">
+                  <input type="text" readonly value="D:\USB_Backups\WorkOps_Backup.pwbx" class="flex-1 h-10 px-md rounded border border-light-outline-strong bg-light-surface-subtle font-mono text-mono-sm text-light-on-surface">
+                  <button type="button" class="h-10 px-md rounded bg-light-surface border border-light-outline-strong text-light-on-surface hover:bg-light-sidebar font-label text-label-sm">Browse</button>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-xs">
+                <label for="import-pw" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Import Password</label>
+                <div class="relative flex items-center">
+                  <input id="import-pw" type="password" value="••••••••••••" class="w-full h-10 pl-md pr-2xl rounded border border-light-outline-strong bg-light-surface font-mono text-mono-md text-light-on-surface">
+                  <button type="button" onclick="toggleIePw(&#39;import-pw&#39;, this)" aria-label="Show import password" class="absolute right-sm inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-secondary hover:text-light-on-surface">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Validation Status -->
+              <div class="bg-success-container border border-success rounded p-md flex flex-col gap-xs">
+                <div class="flex items-center justify-between">
+                  <span class="inline-flex items-center gap-xs font-label text-label-sm text-on-success-container" data-design-text-token="label-sm">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">verified</span>
+                    Format &amp; Integrity Validated
+                  </span>
+                  <span class="font-mono text-mono-sm text-on-success-container" data-design-text-token="mono-sm">Vault v2.4</span>
+                </div>
+                <p class="font-body text-body-sm text-on-success-container" data-design-text-token="body-sm">18 websites, 34 accounts ready. 2 duplicate domains detected.</p>
+              </div>
+
+              <!-- Import Strategy -->
+              <div class="flex flex-col gap-xs">
+                <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Import Strategy</span>
+                <select id="import-strategy" class="h-10 px-md rounded border border-light-outline-strong bg-light-surface font-body text-body-md text-light-on-surface">
+                  <option selected>Merge Into Current Vault</option>
+                  <option>Selective Import (Choose Websites)</option>
+                  <option value="replace">Replace Current Vault (Destructive)</option>
+                </select>
+              </div>
+
+              <!-- Conflict Resolution -->
+              <div class="flex flex-col gap-xs">
+                <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Conflict Resolution (2 Duplicates)</span>
+                <div class="grid grid-cols-2 gap-sm">
+                  <label class="cursor-pointer">
+                    <input type="radio" name="conflict" checked class="sr-only peer">
+                    <span class="flex items-center justify-center h-9 px-sm rounded border border-light-outline-strong bg-light-surface font-label text-label-sm text-light-on-surface peer-checked:border-light-primary peer-checked:bg-light-primary-container peer-checked:text-light-on-primary-container" data-design-text-token="label-sm">Keep Current Version</span>
+                  </label>
+                  <label class="cursor-pointer">
+                    <input type="radio" name="conflict" class="sr-only peer">
+                    <span class="flex items-center justify-center h-9 px-sm rounded border border-light-outline-strong bg-light-surface font-label text-label-sm text-light-on-surface peer-checked:border-light-primary peer-checked:bg-light-primary-container peer-checked:text-light-on-primary-container" data-design-text-token="label-sm">Use Imported Version</span>
+                  </label>
+                  <label class="cursor-pointer">
+                    <input type="radio" name="conflict" class="sr-only peer">
+                    <span class="flex items-center justify-center h-9 px-sm rounded border border-light-outline-strong bg-light-surface font-label text-label-sm text-light-on-surface peer-checked:border-light-primary peer-checked:bg-light-primary-container peer-checked:text-light-on-primary-container" data-design-text-token="label-sm">Keep Both</span>
+                  </label>
+                  <button type="button" onclick="document.getElementById(&#39;compare-dialog&#39;).showModal()" class="flex items-center justify-center h-9 px-sm rounded border border-light-outline-strong bg-light-surface-subtle hover:bg-light-sidebar font-label text-label-sm text-light-primary" data-design-text-token="label-sm">Compare Differences</button>
+                </div>
+              </div>
+
+              <button type="button" onclick="document.getElementById(&#39;replace-dialog&#39;).showModal()" class="w-full inline-flex items-center justify-center gap-sm h-10 px-lg rounded bg-deep-navy text-on-deep-navy hover:bg-light-primary font-label text-label-md">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">merge</span>
+                <span data-design-text-token="label-md">Run Import</span>
+              </button>
+            </section>
+
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- Compare Differences Modal -->
+    <dialog id="compare-dialog" class="w-full max-w-2xl rounded-lg bg-light-surface border border-light-outline shadow-lg p-0">
+      <header class="flex items-center justify-between p-xl border-b border-light-outline">
+        <div>
+          <h2 class="font-title text-section-title text-light-on-surface" data-design-text-token="section-title">Compare Differences: GitHub</h2>
+          <p class="font-body text-body-sm text-light-on-surface-secondary" data-design-text-token="body-sm">Side-by-side field comparison (passwords remain masked).</p>
+        </div>
+        <button type="button" onclick="this.closest(&#39;dialog&#39;).close()" aria-label="Close dialog" class="w-8 h-8 rounded inline-flex items-center justify-center text-light-on-surface-secondary hover:bg-light-sidebar">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <div class="p-xl grid grid-cols-2 gap-lg">
+        <div class="p-lg rounded border border-light-outline bg-light-surface-subtle flex flex-col gap-sm">
+          <p class="font-label text-label-sm text-light-on-surface-secondary" data-design-text-token="label-sm">Current Vault (PersonalVault.pwb)</p>
+          <p class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">URL: https://github.com</p>
+          <p class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Accounts: 3 (Work, Personal, CI Bot)</p>
+          <p class="font-mono text-mono-sm text-light-on-surface-secondary" data-design-text-token="mono-sm">Modified: Dec 14, 2026</p>
+        </div>
+        <div class="p-lg rounded border border-light-primary bg-light-primary-container/40 flex flex-col gap-sm">
+          <p class="font-label text-label-sm text-light-primary" data-design-text-token="label-sm">Imported File (WorkOps_Backup.pwbx)</p>
+          <p class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">URL: https://github.com</p>
+          <p class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Accounts: 4 (+ Release Signer)</p>
+          <p class="font-mono text-mono-sm text-light-on-surface-secondary" data-design-text-token="mono-sm">Modified: Dec 15, 2026</p>
+        </div>
+      </div>
+      <footer class="flex justify-end gap-sm px-xl py-lg bg-light-surface-subtle border-t border-light-outline rounded-b-lg">
+        <button type="button" onclick="this.closest(&#39;dialog&#39;).close()" class="h-9 px-lg rounded bg-light-primary text-light-on-primary font-label text-label-md">Close Comparison</button>
+      </footer>
+    </dialog>
+
+    <!-- Destructive Replace Confirmation Dialog -->
+    <dialog id="replace-dialog" role="alertdialog" class="w-full max-w-md rounded-lg bg-light-surface border border-light-outline shadow-lg p-0">
+      <header class="flex items-center gap-md p-xl border-b border-light-outline">
+        <div class="w-9 h-9 rounded bg-warning-container text-warning flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">warning</span>
+        </div>
+        <h2 class="font-title text-section-title text-light-on-surface" data-design-text-token="section-title">Confirm Vault Import</h2>
+      </header>
+      <div class="p-xl">
+        <p class="font-body text-body-md text-light-on-surface-secondary" data-design-text-token="body-md">Proceeding will update PersonalVault.pwb on your local disk using your selected conflict resolution rules.</p>
+      </div>
+      <footer class="flex justify-end gap-sm px-xl py-lg bg-light-surface-subtle border-t border-light-outline rounded-b-lg">
+        <button type="button" onclick="this.closest(&#39;dialog&#39;).close()" class="h-9 px-lg rounded bg-light-surface border border-light-outline-strong text-light-on-surface font-label text-label-md">Cancel</button>
+        <button type="button" onclick="this.closest(&#39;dialog&#39;).close()" class="h-9 px-lg rounded bg-light-primary text-light-on-primary font-label text-label-md">Confirm Import</button>
+      </footer>
+    </dialog>
+
+  </div>
+  <script>
+    function toggleIePw(id, btn) {
+      const input = document.getElementById(id);
+      const icon = btn.querySelector('.material-symbols-outlined');
+      if (input.type === 'password') { input.type = 'text'; icon.textContent = 'visibility_off'; }
+      else { input.type = 'password'; icon.textContent = 'visibility'; }
+    }
+    function runExport() {
+      const btn = document.getElementById('export-btn');
+      const txt = document.getElementById('export-btn-text');
+      const toast = document.getElementById('export-toast');
+      toast.setAttribute('hidden', '');
+      btn.disabled = true;
+      txt.textContent = 'Encrypting archive...';
+      setTimeout(() => {
+        btn.disabled = false;
+        txt.textContent = 'Export Encrypted Vault';
+        toast.removeAttribute('hidden');
+      }, 500);
+    }
+  </script>
+
+
+</body></html>

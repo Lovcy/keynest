@@ -1,0 +1,222 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { Credential, ImageAsset, VaultPayload } from '@shared/types/vault'
+import { useVaultStore } from '../../../renderer/src/stores/vault-store'
+
+const NOW = '2026-12-17T00:00:00.000Z'
+const IMAGE_A = 'a'.repeat(64)
+const IMAGE_B = 'b'.repeat(64)
+
+function imageAsset(id: string): ImageAsset {
+  return {
+    id,
+    mime: 'image/png',
+    size: 3,
+    sha256: id,
+    data: 'AAEC',
+    createdAt: NOW
+  }
+}
+
+function credential(overrides: Partial<Credential> = {}): Credential {
+  return {
+    id: 'c1',
+    name: '示例凭据',
+    type: 'website',
+    url: '',
+    typeFields: {},
+    imageId: null,
+    categoryId: null,
+    tagIds: [],
+    notes: '',
+    favorite: false,
+    pinned: false,
+    items: [],
+    createdAt: NOW,
+    updatedAt: NOW,
+    lastUsedAt: null,
+    ...overrides
+  }
+}
+
+function payload(): VaultPayload {
+  return {
+    schemaVersion: 2,
+    vault: {
+      id: 'vault-1',
+      name: '测试密码库',
+      createdAt: NOW,
+      updatedAt: NOW,
+      revision: 1,
+      lastExportedAt: null,
+      settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 }
+    },
+    categories: [
+      { id: 'builtin', name: '办公', builtin: true, order: 0 },
+      { id: 'custom', name: '自定义', builtin: false, order: 1 }
+    ],
+    tags: [{ id: 'tag-1', name: '内部' }],
+    images: { [IMAGE_A]: imageAsset(IMAGE_A) },
+    credentials: [
+      credential({
+        id: 'c1',
+        imageId: IMAGE_A,
+        categoryId: 'custom',
+        tagIds: ['tag-1']
+      })
+    ]
+  }
+}
+
+beforeEach(() => {
+  useVaultStore.getState().setPayload(payload())
+})
+
+afterEach(() => {
+  useVaultStore.getState().clear()
+})
+
+describe('凭据 action', () => {
+  it('一次添加只递增一次 revision，并合并新标签与图片', () => {
+    const added = credential({
+      id: 'c2',
+      name: '游戏主号',
+      type: 'game',
+      typeFields: { platform: 'Steam' },
+      imageId: IMAGE_B,
+      tagIds: ['tag-1']
+    })
+
+    const result = useVaultStore.getState().addCredential(added, {
+      imageAsset: imageAsset(IMAGE_B),
+      newTagNames: ['  新标签  ']
+    })
+
+    const state = useVaultStore.getState()
+    expect(result).toBe(true)
+    expect(state.payload?.vault.revision).toBe(2)
+    expect(state.payload?.credentials).toHaveLength(2)
+    expect(state.payload?.tags.some((tag) => tag.name === '新标签')).toBe(true)
+    const saved = state.payload?.credentials.find((entry) => entry.id === 'c2')
+    expect(saved?.tagIds).toHaveLength(2)
+    expect(state.payload?.images[IMAGE_B]).toBeTruthy()
+  })
+
+  it('删除凭据保留其他数据并清理未引用图片', () => {
+    useVaultStore.getState().addCredential(credential({ id: 'c2', imageId: IMAGE_B }), {
+      imageAsset: imageAsset(IMAGE_B)
+    })
+    useVaultStore.getState().deleteCredential('c2')
+
+    const state = useVaultStore.getState()
+    expect(state.payload?.credentials.map((entry) => entry.id)).toEqual(['c1'])
+    expect(state.payload?.images[IMAGE_A]).toBeTruthy()
+    expect(state.payload?.images[IMAGE_B]).toBeUndefined()
+    expect(state.payload?.vault.revision).toBe(3)
+  })
+
+  it('收藏切换只影响目标凭据并递增一次 revision', () => {
+    useVaultStore.getState().toggleFavorite('c1')
+    const state = useVaultStore.getState()
+    expect(state.payload?.vault.revision).toBe(2)
+    expect(state.payload?.credentials[0].favorite).toBe(true)
+  })
+
+  it('记录最近使用只更新 lastUsedAt 并保持更新时间', () => {
+    const before = useVaultStore.getState().payload?.credentials[0]
+    useVaultStore.getState().markCredentialUsed('c1')
+    const state = useVaultStore.getState()
+    const after = state.payload?.credentials[0]
+
+    expect(state.payload?.vault.revision).toBe(2)
+    expect(state.dirty).toBe(true)
+    expect(after?.lastUsedAt).not.toBeNull()
+    expect(after?.updatedAt).toBe(before?.updatedAt)
+    expect(after?.name).toBe(before?.name)
+  })
+
+  it('记录不存在的凭据不改变密码库', () => {
+    useVaultStore.getState().markCredentialUsed('missing')
+    const state = useVaultStore.getState()
+    expect(state.payload?.vault.revision).toBe(1)
+    expect(state.dirty).toBe(false)
+  })
+
+  it('提交时归一化多个默认账号项', () => {
+    const result = useVaultStore.getState().updateCredential(
+      credential({
+        id: 'c1',
+        items: [
+          {
+            id: 'i1',
+            name: '主号',
+            username: '',
+            password: '',
+            notes: '',
+            isDefault: true,
+            createdAt: NOW,
+            updatedAt: NOW
+          },
+          {
+            id: 'i2',
+            name: '备用',
+            username: '',
+            password: '',
+            notes: '',
+            isDefault: true,
+            createdAt: NOW,
+            updatedAt: NOW
+          }
+        ]
+      })
+    )
+    expect(result).toBe(true)
+    expect(
+      useVaultStore.getState().payload?.credentials[0].items.map((item) => item.isDefault)
+    ).toEqual([false, true])
+  })
+})
+
+describe('分类与标签 action', () => {
+  it('内置分类不可删除，删除自定义分类置为未分类', () => {
+    expect(useVaultStore.getState().deleteCategory('builtin')).toEqual({
+      ok: false,
+      reason: 'builtin'
+    })
+    expect(useVaultStore.getState().payload?.vault.revision).toBe(1)
+
+    expect(useVaultStore.getState().deleteCategory('custom')).toEqual({ ok: true, id: 'custom' })
+    expect(useVaultStore.getState().payload?.credentials[0].categoryId).toBeNull()
+  })
+
+  it('删除标签解除凭据关联但不删除凭据', () => {
+    expect(useVaultStore.getState().deleteTag('tag-1')).toEqual({ ok: true, id: 'tag-1' })
+    const state = useVaultStore.getState()
+    expect(state.payload?.tags).toEqual([])
+    expect(state.payload?.credentials[0].tagIds).toEqual([])
+    expect(state.payload?.credentials).toHaveLength(1)
+  })
+
+  it('重名分类与标签被拒绝', () => {
+    expect(useVaultStore.getState().createCategory(' 办公 ')).toEqual({
+      ok: false,
+      reason: 'duplicate'
+    })
+    expect(useVaultStore.getState().createTag('内部')).toEqual({ ok: false, reason: 'duplicate' })
+  })
+
+  it('重命名为自身名称允许，重复名称拒绝', () => {
+    expect(useVaultStore.getState().renameCategory('custom', '自定义')).toEqual({
+      ok: true,
+      id: 'custom'
+    })
+    expect(useVaultStore.getState().renameTag('tag-1', '内部')).toEqual({
+      ok: true,
+      id: 'tag-1'
+    })
+    expect(useVaultStore.getState().renameTag('tag-1', '  内部 ')).toEqual({
+      ok: true,
+      id: 'tag-1'
+    })
+  })
+})

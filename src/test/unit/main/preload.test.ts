@@ -1,0 +1,108 @@
+import { describe, expect, it, vi } from 'vitest'
+
+const mocks = vi.hoisted(() => ({
+  exposeInMainWorld: vi.fn(),
+  invoke: vi.fn(async () => ({ ok: true, data: null })),
+  on: vi.fn(),
+  removeListener: vi.fn()
+}))
+
+vi.mock('electron', () => ({
+  contextBridge: { exposeInMainWorld: mocks.exposeInMainWorld },
+  ipcRenderer: {
+    invoke: mocks.invoke,
+    on: mocks.on,
+    removeListener: mocks.removeListener
+  }
+}))
+
+import { workbenchApi } from '../../../preload/index'
+
+describe('preload 窄接口', () => {
+  it('暴露唯一窄 API 且不暴露 ipcRenderer', () => {
+    expect(Object.keys(workbenchApi).sort()).toEqual([
+      'app',
+      'clipboard',
+      'dialog',
+      'events',
+      'session',
+      'settings',
+      'shell',
+      'vault'
+    ])
+    expect(workbenchApi).not.toHaveProperty('ipcRenderer')
+    expect(workbenchApi).not.toHaveProperty('require')
+    expect(workbenchApi).not.toHaveProperty('process')
+  })
+
+  it('IPC 调用使用固定通道并透传入参', async () => {
+    await workbenchApi.vault.unlock({ password: 'secret' })
+    expect(mocks.invoke).toHaveBeenCalledWith('vault:unlock', { password: 'secret' })
+
+    await workbenchApi.shell.openUrl('https://example.test')
+    expect(mocks.invoke).toHaveBeenCalledWith('shell:open-url', {
+      url: 'https://example.test'
+    })
+  })
+
+  it('导入导出与改密通道透传到固定 IPC 通道', async () => {
+    await workbenchApi.dialog.pickImportFile()
+    expect(mocks.invoke).toHaveBeenCalledWith('dialog:pick-import-file')
+
+    await workbenchApi.dialog.pickExportPath({ defaultName: 'mine' })
+    expect(mocks.invoke).toHaveBeenCalledWith('dialog:pick-export-path', { defaultName: 'mine' })
+
+    await workbenchApi.vault.decryptImport({ path: 'C:/vault/backup.vault', password: 'secret' })
+    expect(mocks.invoke).toHaveBeenCalledWith('vault:decrypt-import', {
+      path: 'C:/vault/backup.vault',
+      password: 'secret'
+    })
+
+    await workbenchApi.vault.createSafetyBackup()
+    expect(mocks.invoke).toHaveBeenCalledWith('vault:create-safety-backup')
+
+    await workbenchApi.vault.changePassword({
+      oldPassword: 'old-password',
+      newPassword: 'new-password'
+    })
+    expect(mocks.invoke).toHaveBeenCalledWith('vault:change-password', {
+      oldPassword: 'old-password',
+      newPassword: 'new-password'
+    })
+
+    const exportInput = {
+      payload: { schemaVersion: 2 },
+      targetPath: 'C:/vault/export.vault',
+      exportPassword: 'export-password',
+      passwordMode: 'custom' as const
+    }
+    await workbenchApi.vault.exportVault(exportInput as never)
+    expect(mocks.invoke).toHaveBeenCalledWith('vault:export', exportInput)
+  })
+
+  it('设置通道透传补丁与移除最近库入参', async () => {
+    await workbenchApi.settings.get()
+    expect(mocks.invoke).toHaveBeenCalledWith('settings:get')
+
+    await workbenchApi.settings.update({ theme: 'light' })
+    expect(mocks.invoke).toHaveBeenCalledWith('settings:update', { theme: 'light' })
+
+    await workbenchApi.settings.forgetRecent({ path: 'C:/vaults/a.vault' })
+    expect(mocks.invoke).toHaveBeenCalledWith('settings:forget-recent', {
+      path: 'C:/vaults/a.vault'
+    })
+  })
+
+  it('锁定事件可订阅并可取消订阅', () => {
+    const listener = vi.fn()
+    const unsubscribe = workbenchApi.events.onLocked(listener)
+
+    expect(mocks.on).toHaveBeenCalledWith('vault:locked', expect.any(Function))
+    const wrapped = mocks.on.mock.calls[0][1] as (event: unknown, payload: unknown) => void
+    wrapped({}, { reason: 'idle' })
+    expect(listener).toHaveBeenCalledWith({ reason: 'idle' })
+
+    unsubscribe()
+    expect(mocks.removeListener).toHaveBeenCalledWith('vault:locked', wrapped)
+  })
+})

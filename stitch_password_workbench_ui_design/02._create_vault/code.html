@@ -1,0 +1,283 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Vault — Password Workbench</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-navy': '#243B53',
+        'on-deep-navy': '#FFFFFF',
+        'primary-blue': '#356AE6',
+        'light-blue': '#EAF1FF',
+        'on-light-blue': '#1E3A8A',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'danger': '#DC2626',
+        'on-danger': '#FFFFFF',
+        'danger-container': '#FEE2E2',
+        'on-danger-container': '#7F1D1D',
+        'light-primary': '#356AE6',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#EAF1FF',
+        'light-on-primary-container': '#1E3A8A',
+        'light-app-bg': '#F5F7FA',
+        'light-surface': '#FFFFFF',
+        'light-sidebar': '#F0F3F7',
+        'light-surface-subtle': '#F8FAFC',
+        'light-on-surface': '#1F2937',
+        'light-on-surface-secondary': '#667085',
+        'light-on-surface-muted': '#6B7280',
+        'light-outline': '#E4E7EC',
+        'light-outline-strong': '#D0D5DD',
+        'dark-primary': '#608BFF',
+        'dark-on-primary': '#00174A',
+        'dark-primary-container': '#1A324A',
+        'dark-on-primary-container': '#D0E4FF',
+        'dark-app-bg': '#111C2D',
+        'dark-surface': '#172234',
+        'dark-sidebar': '#0E1726',
+        'dark-surface-subtle': '#1E2A3D',
+        'dark-on-surface': '#F3F4F6',
+        'dark-on-surface-secondary': '#9CA3AF',
+        'dark-on-surface-muted': '#9CA3AF',
+        'dark-outline': '#273143',
+        'dark-outline-strong': '#3D475A',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        'sidebar': '240px',
+        'titlebar': '36px',
+      },
+      fontFamily: {
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'page-title': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'section-title': ['18px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'card-title': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '180ms',
+        'surface-exit': '120ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-app-bg text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col bg-light-app-bg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Windows 11 Desktop Title Bar -->
+    <header class="h-titlebar bg-light-sidebar border-b border-light-outline flex items-center justify-between px-md select-none shrink-0">
+      <div class="flex items-center gap-sm">
+        <div class="w-5 h-5 rounded-sm bg-deep-navy flex items-center justify-center" aria-hidden="true">
+          <svg class="w-3.5 h-3.5 text-on-deep-navy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+            <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+          </svg>
+        </div>
+        <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Password Workbench</span>
+        <span class="font-label text-label-sm text-deep-navy" data-design-text-token="label-sm">· Create New Vault</span>
+      </div>
+      <div class="flex items-center">
+        <button type="button" aria-label="Minimize window" class="w-9 h-titlebar inline-flex items-center justify-center text-light-on-surface-secondary hover:bg-light-outline">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">remove</span>
+        </button>
+        <button type="button" aria-label="Maximize window" class="w-9 h-titlebar inline-flex items-center justify-center text-light-on-surface-secondary hover:bg-light-outline">
+          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">crop_square</span>
+        </button>
+        <button type="button" aria-label="Close window" class="w-9 h-titlebar inline-flex items-center justify-center text-light-on-surface-secondary hover:bg-danger hover:text-on-danger">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Centered Form Container -->
+    <main class="flex-1 flex items-center justify-center p-2xl">
+      <div class="w-full max-w-xl bg-light-surface border border-light-outline rounded-md overflow-hidden">
+
+        <div class="px-2xl py-xl border-b border-light-outline flex items-center justify-between gap-md">
+          <div class="flex items-center gap-md">
+            <a href="../welcome/Welcome.html" aria-label="Back to Welcome" class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-outline text-light-on-surface-secondary hover:bg-light-sidebar hover:text-light-on-surface">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+            </a>
+            <div>
+              <h1 class="font-title text-page-title text-light-on-surface" data-design-text-token="page-title">Create New Vault</h1>
+              <p class="font-body text-body-sm text-light-on-surface-secondary" data-design-text-token="body-sm">Initialize an independent, encrypted local vault file on this device.</p>
+            </div>
+          </div>
+        </div>
+
+        <form class="p-2xl flex flex-col gap-lg" onsubmit="return false;">
+          <!-- Vault Name -->
+          <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Vault Name <span class="text-danger">*</span></span>
+            <input type="text" value="Personal Vault" placeholder="e.g. Personal Vault or Work Credentials" class="h-10 px-md rounded border border-light-outline-strong bg-light-surface font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:border-light-primary focus:ring-2 focus:ring-light-primary-container focus:outline-none">
+            <span class="font-mono text-mono-sm text-light-on-surface-secondary" data-design-text-token="mono-sm">Save path: C:\Users\Alex\Vaults\PersonalVault.pwb</span>
+          </label>
+
+          <!-- Master Password -->
+          <div data-component-id="input-field-password" data-component-type="input-field" data-component-variant="password" class="flex flex-col gap-xs">
+            <label for="create-master-pw" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Master Password <span class="text-danger">*</span></label>
+            <div class="relative flex items-center">
+              <input id="create-master-pw" type="password" value="Tr7#kM9!vP2qL8xN" oninput="updateStrength(this.value)" class="w-full h-10 pl-md pr-2xl rounded border border-light-outline-strong bg-light-surface font-mono text-mono-md text-light-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary-container focus:outline-none">
+              <button type="button" onclick="togglePw(&#39;create-master-pw&#39;, this)" aria-label="Show master password" class="absolute right-sm inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-secondary hover:text-light-on-surface hover:bg-light-sidebar">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
+              </button>
+            </div>
+            <!-- Password Strength Indicator -->
+            <div class="flex items-center justify-between gap-md pt-xs">
+              <div class="flex-1 grid grid-cols-4 gap-xs">
+                <div class="h-1.5 rounded-full bg-success"></div>
+                <div class="h-1.5 rounded-full bg-success"></div>
+                <div class="h-1.5 rounded-full bg-success"></div>
+                <div class="h-1.5 rounded-full bg-success"></div>
+              </div>
+              <span id="strength-label" class="font-label text-label-sm text-success" data-design-text-token="label-sm">Strong (16 chars)</span>
+            </div>
+          </div>
+
+          <!-- Confirm Master Password -->
+          <div data-component-id="input-field-password" data-component-type="input-field" data-component-variant="password" class="flex flex-col gap-xs">
+            <label for="confirm-master-pw" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Confirm Master Password <span class="text-danger">*</span></label>
+            <div class="relative flex items-center">
+              <input id="confirm-master-pw" type="password" value="Tr7#kM9!vP2qL8xN" class="w-full h-10 pl-md pr-2xl rounded border border-light-outline-strong bg-light-surface font-mono text-mono-md text-light-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary-container focus:outline-none">
+              <button type="button" onclick="togglePw(&#39;confirm-master-pw&#39;, this)" aria-label="Show confirm password" class="absolute right-sm inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-secondary hover:text-light-on-surface hover:bg-light-sidebar">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
+              </button>
+            </div>
+            <span class="inline-flex items-center gap-xs font-body text-body-sm text-success" data-design-text-token="body-sm">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+              Master passwords match
+            </span>
+          </div>
+
+          <!-- Automatic Lock Time -->
+          <div class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Automatic Lock Time</span>
+            <div class="grid grid-cols-4 gap-sm">
+              <label class="cursor-pointer">
+                <input type="radio" name="autolock" value="5" class="sr-only peer">
+                <span class="flex items-center justify-center h-9 rounded border border-light-outline-strong bg-light-surface font-label text-label-sm text-light-on-surface peer-checked:border-light-primary peer-checked:bg-light-primary-container peer-checked:text-light-on-primary-container transition-colors" data-design-text-token="label-sm">5 minutes</span>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="autolock" value="15" checked class="sr-only peer">
+                <span class="flex items-center justify-center h-9 rounded border border-light-outline-strong bg-light-surface font-label text-label-sm text-light-on-surface peer-checked:border-light-primary peer-checked:bg-light-primary-container peer-checked:text-light-on-primary-container transition-colors" data-design-text-token="label-sm">15 minutes</span>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="autolock" value="30" class="sr-only peer">
+                <span class="flex items-center justify-center h-9 rounded border border-light-outline-strong bg-light-surface font-label text-label-sm text-light-on-surface peer-checked:border-light-primary peer-checked:bg-light-primary-container peer-checked:text-light-on-primary-container transition-colors" data-design-text-token="label-sm">30 minutes</span>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="autolock" value="never" class="sr-only peer">
+                <span class="flex items-center justify-center h-9 rounded border border-light-outline-strong bg-light-surface font-label text-label-sm text-light-on-surface peer-checked:border-light-primary peer-checked:bg-light-primary-container peer-checked:text-light-on-primary-container transition-colors" data-design-text-token="label-sm">Never</span>
+              </label>
+            </div>
+            <span class="font-body text-body-sm text-light-on-surface-secondary" data-design-text-token="body-sm">Recommended: 15 minutes of inactivity.</span>
+          </div>
+
+          <!-- Forgotten Master Password Warning -->
+          <div class="bg-warning-container border border-warning rounded p-lg flex items-start gap-md">
+            <span class="material-symbols-outlined text-[20px] text-warning shrink-0 mt-0.5" aria-hidden="true">warning</span>
+            <div class="flex flex-col gap-xs">
+              <span class="font-label text-label-md text-on-warning-container" data-design-text-token="label-md">Master Password Cannot Be Recovered</span>
+              <p class="font-body text-body-sm text-on-warning-container text-pretty" data-design-text-token="body-sm">
+                Because your vault is encrypted locally with no remote server, forgotten master passwords cannot be reset or recovered. Store a backup copy in a safe physical location.
+              </p>
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div class="flex items-center justify-end gap-md pt-md border-t border-light-outline">
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center h-9 px-lg rounded bg-light-surface text-light-on-surface border border-light-outline-strong hover:bg-light-sidebar">
+              <span class="font-label text-label-md" data-design-text-token="label-md">Cancel</span>
+            </button>
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="inline-flex items-center justify-center gap-sm h-9 px-xl rounded bg-light-primary text-light-on-primary hover:bg-deep-navy transition-colors duration-state-change">
+              <span class="font-label text-label-md" data-design-text-token="label-md">Create Vault</span>
+            </button>
+          </div>
+        </form>
+
+      </div>
+    </main>
+
+  </div>
+  <script>
+    function togglePw(id, btn) {
+      const input = document.getElementById(id);
+      const icon = btn.querySelector('.material-symbols-outlined');
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.textContent = 'visibility_off';
+      } else {
+        input.type = 'password';
+        icon.textContent = 'visibility';
+      }
+    }
+    function updateStrength(val) {
+      const label = document.getElementById('strength-label');
+      if (!val || val.length < 8) {
+        label.textContent = 'Weak (' + val.length + ' chars)';
+        label.className = 'font-label text-label-sm text-danger';
+      } else if (val.length < 12) {
+        label.textContent = 'Fair (' + val.length + ' chars)';
+        label.className = 'font-label text-label-sm text-warning';
+      } else {
+        label.textContent = 'Strong (' + val.length + ' chars)';
+        label.className = 'font-label text-label-sm text-success';
+      }
+    }
+  </script>
+
+
+</body></html>

@@ -1,0 +1,253 @@
+// @vitest-environment jsdom
+import { webcrypto } from 'node:crypto'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Credential, VaultPayload } from '@shared/types/vault'
+import { CategoryTagManagerModal } from '../../../renderer/src/components/credentials/CategoryTagManagerModal'
+import { HomePage } from '../../../renderer/src/routes/HomePage'
+import { useSessionStore } from '../../../renderer/src/stores/session-store'
+import { useVaultStore } from '../../../renderer/src/stores/vault-store'
+
+const NOW = '2026-12-17T00:00:00.000Z'
+
+function credential(overrides: Partial<Credential> = {}): Credential {
+  return {
+    id: 'c1',
+    name: '示例凭据',
+    type: 'website',
+    url: '',
+    typeFields: {},
+    imageId: null,
+    categoryId: null,
+    tagIds: [],
+    notes: '',
+    favorite: false,
+    pinned: false,
+    items: [],
+    createdAt: NOW,
+    updatedAt: NOW,
+    lastUsedAt: null,
+    ...overrides
+  }
+}
+
+function item(id: string, name: string, username: string, password: string, isDefault = false) {
+  return {
+    id,
+    name,
+    username,
+    password,
+    notes: '',
+    isDefault,
+    createdAt: NOW,
+    updatedAt: NOW
+  }
+}
+
+function payload(credentials: Credential[]): VaultPayload {
+  return {
+    schemaVersion: 2,
+    vault: {
+      id: 'vault-1',
+      name: '测试密码库',
+      createdAt: NOW,
+      updatedAt: NOW,
+      revision: 1,
+      lastExportedAt: null,
+      settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 }
+    },
+    categories: [
+      { id: 'cat-1', name: '办公', builtin: true, order: 0 },
+      { id: 'cat-2', name: '自定义', builtin: false, order: 1 }
+    ],
+    tags: [{ id: 'tag-1', name: '内部' }],
+    images: {},
+    credentials
+  }
+}
+
+function renderHome(): void {
+  render(
+    <MemoryRouter initialEntries={['/vault']}>
+      <Routes>
+        <Route path="/vault" element={<HomePage />} />
+        <Route path="/vault/credentials/:credentialId" element={<div>detail-page</div>} />
+      </Routes>
+    </MemoryRouter>
+  )
+}
+
+function currentModal(): ReturnType<typeof within> {
+  const wraps = [...document.querySelectorAll<HTMLElement>('.ant-modal-wrap')]
+  const visible = wraps.filter((element) => element.style.display !== 'none')
+  const modal = visible.at(-1)?.querySelector('.ant-modal')
+  if (!(modal instanceof HTMLElement)) throw new Error('modal not found')
+  return within(modal)
+}
+
+beforeEach(() => {
+  vi.stubGlobal('crypto', webcrypto)
+  useSessionStore.getState().applySnapshot({
+    status: 'unlocked',
+    filePath: 'C:/vaults/test.vault',
+    vaultName: '测试密码库'
+  })
+  useSessionStore.getState().setBootstrapped(true)
+  useVaultStore.getState().clear()
+})
+
+afterEach(() => {
+  useVaultStore.getState().clear()
+  vi.unstubAllGlobals()
+})
+
+describe('HomePage 凭据卡片', () => {
+  it('按置顶→收藏→更新时间排序并展示摘要', () => {
+    useVaultStore.getState().setPayload(
+      payload([
+        credential({ id: 'normal', name: '普通凭据', updatedAt: '2026-12-17T01:00:00.000Z' }),
+        credential({
+          id: 'favorite',
+          name: '收藏凭据',
+          favorite: true,
+          updatedAt: '2026-12-17T02:00:00.000Z'
+        }),
+        credential({
+          id: 'pinned',
+          name: '置顶凭据',
+          pinned: true,
+          updatedAt: '2026-12-17T03:00:00.000Z'
+        })
+      ])
+    )
+    renderHome()
+
+    const mainList = within(screen.getByTestId('all-credentials'))
+    const cards = mainList.getAllByTestId('credential-card')
+    expect(within(cards[0]).getByText('置顶凭据')).toBeInTheDocument()
+    expect(within(cards[1]).getByText('收藏凭据')).toBeInTheDocument()
+    expect(within(cards[2]).getByText('普通凭据')).toBeInTheDocument()
+  })
+
+  it('卡片不显示密码、备注、持卡人或完整卡号，银行卡只显示末四位', () => {
+    useVaultStore.getState().setPayload(
+      payload([
+        credential({
+          id: 'bank',
+          name: '日常储蓄卡',
+          type: 'bank-card',
+          typeFields: { bankName: '示例银行', cardNumber: '00001234', holder: '张三' },
+          notes: '这是备注全文',
+          categoryId: 'cat-1',
+          tagIds: ['tag-1'],
+          items: [item('i1', '主卡', 'user@example.test', '001234', true)]
+        })
+      ])
+    )
+    renderHome()
+
+    const card = screen.getByTestId('credential-card')
+    expect(within(card).getByText('日常储蓄卡')).toBeInTheDocument()
+    expect(within(card).getByText('•••• 1234')).toBeInTheDocument()
+    expect(within(card).getByText('1 个账号项')).toBeInTheDocument()
+
+    for (const secret of ['user@example.test', '001234', '00001234', '张三', '这是备注全文']) {
+      expect(card.textContent).not.toContain(secret)
+    }
+  })
+
+  it('可切换收藏并保持卡片不跳转', () => {
+    useVaultStore.getState().setPayload(payload([credential({ id: 'c1', name: '示例' })]))
+    renderHome()
+
+    fireEvent.click(screen.getByRole('button', { name: '收藏 示例' }))
+    expect(useVaultStore.getState().payload?.credentials[0].favorite).toBe(true)
+    expect(screen.queryByText('detail-page')).not.toBeInTheDocument()
+  })
+
+  it('空态与添加入口可用，保存错误显示固定文案', () => {
+    useVaultStore.getState().setPayload(payload([]))
+    useVaultStore.getState().setSaveError('E_SAVE_FAILED', '保存失败，请重试')
+    renderHome()
+
+    expect(screen.getByText('还没有凭据')).toBeInTheDocument()
+    expect(screen.getByText('保存失败，请重试')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /添加第一条凭据/ }))
+    expect(screen.getByText('名称')).toBeInTheDocument()
+  })
+})
+
+describe('CategoryTagManagerModal', () => {
+  function renderManager(): void {
+    render(<CategoryTagManagerModal open onClose={vi.fn()} />)
+  }
+
+  it('拒绝重复分类并保护内置分类', () => {
+    useVaultStore
+      .getState()
+      .setPayload(payload([credential({ id: 'c1', categoryId: 'cat-2', tagIds: ['tag-1'] })]))
+    renderManager()
+
+    expect(screen.getByRole('button', { name: '删除分类 办公' })).toBeDisabled()
+
+    fireEvent.change(screen.getByLabelText('新分类名称'), { target: { value: ' 办公 ' } })
+    fireEvent.click(screen.getByRole('button', { name: '添加分类' }))
+    expect(screen.getByText('名称已存在')).toBeInTheDocument()
+  })
+
+  it('新增、重命名并删除自定义分类，凭据变为未分类', () => {
+    useVaultStore
+      .getState()
+      .setPayload(payload([credential({ id: 'c1', categoryId: 'cat-2', tagIds: ['tag-1'] })]))
+    renderManager()
+
+    fireEvent.change(screen.getByLabelText('新分类名称'), { target: { value: '项目' } })
+    fireEvent.click(screen.getByRole('button', { name: '添加分类' }))
+    expect(screen.getByText('项目')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '重命名分类 自定义' }))
+    fireEvent.change(screen.getByLabelText('分类名称'), { target: { value: '客户' } })
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }))
+    expect(
+      useVaultStore.getState().payload?.categories.some((entry) => entry.name === '客户')
+    ).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: '删除分类 客户' }))
+    const dialog = currentModal()
+    fireEvent.click(dialog.getByRole('button', { name: /删\s*除/ }))
+
+    expect(useVaultStore.getState().payload?.credentials[0].categoryId).toBeNull()
+  })
+
+  it('删除标签只解除关联，不删除凭据', () => {
+    useVaultStore
+      .getState()
+      .setPayload(payload([credential({ id: 'c1', categoryId: 'cat-2', tagIds: ['tag-1'] })]))
+    renderManager()
+
+    fireEvent.click(screen.getByRole('tab', { name: '标签' }))
+    fireEvent.click(screen.getByRole('button', { name: '删除标签 内部' }))
+    const dialog = currentModal()
+    fireEvent.click(dialog.getByRole('button', { name: /删\s*除/ }))
+
+    const state = useVaultStore.getState().payload
+    expect(state?.tags).toEqual([])
+    expect(state?.credentials).toHaveLength(1)
+    expect(state?.credentials[0].tagIds).toEqual([])
+  })
+
+  it('可新增标签并拒绝重复名称', () => {
+    useVaultStore.getState().setPayload(payload([]))
+    renderManager()
+
+    fireEvent.click(screen.getByRole('tab', { name: '标签' }))
+    fireEvent.change(screen.getByLabelText('新标签名称'), { target: { value: '新标签' } })
+    fireEvent.click(screen.getByRole('button', { name: '添加标签' }))
+    expect(useVaultStore.getState().payload?.tags.some((tag) => tag.name === '新标签')).toBe(true)
+
+    fireEvent.change(screen.getByLabelText('新标签名称'), { target: { value: '内部' } })
+    fireEvent.click(screen.getByRole('button', { name: '添加标签' }))
+    expect(screen.getByText('名称已存在')).toBeInTheDocument()
+  })
+})

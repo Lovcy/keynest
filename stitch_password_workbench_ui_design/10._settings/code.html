@@ -1,0 +1,387 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Settings — Password Workbench</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-navy': '#243B53',
+        'on-deep-navy': '#FFFFFF',
+        'primary-blue': '#356AE6',
+        'light-blue': '#EAF1FF',
+        'on-light-blue': '#1E3A8A',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'danger': '#DC2626',
+        'on-danger': '#FFFFFF',
+        'danger-container': '#FEE2E2',
+        'on-danger-container': '#7F1D1D',
+        'light-primary': '#356AE6',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#EAF1FF',
+        'light-on-primary-container': '#1E3A8A',
+        'light-app-bg': '#F5F7FA',
+        'light-surface': '#FFFFFF',
+        'light-sidebar': '#F0F3F7',
+        'light-surface-subtle': '#F8FAFC',
+        'light-on-surface': '#1F2937',
+        'light-on-surface-secondary': '#667085',
+        'light-on-surface-muted': '#6B7280',
+        'light-outline': '#E4E7EC',
+        'light-outline-strong': '#D0D5DD',
+        'dark-primary': '#608BFF',
+        'dark-on-primary': '#00174A',
+        'dark-primary-container': '#1A324A',
+        'dark-on-primary-container': '#D0E4FF',
+        'dark-app-bg': '#111C2D',
+        'dark-surface': '#172234',
+        'dark-sidebar': '#0E1726',
+        'dark-surface-subtle': '#1E2A3D',
+        'dark-on-surface': '#F3F4F6',
+        'dark-on-surface-secondary': '#9CA3AF',
+        'dark-on-surface-muted': '#9CA3AF',
+        'dark-outline': '#273143',
+        'dark-outline-strong': '#3D475A',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        'sidebar': '240px',
+        'titlebar': '36px',
+      },
+      fontFamily: {
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'page-title': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'section-title': ['18px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'card-title': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '180ms',
+        'surface-exit': '120ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-app-bg dark:bg-dark-app-bg text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col bg-light-app-bg dark:bg-dark-app-bg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Windows 11 Desktop Title Bar -->
+    <header class="h-titlebar bg-light-sidebar dark:bg-dark-sidebar border-b border-light-outline dark:border-dark-outline flex items-center justify-between px-md select-none shrink-0">
+      <div class="flex items-center gap-sm">
+        <div class="w-5 h-5 rounded-sm bg-deep-navy flex items-center justify-center" aria-hidden="true">
+          <svg class="w-3.5 h-3.5 text-on-deep-navy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+            <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+          </svg>
+        </div>
+        <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">Password Workbench</span>
+        <span class="font-mono text-mono-sm text-deep-navy dark:text-dark-on-surface-secondary" data-design-text-token="mono-sm">· PersonalVault.pwb · Settings</span>
+      </div>
+      <div class="flex items-center">
+        <button type="button" aria-label="Minimize window" class="w-9 h-titlebar inline-flex items-center justify-center text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:bg-light-outline dark:hover:bg-dark-outline">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">remove</span>
+        </button>
+        <button type="button" aria-label="Maximize window" class="w-9 h-titlebar inline-flex items-center justify-center text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:bg-light-outline dark:hover:bg-dark-outline">
+          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">crop_square</span>
+        </button>
+        <button type="button" aria-label="Close window" class="w-9 h-titlebar inline-flex items-center justify-center text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:bg-danger hover:text-on-danger">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="flex-1 flex min-w-0">
+
+      <!-- Left Navigation Sidebar -->
+      <aside class="w-sidebar shrink-0 bg-light-sidebar dark:bg-dark-sidebar border-r border-light-outline dark:border-dark-outline flex flex-col justify-between p-lg">
+        <div class="flex flex-col gap-xl">
+          <!-- Vault Brand -->
+          <div class="flex items-center gap-sm px-sm">
+            <div class="w-8 h-8 rounded bg-deep-navy text-on-deep-navy flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">shield_lock</span>
+            </div>
+            <div class="min-w-0">
+              <p class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="label-md">Personal Vault</p>
+              <p class="font-label text-label-sm text-success flex items-center gap-xs" data-design-text-token="label-sm">
+                <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+                Unlocked · Local
+              </p>
+            </div>
+          </div>
+
+          <!-- Primary Navigation -->
+          <nav aria-label="Vault navigation" class="flex flex-col gap-xs">
+            <a href="../main-dashboard/MainDashboard.html" class="flex items-center justify-between h-9 px-md rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-outline/60 dark:hover:bg-dark-outline transition-colors">
+              <span class="flex items-center gap-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">apps</span>
+                <span class="font-label text-label-md" data-design-text-token="label-md">All Websites</span>
+              </span>
+              <span class="font-label text-label-sm text-deep-navy dark:text-dark-on-surface-secondary tabular-nums" data-design-text-token="label-sm">42</span>
+            </a>
+            <a href="#favorites" class="flex items-center justify-between h-9 px-md rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-outline/60 dark:hover:bg-dark-outline transition-colors">
+              <span class="flex items-center gap-sm">
+                <span class="material-symbols-outlined text-[18px] text-warning" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">star</span>
+                <span class="font-label text-label-md" data-design-text-token="label-md">Favorites</span>
+              </span>
+              <span class="font-label text-label-sm text-deep-navy dark:text-dark-on-surface-secondary tabular-nums" data-design-text-token="label-sm">6</span>
+            </a>
+            <a href="#recent" class="flex items-center justify-between h-9 px-md rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-outline/60 dark:hover:bg-dark-outline transition-colors">
+              <span class="flex items-center gap-sm">
+                <span class="material-symbols-outlined text-[18px] text-light-on-surface-secondary dark:text-dark-on-surface-secondary" aria-hidden="true">history</span>
+                <span class="font-label text-label-md" data-design-text-token="label-md">Recently Used</span>
+              </span>
+              <span class="font-label text-label-sm text-deep-navy dark:text-dark-on-surface-secondary tabular-nums" data-design-text-token="label-sm">5</span>
+            </a>
+          </nav>
+
+          <!-- Categories -->
+          <div class="flex flex-col gap-xs">
+            <span class="px-md font-label text-label-sm text-deep-navy dark:text-dark-on-surface-secondary" data-design-text-token="label-sm">Categories</span>
+            <nav aria-label="Categories" class="flex flex-col gap-xs">
+              <a href="#cat-office" class="flex items-center justify-between h-8 px-md rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-outline/60 dark:hover:bg-dark-outline">
+                <span class="font-body text-body-sm" data-design-text-token="body-sm">Office</span>
+                <span class="font-label text-label-sm text-deep-navy dark:text-dark-on-surface-secondary tabular-nums" data-design-text-token="label-sm">8</span>
+              </a>
+              <a href="#cat-finance" class="flex items-center justify-between h-8 px-md rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-outline/60 dark:hover:bg-dark-outline">
+                <span class="font-body text-body-sm" data-design-text-token="body-sm">Finance</span>
+                <span class="font-label text-label-sm text-deep-navy dark:text-dark-on-surface-secondary tabular-nums" data-design-text-token="label-sm">5</span>
+              </a>
+              <a href="#cat-cs" class="flex items-center justify-between h-8 px-md rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-outline/60 dark:hover:bg-dark-outline">
+                <span class="font-body text-body-sm" data-design-text-token="body-sm">Customer Service</span>
+                <span class="font-label text-label-sm text-deep-navy dark:text-dark-on-surface-secondary tabular-nums" data-design-text-token="label-sm">4</span>
+              </a>
+              <a href="#cat-ops" class="flex items-center justify-between h-8 px-md rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-outline/60 dark:hover:bg-dark-outline">
+                <span class="font-body text-body-sm" data-design-text-token="body-sm">Operations</span>
+                <span class="font-label text-label-sm text-deep-navy dark:text-dark-on-surface-secondary tabular-nums" data-design-text-token="label-sm">6</span>
+              </a>
+              <a href="#cat-dev" class="flex items-center justify-between h-8 px-md rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-outline/60 dark:hover:bg-dark-outline">
+                <span class="font-body text-body-sm" data-design-text-token="body-sm">Development</span>
+                <span class="font-label text-label-sm text-deep-navy dark:text-dark-on-surface-secondary tabular-nums" data-design-text-token="label-sm">11</span>
+              </a>
+              <a href="#cat-email" class="flex items-center justify-between h-8 px-md rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-outline/60 dark:hover:bg-dark-outline">
+                <span class="font-body text-body-sm" data-design-text-token="body-sm">Email</span>
+                <span class="font-label text-label-sm text-deep-navy dark:text-dark-on-surface-secondary tabular-nums" data-design-text-token="label-sm">4</span>
+              </a>
+              <a href="#cat-other" class="flex items-center justify-between h-8 px-md rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-outline/60 dark:hover:bg-dark-outline">
+                <span class="font-body text-body-sm" data-design-text-token="body-sm">Other</span>
+                <span class="font-label text-label-sm text-deep-navy dark:text-dark-on-surface-secondary tabular-nums" data-design-text-token="label-sm">4</span>
+              </a>
+            </nav>
+          </div>
+        </div>
+
+        <!-- Bottom System & Lock Controls -->
+        <div class="flex flex-col gap-sm pt-lg border-t border-light-outline dark:border-dark-outline">
+          <a href="../import-export/ImportExport.html" class="flex items-center gap-sm h-8 px-md rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-outline/60 dark:hover:bg-dark-outline">
+            <span class="material-symbols-outlined text-[18px] text-light-on-surface-secondary dark:text-dark-on-surface-secondary" aria-hidden="true">import_export</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Import &amp; Export</span>
+          </a>
+          <a href="../settings/Settings.html" class="flex items-center gap-sm h-8 px-md rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Settings</span>
+          </a>
+          <a href="../locked-vault/LockedVault.html" class="mt-xs flex items-center justify-center gap-sm h-9 px-md rounded bg-light-surface dark:bg-dark-surface border border-light-outline-strong dark:border-dark-outline-strong text-light-on-surface dark:text-dark-on-surface hover:bg-danger-container hover:text-on-danger-container transition-colors">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">lock</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Lock Vault</span>
+          </a>
+        </div>
+      </aside>
+
+      <!-- Main Settings Content -->
+      <main class="flex-1 min-w-0 p-2xl">
+        <div class="max-w-4xl mx-auto flex flex-col gap-xl">
+
+          <div class="pb-lg border-b border-light-outline dark:border-dark-outline">
+            <h1 class="font-title text-page-title text-light-on-surface dark:text-dark-on-surface" data-design-text-token="page-title">Settings</h1>
+            <p class="font-body text-body-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary" data-design-text-token="body-sm">Configure local vault behavior, security timeouts, and offline backup reminders.</p>
+          </div>
+
+          <!-- General Settings -->
+          <section class="bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline rounded-md p-xl flex flex-col gap-lg">
+            <h2 class="font-title text-section-title text-light-on-surface dark:text-dark-on-surface" data-design-text-token="section-title">General Settings</h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
+              <label class="flex flex-col gap-xs">
+                <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Default Vault</span>
+                <div class="flex items-center gap-sm">
+                  <input type="text" readonly value="C:\Users\Alex\Vaults\PersonalVault.pwb" class="flex-1 h-10 px-md rounded border border-light-outline-strong dark:border-dark-outline-strong bg-light-surface-subtle dark:bg-dark-surface-subtle font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface">
+                  <button type="button" class="h-10 px-md rounded bg-light-surface dark:bg-dark-surface border border-light-outline-strong dark:border-dark-outline-strong text-light-on-surface dark:text-dark-on-surface font-label text-label-sm">Change</button>
+                </div>
+              </label>
+
+              <label class="flex flex-col gap-xs">
+                <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Default Browser Behavior</span>
+                <select class="h-10 px-md rounded border border-light-outline-strong dark:border-dark-outline-strong bg-light-surface dark:bg-dark-surface font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+                  <option selected>Open in System Default Browser (Manual Login)</option>
+                  <option>Copy URL to Clipboard Instead</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-lg pt-md border-t border-light-outline dark:border-dark-outline">
+              <div>
+                <p class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Open Last Vault on Startup</p>
+                <p class="font-body text-body-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary" data-design-text-token="body-sm">Prompt for master password immediately when Password Workbench launches.</p>
+              </div>
+              <input type="checkbox" checked class="w-4 h-4 rounded border-light-outline-strong text-light-primary">
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-lg pt-md border-t border-light-outline dark:border-dark-outline">
+              <div>
+                <p class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Theme Mode</p>
+                <p class="font-body text-body-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary" data-design-text-token="body-sm">Preview light or dark desktop appearance.</p>
+              </div>
+              <div class="inline-flex items-center p-0.5 rounded bg-light-sidebar dark:bg-dark-sidebar border border-light-outline dark:border-dark-outline">
+                <button type="button" onclick="document.documentElement.classList.remove(&#39;dark&#39;)" class="h-8 px-md rounded-sm bg-light-surface dark:bg-transparent text-light-on-surface dark:text-dark-on-surface-secondary font-label text-label-sm">Light</button>
+                <button type="button" onclick="document.documentElement.classList.add(&#39;dark&#39;)" class="h-8 px-md rounded-sm bg-transparent text-deep-navy dark:bg-dark-surface dark:text-dark-on-surface font-label text-label-sm">Dark</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Security Settings -->
+          <section class="bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline rounded-md p-xl flex flex-col gap-lg">
+            <h2 class="font-title text-section-title text-light-on-surface dark:text-dark-on-surface" data-design-text-token="section-title">Security Settings</h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
+              <label class="flex flex-col gap-xs">
+                <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Automatic Lock Time</span>
+                <select class="h-10 px-md rounded border border-light-outline-strong dark:border-dark-outline-strong bg-light-surface dark:bg-dark-surface font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+                  <option>5 minutes</option>
+                  <option selected>15 minutes</option>
+                  <option>30 minutes</option>
+                  <option>Never</option>
+                </select>
+              </label>
+
+              <label class="flex flex-col gap-xs">
+                <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Clipboard Auto-Clear Time</span>
+                <select class="h-10 px-md rounded border border-light-outline-strong dark:border-dark-outline-strong bg-light-surface dark:bg-dark-surface font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+                  <option>15 seconds</option>
+                  <option selected>30 seconds</option>
+                  <option>60 seconds</option>
+                  <option>Never</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="bg-light-primary-container dark:bg-dark-primary-container border border-light-outline dark:border-dark-outline rounded p-lg flex items-start gap-md">
+              <span class="material-symbols-outlined text-[20px] text-light-primary dark:text-dark-primary shrink-0 mt-0.5" aria-hidden="true">security</span>
+              <div class="flex flex-col gap-xs">
+                <span class="font-label text-label-md text-light-on-primary-container dark:text-dark-on-primary-container" data-design-text-token="label-md">Master Password Security Information</span>
+                <p class="font-body text-body-sm text-light-on-primary-container dark:text-dark-on-primary-container" data-design-text-token="body-sm">
+                  Your master password derives a local AES-256-GCM encryption key via Argon2id. The master password is never stored on disk and cannot be recovered if lost.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Local Backup Settings -->
+          <section class="bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline rounded-md p-xl flex flex-col gap-lg">
+            <div class="flex items-center justify-between">
+              <h2 class="font-title text-section-title text-light-on-surface dark:text-dark-on-surface" data-design-text-token="section-title">Local Backup Settings</h2>
+              <span class="inline-flex items-center gap-xs h-6 px-sm rounded-sm bg-warning-container text-on-warning-container font-label text-label-sm" data-design-text-token="label-sm">Backup Recommended</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-lg">
+              <div class="p-md rounded border border-light-outline dark:border-dark-outline bg-light-surface-subtle dark:bg-dark-surface-subtle">
+                <p class="font-label text-label-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary" data-design-text-token="label-sm">Last Export Time</p>
+                <p class="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface mt-xs tabular-nums" data-design-text-token="mono-md">Nov 28, 2026 · 14:20</p>
+              </div>
+              <div class="p-md rounded border border-light-outline dark:border-dark-outline bg-light-surface-subtle dark:bg-dark-surface-subtle">
+                <p class="font-label text-label-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary" data-design-text-token="label-sm">Last Modified Time</p>
+                <p class="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface mt-xs tabular-nums" data-design-text-token="mono-md">Dec 16, 2026 · 09:42</p>
+              </div>
+              <div class="p-md rounded border border-light-outline dark:border-dark-outline bg-light-surface-subtle dark:bg-dark-surface-subtle">
+                <p class="font-label text-label-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary" data-design-text-token="label-sm">Backup Status</p>
+                <p class="font-label text-label-md text-warning mt-xs" data-design-text-token="label-md">18 days since last export</p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-lg pt-md border-t border-light-outline dark:border-dark-outline">
+              <div>
+                <p class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Local Backup Reminder</p>
+                <p class="font-body text-body-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary" data-design-text-token="body-sm">Remind every 14 days to export an encrypted copy to a local USB drive.</p>
+              </div>
+              <div class="flex items-center gap-md">
+                <input type="checkbox" checked class="w-4 h-4 rounded border-light-outline-strong text-light-primary">
+                <a href="../import-export/ImportExport.html" class="inline-flex items-center gap-xs h-9 px-lg rounded bg-light-primary text-light-on-primary hover:bg-deep-navy font-label text-label-md">
+                  <span data-design-text-token="label-md">Export Backup Now</span>
+                </a>
+              </div>
+            </div>
+          </section>
+
+          <!-- Save Settings & Success Notification -->
+          <div id="settings-saved-toast" hidden role="status" class="bg-success-container border border-success rounded p-md flex items-center justify-between gap-md">
+            <span class="inline-flex items-center gap-sm font-label text-label-md text-on-success-container" data-design-text-token="label-md">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>
+              Local settings saved. Auto-lock and clipboard timers updated.
+            </span>
+            <button type="button" onclick="this.parentElement.setAttribute(&#39;hidden&#39;,&#39;&#39;)" class="font-label text-label-sm text-on-success-container hover:underline">Dismiss</button>
+          </div>
+
+          <div class="flex justify-end">
+            <button type="button" onclick="document.getElementById(&#39;settings-saved-toast&#39;).removeAttribute(&#39;hidden&#39;)" class="inline-flex items-center gap-sm h-9 px-xl rounded bg-light-primary text-light-on-primary hover:bg-deep-navy font-label text-label-md">
+              <span data-design-text-token="label-md">Save Settings</span>
+            </button>
+          </div>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+
+</body></html>

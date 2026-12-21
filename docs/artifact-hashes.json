@@ -1,0 +1,17 @@
+{
+  "generatedAt": "2026-12-19T06:51:03.998Z",
+  "artifacts": [
+    {
+      "file": "dist/PasswordWorkbench-Portable-0.2.0.exe",
+      "sizeBytes": 114428894,
+      "sizeMb": 109.1,
+      "sha256": "401b0e233046dc81e6de4520c48dfa83244b34312aa5e24b64c0b13d8c5fd307"
+    },
+    {
+      "file": "dist/PasswordWorkbench-Setup-0.2.0.exe",
+      "sizeBytes": 128591278,
+      "sizeMb": 122.6,
+      "sha256": "faa6a7975b53ce5c5e2d96fae96a7a2f629440ba7ec3b337dabff0742df0f91b"
+    }
+  ]
+}

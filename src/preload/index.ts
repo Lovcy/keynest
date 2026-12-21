@@ -1,0 +1,60 @@
+import type { IpcRendererEvent } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
+import { IPC_CHANNELS, IPC_EVENTS } from '@shared/ipc-channels'
+import type { WorkbenchApi } from '@shared/types/ipc'
+
+function subscribe<TPayload>(channel: string, listener: (payload: TPayload) => void): () => void {
+  const wrapped = (_event: IpcRendererEvent, payload: TPayload): void => listener(payload)
+  ipcRenderer.on(channel, wrapped)
+  return () => {
+    ipcRenderer.removeListener(channel, wrapped)
+  }
+}
+
+export const workbenchApi: WorkbenchApi = {
+  app: {
+    bootstrap: () => ipcRenderer.invoke(IPC_CHANNELS.appBootstrap)
+  },
+  dialog: {
+    pickVault: () => ipcRenderer.invoke(IPC_CHANNELS.dialogPickVault),
+    pickNewVaultPath: (input) => ipcRenderer.invoke(IPC_CHANNELS.dialogPickNewVaultPath, input),
+    pickImportFile: () => ipcRenderer.invoke(IPC_CHANNELS.dialogPickImportFile),
+    pickExportPath: (input) => ipcRenderer.invoke(IPC_CHANNELS.dialogPickExportPath, input)
+  },
+  vault: {
+    create: (input) => ipcRenderer.invoke(IPC_CHANNELS.vaultCreate, input),
+    open: (input) => ipcRenderer.invoke(IPC_CHANNELS.vaultOpen, input),
+    unlock: (input) => ipcRenderer.invoke(IPC_CHANNELS.vaultUnlock, input),
+    getSession: () => ipcRenderer.invoke(IPC_CHANNELS.vaultGetSession),
+    save: (input) => ipcRenderer.invoke(IPC_CHANNELS.vaultSave, input),
+    lock: (input) => ipcRenderer.invoke(IPC_CHANNELS.vaultLock, input ?? {}),
+    changePassword: (input) => ipcRenderer.invoke(IPC_CHANNELS.vaultChangePassword, input),
+    exportVault: (input) => ipcRenderer.invoke(IPC_CHANNELS.vaultExport, input),
+    decryptImport: (input) => ipcRenderer.invoke(IPC_CHANNELS.vaultDecryptImport, input),
+    createSafetyBackup: () => ipcRenderer.invoke(IPC_CHANNELS.vaultCreateSafetyBackup),
+    close: () => ipcRenderer.invoke(IPC_CHANNELS.vaultClose)
+  },
+  clipboard: {
+    copy: (input) => ipcRenderer.invoke(IPC_CHANNELS.clipboardCopy, input),
+    clear: () => ipcRenderer.invoke(IPC_CHANNELS.clipboardClear)
+  },
+  shell: {
+    openUrl: (url) => ipcRenderer.invoke(IPC_CHANNELS.shellOpenUrl, { url })
+  },
+  settings: {
+    get: () => ipcRenderer.invoke(IPC_CHANNELS.settingsGet),
+    update: (patch) => ipcRenderer.invoke(IPC_CHANNELS.settingsUpdate, patch),
+    forgetRecent: (input) => ipcRenderer.invoke(IPC_CHANNELS.settingsForgetRecent, input)
+  },
+  session: {
+    touch: () => ipcRenderer.invoke(IPC_CHANNELS.sessionTouch)
+  },
+  events: {
+    onLocked: (listener) => subscribe(IPC_EVENTS.vaultLocked, listener),
+    onLockPending: (listener) => subscribe(IPC_EVENTS.vaultLockPending, listener),
+    onSaveError: (listener) => subscribe(IPC_EVENTS.vaultSaveError, listener),
+    onClipboardCleared: (listener) => subscribe(IPC_EVENTS.clipboardCleared, listener)
+  }
+}
+
+contextBridge.exposeInMainWorld('workbench', workbenchApi)

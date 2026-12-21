@@ -1,0 +1,35 @@
+appId: com.passwordworkbench.app
+productName: PasswordWorkbench
+executableName: password-workbench
+directories:
+  buildResources: resources
+  output: dist
+files:
+  - out/**/*
+  - resources/**/*
+  - package.json
+  - '!**/*.map'
+  - '!src/**'
+  - '!test/**'
+  - '!tests/**'
+  - '!**/__tests__/**'
+asar: true
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  artifactName: PasswordWorkbench-${version}-${arch}.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: PasswordWorkbench-Setup-${version}.${ext}
+
+portable:
+  artifactName: PasswordWorkbench-Portable-${version}.${ext}

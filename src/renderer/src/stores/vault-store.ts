@@ -1,0 +1,369 @@
+import { create } from 'zustand'
+import { SAVE_DEBOUNCE_MS } from '@shared/constants'
+import { normalizeDefaultItems } from '@shared/credentials'
+import type { ErrorCode } from '@shared/error-codes'
+import { pruneUnusedImages } from '@shared/payload-integrity'
+import {
+  hasDuplicateTaxonomyName,
+  isValidTaxonomyName,
+  normalizeTaxonomyName,
+  sanitizeTaxonomyName
+} from '@shared/taxonomy'
+import type { Category, Credential, ImageAsset, Tag, VaultPayload } from '@shared/types/vault'
+
+export type TaxonomyFailureReason = 'invalid' | 'duplicate' | 'builtin' | 'not-found'
+
+export type TaxonomyMutationResult =
+  { ok: true; id: string } | { ok: false; reason: TaxonomyFailureReason }
+
+export interface CredentialSaveOptions {
+  imageAsset?: ImageAsset | null
+  newTagNames?: string[]
+}
+
+interface VaultState {
+  payload: VaultPayload | null
+  dirty: boolean
+  lastSavedAt: string | null
+  saveError: { code: ErrorCode; message: string } | null
+  setPayload: (payload: VaultPayload | null) => void
+  updatePayload: (updater: (payload: VaultPayload) => VaultPayload) => void
+  addCredential: (credential: Credential, options?: CredentialSaveOptions) => boolean
+  updateCredential: (credential: Credential, options?: CredentialSaveOptions) => boolean
+  deleteCredential: (credentialId: string) => void
+  toggleFavorite: (credentialId: string) => void
+  togglePinned: (credentialId: string) => void
+  markCredentialUsed: (credentialId: string) => void
+  createCategory: (name: string) => TaxonomyMutationResult
+  renameCategory: (id: string, name: string) => TaxonomyMutationResult
+  deleteCategory: (id: string) => TaxonomyMutationResult
+  createTag: (name: string) => TaxonomyMutationResult
+  renameTag: (id: string, name: string) => TaxonomyMutationResult
+  deleteTag: (id: string) => TaxonomyMutationResult
+  markSaved: (savedAt: string) => void
+  applyImportedPayload: (payload: VaultPayload, savedAt: string) => void
+  setSaveError: (code: ErrorCode, message: string) => void
+  clear: () => void
+}
+
+const initialState = {
+  payload: null,
+  dirty: false,
+  lastSavedAt: null,
+  saveError: null
+}
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null
+let saveChain: Promise<void> = Promise.resolve()
+
+function clearSaveTimer(): void {
+  if (saveTimer) {
+    clearTimeout(saveTimer)
+    saveTimer = null
+  }
+}
+
+function scheduleVaultSave(): void {
+  clearSaveTimer()
+  saveTimer = setTimeout(() => {
+    saveTimer = null
+    void enqueueSave()
+  }, SAVE_DEBOUNCE_MS)
+}
+
+async function saveNow(): Promise<void> {
+  const state = useVaultStore.getState()
+  if (!state.payload || !state.dirty) return
+  if (typeof window === 'undefined' || !window.workbench) return
+
+  const revision = state.payload.vault.revision
+  const result = await window.workbench.vault.save({ payload: state.payload })
+  const current = useVaultStore.getState()
+
+  if (!result.ok) {
+    current.setSaveError(result.error.code, result.error.message)
+    return
+  }
+
+  if (current.payload && current.payload.vault.revision === revision) {
+    current.markSaved(result.data.savedAt)
+  } else if (current.dirty) {
+    scheduleVaultSave()
+  }
+}
+
+function enqueueSave(): Promise<void> {
+  saveChain = saveChain.then(saveNow).catch(() => undefined)
+  return saveChain
+}
+
+export async function flushVaultSave(): Promise<void> {
+  clearSaveTimer()
+  await enqueueSave()
+}
+
+function nowIso(): string {
+  return new Date().toISOString()
+}
+
+function withImageAsset(payload: VaultPayload, asset: ImageAsset | null | undefined): VaultPayload {
+  if (!asset) return payload
+  return { ...payload, images: { ...payload.images, [asset.id]: asset } }
+}
+
+function mergeTagNames(
+  payload: VaultPayload,
+  credential: Credential,
+  names: readonly string[]
+): { payload: VaultPayload; credential: Credential } | null {
+  let tags: Tag[] = payload.tags
+  const tagIds = [...new Set(credential.tagIds)]
+
+  for (const rawName of names) {
+    const name = sanitizeTaxonomyName(rawName)
+    if (!isValidTaxonomyName(name)) continue
+
+    let tag = tags.find(
+      (entry) => normalizeTaxonomyName(entry.name) === normalizeTaxonomyName(name)
+    )
+    if (!tag) {
+      tag = { id: crypto.randomUUID(), name }
+      tags = [...tags, tag]
+    }
+    if (!tagIds.includes(tag.id)) tagIds.push(tag.id)
+  }
+
+  if (tagIds.length > 20) return null
+  return {
+    payload: { ...payload, tags },
+    credential: { ...credential, tagIds }
+  }
+}
+
+function findCredential(payload: VaultPayload, credentialId: string): Credential | undefined {
+  return payload.credentials.find((credential) => credential.id === credentialId)
+}
+
+/** 内存中的密码库状态；解锁后由页面写入 payload，锁定或关闭时清空。 */
+export const useVaultStore = create<VaultState>((set, get) => ({
+  ...initialState,
+  setPayload: (payload) => {
+    clearSaveTimer()
+    set({ payload, dirty: false, lastSavedAt: null, saveError: null })
+  },
+  updatePayload: (updater) =>
+    set((state) => {
+      if (!state.payload) return state
+      const updated = updater(state.payload)
+      const next: VaultPayload = {
+        ...updated,
+        vault: {
+          ...updated.vault,
+          revision: updated.vault.revision + 1,
+          updatedAt: nowIso()
+        }
+      }
+      scheduleVaultSave()
+      return { ...state, payload: next, dirty: true }
+    }),
+  addCredential: (credential, options = {}) => {
+    const payload = get().payload
+    if (!payload || findCredential(payload, credential.id)) return false
+
+    const merged = mergeTagNames(payload, credential, options.newTagNames ?? [])
+    if (!merged) return false
+
+    let next: VaultPayload = {
+      ...merged.payload,
+      credentials: [
+        ...merged.payload.credentials,
+        {
+          ...merged.credential,
+          items: normalizeDefaultItems(merged.credential.items),
+          updatedAt: nowIso()
+        }
+      ]
+    }
+    next = withImageAsset(next, options.imageAsset)
+    get().updatePayload(() => pruneUnusedImages(next))
+    return true
+  },
+  updateCredential: (credential, options = {}) => {
+    const payload = get().payload
+    if (!payload || !findCredential(payload, credential.id)) return false
+
+    const merged = mergeTagNames(payload, credential, options.newTagNames ?? [])
+    if (!merged) return false
+
+    const normalized = {
+      ...merged.credential,
+      items: normalizeDefaultItems(merged.credential.items),
+      updatedAt: nowIso()
+    }
+    let next: VaultPayload = {
+      ...merged.payload,
+      credentials: merged.payload.credentials.map((entry) =>
+        entry.id === normalized.id ? normalized : entry
+      )
+    }
+    next = withImageAsset(next, options.imageAsset)
+    get().updatePayload(() => pruneUnusedImages(next))
+    return true
+  },
+  deleteCredential: (credentialId) => {
+    const payload = get().payload
+    if (!payload || !findCredential(payload, credentialId)) return
+    get().updatePayload((current) =>
+      pruneUnusedImages({
+        ...current,
+        credentials: current.credentials.filter((entry) => entry.id !== credentialId)
+      })
+    )
+  },
+  toggleFavorite: (credentialId) => {
+    const payload = get().payload
+    if (!payload || !findCredential(payload, credentialId)) return
+    get().updatePayload((current) => ({
+      ...current,
+      credentials: current.credentials.map((entry) =>
+        entry.id === credentialId
+          ? { ...entry, favorite: !entry.favorite, updatedAt: nowIso() }
+          : entry
+      )
+    }))
+  },
+  togglePinned: (credentialId) => {
+    const payload = get().payload
+    if (!payload || !findCredential(payload, credentialId)) return
+    get().updatePayload((current) => ({
+      ...current,
+      credentials: current.credentials.map((entry) =>
+        entry.id === credentialId ? { ...entry, pinned: !entry.pinned, updatedAt: nowIso() } : entry
+      )
+    }))
+  },
+  markCredentialUsed: (credentialId) => {
+    const payload = get().payload
+    if (!payload || !findCredential(payload, credentialId)) return
+    const usedAt = nowIso()
+    get().updatePayload((current) => ({
+      ...current,
+      credentials: current.credentials.map((entry) =>
+        entry.id === credentialId ? { ...entry, lastUsedAt: usedAt } : entry
+      )
+    }))
+  },
+  createCategory: (name) => {
+    const payload = get().payload
+    if (!payload) return { ok: false, reason: 'not-found' }
+    const sanitized = sanitizeTaxonomyName(name)
+    if (!isValidTaxonomyName(sanitized)) return { ok: false, reason: 'invalid' }
+    if (hasDuplicateTaxonomyName(payload.categories, sanitized)) {
+      return { ok: false, reason: 'duplicate' }
+    }
+
+    const category: Category = {
+      id: crypto.randomUUID(),
+      name: sanitized,
+      builtin: false,
+      order: payload.categories.reduce((max, entry) => Math.max(max, entry.order), -1) + 1
+    }
+    get().updatePayload((current) => ({
+      ...current,
+      categories: [...current.categories, category]
+    }))
+    return { ok: true, id: category.id }
+  },
+  renameCategory: (id, name) => {
+    const payload = get().payload
+    const category = payload?.categories.find((entry) => entry.id === id)
+    if (!payload || !category) return { ok: false, reason: 'not-found' }
+    const sanitized = sanitizeTaxonomyName(name)
+    if (!isValidTaxonomyName(sanitized)) return { ok: false, reason: 'invalid' }
+    if (hasDuplicateTaxonomyName(payload.categories, sanitized, id)) {
+      return { ok: false, reason: 'duplicate' }
+    }
+
+    get().updatePayload((current) => ({
+      ...current,
+      categories: current.categories.map((entry) =>
+        entry.id === id ? { ...entry, name: sanitized } : entry
+      )
+    }))
+    return { ok: true, id }
+  },
+  deleteCategory: (id) => {
+    const payload = get().payload
+    const category = payload?.categories.find((entry) => entry.id === id)
+    if (!payload || !category) return { ok: false, reason: 'not-found' }
+    if (category.builtin) return { ok: false, reason: 'builtin' }
+
+    get().updatePayload((current) => ({
+      ...current,
+      categories: current.categories.filter((entry) => entry.id !== id),
+      credentials: current.credentials.map((entry) =>
+        entry.categoryId === id ? { ...entry, categoryId: null, updatedAt: nowIso() } : entry
+      )
+    }))
+    return { ok: true, id }
+  },
+  createTag: (name) => {
+    const payload = get().payload
+    if (!payload) return { ok: false, reason: 'not-found' }
+    const sanitized = sanitizeTaxonomyName(name)
+    if (!isValidTaxonomyName(sanitized)) return { ok: false, reason: 'invalid' }
+    if (hasDuplicateTaxonomyName(payload.tags, sanitized)) {
+      return { ok: false, reason: 'duplicate' }
+    }
+
+    const tag: Tag = { id: crypto.randomUUID(), name: sanitized }
+    get().updatePayload((current) => ({ ...current, tags: [...current.tags, tag] }))
+    return { ok: true, id: tag.id }
+  },
+  renameTag: (id, name) => {
+    const payload = get().payload
+    const tag = payload?.tags.find((entry) => entry.id === id)
+    if (!payload || !tag) return { ok: false, reason: 'not-found' }
+    const sanitized = sanitizeTaxonomyName(name)
+    if (!isValidTaxonomyName(sanitized)) return { ok: false, reason: 'invalid' }
+    if (hasDuplicateTaxonomyName(payload.tags, sanitized, id)) {
+      return { ok: false, reason: 'duplicate' }
+    }
+
+    get().updatePayload((current) => ({
+      ...current,
+      tags: current.tags.map((entry) => (entry.id === id ? { ...entry, name: sanitized } : entry))
+    }))
+    return { ok: true, id }
+  },
+  deleteTag: (id) => {
+    const payload = get().payload
+    const tag = payload?.tags.find((entry) => entry.id === id)
+    if (!payload || !tag) return { ok: false, reason: 'not-found' }
+
+    get().updatePayload((current) => ({
+      ...current,
+      tags: current.tags.filter((entry) => entry.id !== id),
+      credentials: current.credentials.map((entry) =>
+        entry.tagIds.includes(id)
+          ? {
+              ...entry,
+              tagIds: entry.tagIds.filter((tagId) => tagId !== id),
+              updatedAt: nowIso()
+            }
+          : entry
+      )
+    }))
+    return { ok: true, id }
+  },
+  markSaved: (savedAt) => set({ lastSavedAt: savedAt, dirty: false, saveError: null }),
+  applyImportedPayload: (payload, savedAt) => {
+    clearSaveTimer()
+    set({ payload, dirty: false, lastSavedAt: savedAt, saveError: null })
+  },
+  setSaveError: (code, message) => set({ saveError: { code, message } }),
+  clear: () => {
+    clearSaveTimer()
+    set(initialState)
+  }
+}))
