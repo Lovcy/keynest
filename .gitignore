@@ -3,6 +3,7 @@ out/
 dist/
 test-results/
 playwright-report/
+_etest/
 
 # 本地密码库与备份（绝不提交）
 *.vault
