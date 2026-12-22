@@ -4,19 +4,14 @@ import {
   DeleteOutlined,
   EditOutlined,
   GlobalOutlined,
-  LoginOutlined,
-  PushpinFilled,
-  PushpinOutlined,
-  StarFilled,
-  StarOutlined
+  LoginOutlined
 } from '@ant-design/icons'
-import { Alert, Button, Card, Divider, Empty, Select, Space, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Empty, Space, Tag, Typography } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { canQuickLogin, getCopyFields, getOpenableUrl } from '@shared/credential-actions'
 import {
   CREDENTIAL_TYPE_FIELDS,
-  getCredentialSummary,
   getCredentialTypeLabel,
   getItemDisplayName,
   resolveSelectedItem
@@ -36,13 +31,10 @@ export function CredentialDetailPage() {
   const payload = useVaultStore((state) => state.payload)
   const saveError = useVaultStore((state) => state.saveError)
   const deleteCredential = useVaultStore((state) => state.deleteCredential)
-  const toggleFavorite = useVaultStore((state) => state.toggleFavorite)
-  const togglePinned = useVaultStore((state) => state.togglePinned)
   const actions = useCredentialActions()
 
   const credential = payload?.credentials.find((entry) => entry.id === credentialId) ?? null
-  const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
-  const [hiddenItemId, setHiddenItemId] = useState<string | null>(null)
+  const [hiddenItemIds, setHiddenItemIds] = useState<Set<string>>(() => new Set())
   const [formOpen, setFormOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const markedCredentialIdRef = useRef<string | null>(null)
@@ -61,8 +53,7 @@ export function CredentialDetailPage() {
   }, [currentCredentialId, status])
 
   useEffect(() => {
-    setSelectedItemId(null)
-    setHiddenItemId(null)
+    setHiddenItemIds(new Set())
   }, [credential?.id])
 
   if (!credential) {
@@ -75,50 +66,44 @@ export function CredentialDetailPage() {
     )
   }
 
-  const category = credential.categoryId
-    ? payload?.categories.find((entry) => entry.id === credential.categoryId)
-    : null
-  const tags = payload?.tags.filter((tag) => credential.tagIds.includes(tag.id)) ?? []
   const image = credential.imageId ? (payload?.images[credential.imageId] ?? null) : null
-  const currentItem = resolveSelectedItem(credential.items, selectedItemId)
+  const defaultItem = resolveSelectedItem(credential.items, null)
   const passwordLabel = credential.type === 'bank-card' ? 'PIN' : '密码'
-  const passwordHidden = currentItem ? hiddenItemId === currentItem.id : false
-  const needsSelection = credential.items.length > 1 && currentItem === null
   const openableUrl = getOpenableUrl(credential)
-  const copyFields = getCopyFields(credential, currentItem)
-  const usernameField = copyFields.find((field) => field.kind === 'username') ?? null
-  const passwordField =
-    copyFields.find((field) => field.kind === 'password' || field.kind === 'pin') ?? null
-  const cardNumberField = copyFields.find((field) => field.kind === 'card-number') ?? null
-  const quickLoginItem = canQuickLogin(credential, currentItem) ? currentItem : null
+  const cardNumberField =
+    getCopyFields(credential, null).find((field) => field.kind === 'card-number') ?? null
+  const quickLoginItem = canQuickLogin(credential, defaultItem) ? defaultItem : null
+
+  const toggleItemHidden = (itemId: string): void => {
+    setHiddenItemIds((current) => {
+      const next = new Set(current)
+      if (next.has(itemId)) next.delete(itemId)
+      else next.add(itemId)
+      return next
+    })
+  }
 
   return (
     <main className="home-shell">
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
-        <header className="home-header">
-          <Space align="start">
+        <header className="credential-detail-header">
+          <div className="credential-detail-heading">
             <IconButton
               tooltip="返回工作台"
               icon={<ArrowLeftOutlined />}
               onClick={() => navigate('/vault')}
             />
             <CredentialAvatar name={credential.name} image={image} size={56} />
-            <div>
-              <Typography.Title level={2} style={{ marginTop: 0, marginBottom: 4 }}>
+            <div className="credential-detail-title-group">
+              <Typography.Title level={2} className="credential-detail-title">
                 {credential.name}
               </Typography.Title>
-              <Space wrap>
-                <Tag color="blue">{getCredentialTypeLabel(credential.type)}</Tag>
-                {category ? <Tag>{category.name}</Tag> : null}
-                {tags.map((tag) => (
-                  <Tag key={tag.id}>{tag.name}</Tag>
-                ))}
-                {credential.favorite ? <Tag color="gold">已收藏</Tag> : null}
-                {credential.pinned ? <Tag color="purple">已置顶</Tag> : null}
-              </Space>
+              <Tag bordered={false} className="credential-detail-type">
+                {getCredentialTypeLabel(credential.type)}
+              </Tag>
             </div>
-          </Space>
-          <Space wrap>
+          </div>
+          <Space wrap align="center" className="credential-detail-actions">
             {openableUrl ? (
               <Button
                 icon={<GlobalOutlined />}
@@ -130,7 +115,6 @@ export function CredentialDetailPage() {
             {openableUrl && quickLoginItem ? (
               <Button
                 type="primary"
-                ghost
                 icon={<LoginOutlined />}
                 onClick={() =>
                   void actions.quickLogin(credential.id, openableUrl, quickLoginItem.username)
@@ -139,20 +123,6 @@ export function CredentialDetailPage() {
                 快捷登录
               </Button>
             ) : null}
-            <IconButton
-              tooltip={credential.favorite ? '取消收藏' : '收藏'}
-              label={credential.favorite ? '取消收藏' : '收藏凭据'}
-              icon={credential.favorite ? <StarFilled /> : <StarOutlined />}
-              active={credential.favorite}
-              onClick={() => toggleFavorite(credential.id)}
-            />
-            <IconButton
-              tooltip={credential.pinned ? '取消置顶' : '置顶'}
-              label={credential.pinned ? '取消置顶' : '置顶凭据'}
-              icon={credential.pinned ? <PushpinFilled /> : <PushpinOutlined />}
-              active={credential.pinned}
-              onClick={() => togglePinned(credential.id)}
-            />
             <Button icon={<EditOutlined />} onClick={() => setFormOpen(true)}>
               编辑凭据
             </Button>
@@ -165,18 +135,15 @@ export function CredentialDetailPage() {
         {saveError ? <Alert type="error" showIcon message={saveError.message} /> : null}
 
         <Card title="凭据信息">
-          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-            <Typography.Text type="secondary">{getCredentialSummary(credential)}</Typography.Text>
+          <div className="detail-info-grid">
             {credential.url ? (
-              <Typography.Text style={{ wordBreak: 'break-all' }}>
-                网址：{credential.url}
-              </Typography.Text>
+              <Typography.Text className="detail-url">网址：{credential.url}</Typography.Text>
             ) : null}
 
             {CREDENTIAL_TYPE_FIELDS[credential.type].map((field) => {
               const value = credential.typeFields[field.key] ?? ''
               return (
-                <Space key={field.key} align="center" wrap>
+                <div key={field.key} className="detail-field">
                   <Typography.Text>
                     {field.label}：{value === '' ? '未设置' : value}
                   </Typography.Text>
@@ -191,19 +158,19 @@ export function CredentialDetailPage() {
                       复制卡号
                     </Button>
                   ) : null}
-                </Space>
+                </div>
               )
             })}
 
             {credential.notes ? (
-              <div>
-                <Typography.Text strong>备注</Typography.Text>
-                <Typography.Paragraph style={{ marginTop: 4, whiteSpace: 'pre-wrap' }}>
+              <div className="detail-notes">
+                <span className="detail-notes-title">备注</span>
+                <Typography.Paragraph className="detail-notes-body">
                   {credential.notes}
                 </Typography.Paragraph>
               </div>
             ) : null}
-          </Space>
+          </div>
         </Card>
 
         <Card
@@ -219,92 +186,91 @@ export function CredentialDetailPage() {
               <Button onClick={() => setFormOpen(true)}>编辑凭据并添加账号项</Button>
             </Empty>
           ) : (
-            <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-              {credential.items.length > 1 ? (
-                <Select
-                  aria-label="选择账号项"
-                  style={{ minWidth: 240 }}
-                  placeholder="请选择账号项"
-                  value={currentItem?.id}
-                  options={credential.items.map((item, index) => ({
-                    value: item.id,
-                    label: getItemDisplayName(item, index)
-                  }))}
-                  onChange={(value) => {
-                    setSelectedItemId(value)
-                    setHiddenItemId(null)
-                  }}
-                />
-              ) : null}
+            <Space direction="vertical" size="middle" className="credential-account-list">
+              {credential.items.map((item, index) => {
+                const itemName = getItemDisplayName(item, index)
+                const itemFields = getCopyFields(credential, item)
+                const usernameField = itemFields.find((field) => field.kind === 'username') ?? null
+                const passwordField =
+                  itemFields.find((field) => field.kind === 'password' || field.kind === 'pin') ??
+                  null
+                const passwordHidden = hiddenItemIds.has(item.id)
 
-              {needsSelection ? (
-                <Alert type="info" showIcon message="请选择账号项后查看密码或 PIN" />
-              ) : null}
+                return (
+                  <section
+                    key={item.id}
+                    className="credential-account-item"
+                    aria-label={`账号项 ${itemName}`}
+                  >
+                    <div className="credential-account-item-header">
+                      <Typography.Text strong>{itemName}</Typography.Text>
+                      {credential.items.length > 1 && item.isDefault ? (
+                        <Tag bordered={false} className="credential-account-default">
+                          默认
+                        </Tag>
+                      ) : null}
+                    </div>
 
-              {currentItem ? (
-                <>
-                  <Divider style={{ margin: '4px 0' }} />
-                  <Typography.Text strong>
-                    {getItemDisplayName(currentItem, credential.items.indexOf(currentItem))}
-                  </Typography.Text>
-                  {credential.type !== 'bank-card' ? (
+                    {credential.type !== 'bank-card' ? (
+                      <Space align="center" wrap>
+                        <Typography.Text>
+                          用户名 / 账号：{item.username === '' ? '未设置' : item.username}
+                        </Typography.Text>
+                        {usernameField ? (
+                          <Button
+                            type="link"
+                            size="small"
+                            aria-label={`复制${usernameField.label} ${itemName}`}
+                            icon={<CopyOutlined />}
+                            onClick={() => void actions.copyField(credential.id, usernameField)}
+                          >
+                            复制{usernameField.label}
+                          </Button>
+                        ) : null}
+                      </Space>
+                    ) : null}
+
                     <Space align="center" wrap>
                       <Typography.Text>
-                        用户名 / 账号：
-                        {currentItem.username === '' ? '未设置' : currentItem.username}
+                        {passwordLabel}：
+                        {item.password === '' ? (
+                          '未设置'
+                        ) : (
+                          <Typography.Text code className="detail-secret">
+                            {passwordHidden ? '••••••••' : item.password}
+                          </Typography.Text>
+                        )}
                       </Typography.Text>
-                      {usernameField ? (
+                      {item.password !== '' ? (
+                        <Button
+                          type="link"
+                          aria-label={`${passwordHidden ? '显示' : '隐藏'}${passwordLabel} ${itemName}`}
+                          onClick={() => toggleItemHidden(item.id)}
+                        >
+                          {passwordHidden ? '显示' : '隐藏'}
+                        </Button>
+                      ) : null}
+                      {passwordField ? (
                         <Button
                           type="link"
                           size="small"
-                          aria-label={`复制${usernameField.label}`}
+                          aria-label={`复制${passwordField.label} ${itemName}`}
                           icon={<CopyOutlined />}
-                          onClick={() => void actions.copyField(credential.id, usernameField)}
+                          onClick={() => void actions.copyField(credential.id, passwordField)}
                         >
-                          复制{usernameField.label}
+                          复制{passwordField.label}
                         </Button>
                       ) : null}
                     </Space>
-                  ) : null}
-                  <Space align="center">
-                    <Typography.Text>
-                      {passwordLabel}：
-                      {currentItem.password === '' ? (
-                        '未设置'
-                      ) : (
-                        <Typography.Text code>
-                          {passwordHidden ? '••••••••' : currentItem.password}
-                        </Typography.Text>
-                      )}
-                    </Typography.Text>
-                    {currentItem.password !== '' ? (
-                      <Button
-                        type="link"
-                        aria-label={`${passwordHidden ? '显示' : '隐藏'}${passwordLabel}`}
-                        onClick={() => setHiddenItemId(passwordHidden ? null : currentItem.id)}
-                      >
-                        {passwordHidden ? '显示' : '隐藏'}
-                      </Button>
+
+                    {item.notes ? (
+                      <Typography.Paragraph className="detail-notes-body">
+                        备注：{item.notes}
+                      </Typography.Paragraph>
                     ) : null}
-                    {passwordField ? (
-                      <Button
-                        type="link"
-                        size="small"
-                        aria-label={`复制${passwordField.label}`}
-                        icon={<CopyOutlined />}
-                        onClick={() => void actions.copyField(credential.id, passwordField)}
-                      >
-                        复制{passwordField.label}
-                      </Button>
-                    ) : null}
-                  </Space>
-                  {currentItem.notes ? (
-                    <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', marginBottom: 0 }}>
-                      备注：{currentItem.notes}
-                    </Typography.Paragraph>
-                  ) : null}
-                </>
-              ) : null}
+                  </section>
+                )
+              })}
             </Space>
           )}
         </Card>

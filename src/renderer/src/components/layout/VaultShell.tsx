@@ -3,15 +3,15 @@ import {
   LockOutlined,
   PlusOutlined,
   PoweroffOutlined,
-  SafetyCertificateOutlined,
   SettingOutlined,
   SwapOutlined,
   TagsOutlined
 } from '@ant-design/icons'
-import { Alert, Button } from 'antd'
+import { Alert, Button, Modal } from 'antd'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import appIcon from '../../assets/icon.png'
 import { CategoryTagManagerModal } from '../credentials/CategoryTagManagerModal'
 import { CredentialFormDrawer } from '../credentials/CredentialFormDrawer'
 import { TransferDialog } from '../transfer/TransferDialog'
@@ -62,6 +62,7 @@ export function VaultShell() {
   const transferOpen = useUiStore((state) => state.transferOpen)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [closeConfirmOpen, setCloseConfirmOpen] = useState(false)
   const workbenchActive =
     location.pathname === '/vault' || location.pathname.startsWith('/vault/credentials')
 
@@ -118,8 +119,8 @@ export function VaultShell() {
     <div className="vault-layout">
       <aside className="vault-rail" aria-label="密码库操作">
         <div className="vault-rail-brand">
-          <span className="vault-rail-mark" aria-hidden="true">
-            <SafetyCertificateOutlined />
+          <span className="vault-rail-mark">
+            <img src={appIcon} alt="" aria-hidden="true" />
           </span>
           <span className="vault-rail-identity">
             <span className="vault-rail-name">{vaultName ?? '密码工作台'}</span>
@@ -171,7 +172,7 @@ export function VaultShell() {
             icon={<PoweroffOutlined aria-hidden />}
             className="is-danger"
             disabled={busy}
-            onClick={() => void handleClose()}
+            onClick={() => setCloseConfirmOpen(true)}
           >
             关闭密码库
           </RailAction>
@@ -197,6 +198,21 @@ export function VaultShell() {
         onClose={() => useUiStore.getState().closeCategoryManager()}
       />
       <TransferDialog open={transferOpen} onClose={() => useUiStore.getState().closeTransfer()} />
+
+      <Modal
+        open={closeConfirmOpen}
+        title="关闭密码库"
+        okText="关闭密码库"
+        cancelText="取消"
+        okButtonProps={{ danger: true, loading: busy }}
+        onCancel={() => setCloseConfirmOpen(false)}
+        onOk={() => {
+          setCloseConfirmOpen(false)
+          void handleClose()
+        }}
+      >
+        关闭后将返回欢迎页，并清除本次会话的解锁状态。密码库文件不会被删除。确定关闭吗？
+      </Modal>
     </div>
   )
 }

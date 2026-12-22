@@ -129,4 +129,39 @@ describe('LockedScreen', () => {
 
     expect(screen.getByText('当前密码库文件：startup.vault')).toBeInTheDocument()
   })
+
+  it('改密锁定原因显示一次性提示', () => {
+    installMockApi(makePayload())
+    useSessionStore.getState().applySnapshot({
+      status: 'locked',
+      filePath: 'C:/vaults/test.vault',
+      vaultName: '我的密码库',
+      lockReason: 'password-changed'
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/locked']}>
+        <Routes>
+          <Route path="/locked" element={<LockedScreen />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(screen.getByText('主密码已修改，请使用新主密码解锁')).toBeInTheDocument()
+  })
+
+  it('普通锁定不显示改密提示', () => {
+    installMockApi(makePayload())
+    useSessionStore.getState().markLocked('manual')
+
+    render(
+      <MemoryRouter initialEntries={['/locked']}>
+        <Routes>
+          <Route path="/locked" element={<LockedScreen />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(screen.queryByText('主密码已修改，请使用新主密码解锁')).not.toBeInTheDocument()
+  })
 })

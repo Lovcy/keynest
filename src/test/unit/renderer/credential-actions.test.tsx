@@ -163,8 +163,8 @@ describe('详情页快捷操作', () => {
       .setPayload(payload([credential({ items: [item({ username: '', password: '' })] })]))
     renderDetail('c1')
 
-    expect(screen.queryByRole('button', { name: '复制账号' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '复制密码' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /复制账号/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /复制密码/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /打开网站/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /快捷登录/ })).not.toBeInTheDocument()
   })
@@ -174,7 +174,7 @@ describe('详情页快捷操作', () => {
     useVaultStore.getState().setPayload(payload([credential()]))
     renderDetail('c1')
 
-    fireEvent.click(screen.getByRole('button', { name: '复制账号' }))
+    fireEvent.click(screen.getByRole('button', { name: '复制账号 主号' }))
 
     await waitFor(() =>
       expect(copy).toHaveBeenCalledWith({ value: 'user@example.test', kind: 'username' })
@@ -188,7 +188,7 @@ describe('详情页快捷操作', () => {
     useVaultStore.getState().setPayload(payload([credential({ type: 'email' })]))
     renderDetail('c1')
 
-    fireEvent.click(screen.getByRole('button', { name: '复制邮箱地址' }))
+    fireEvent.click(screen.getByRole('button', { name: '复制邮箱地址 主号' }))
     await waitFor(() =>
       expect(copy).toHaveBeenCalledWith({ value: 'user@example.test', kind: 'username' })
     )
@@ -213,11 +213,11 @@ describe('详情页快捷操作', () => {
       expect(copy).toHaveBeenCalledWith({ value: '00001234', kind: 'card-number' })
     )
 
-    fireEvent.click(screen.getByRole('button', { name: '复制PIN' }))
+    fireEvent.click(screen.getByRole('button', { name: '复制PIN 主号' }))
     await waitFor(() => expect(copy).toHaveBeenCalledWith({ value: '001234', kind: 'pin' }))
   })
 
-  it('多项无默认项时先要求选择账号项', () => {
+  it('多项无默认项时仍全部展示，并保留各账号项复制入口', () => {
     installWorkbench()
     useVaultStore.getState().setPayload(
       payload([
@@ -231,8 +231,10 @@ describe('详情页快捷操作', () => {
     )
     renderDetail('c1')
 
-    expect(screen.queryByRole('button', { name: '复制账号' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '复制密码' })).not.toBeInTheDocument()
+    expect(screen.getAllByText(/user@example\.test/)).toHaveLength(2)
+    expect(screen.queryByText('请选择账号项后查看密码或 PIN')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '复制账号 主号' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '复制账号 备用' })).toBeInTheDocument()
   })
 
   it('快捷登录只打开网站并复制用户名', async () => {
@@ -253,7 +255,7 @@ describe('详情页快捷操作', () => {
     useVaultStore.getState().setPayload(payload([credential()]))
     renderDetail('c1')
 
-    fireEvent.click(screen.getByRole('button', { name: '复制账号' }))
+    fireEvent.click(screen.getByRole('button', { name: '复制账号 主号' }))
     expect(await screen.findByText('无法访问系统剪贴板')).toBeInTheDocument()
     expect(screen.queryByText(/已复制/)).not.toBeInTheDocument()
   })

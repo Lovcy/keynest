@@ -1,6 +1,7 @@
 import { Alert, Button, Card, Form, Input, Space, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { BrandMark } from '../components/layout/BrandMark'
 import { useSessionStore } from '../stores/session-store'
 import { useVaultStore } from '../stores/vault-store'
 
@@ -91,8 +92,11 @@ export function OpenVaultPage() {
   return (
     <main className="auth-shell">
       <Card className="auth-card">
-        <Typography.Title level={2}>打开密码库</Typography.Title>
-        <Typography.Paragraph type="secondary">
+        <BrandMark />
+        <Typography.Title level={2} className="auth-title">
+          打开密码库
+        </Typography.Title>
+        <Typography.Paragraph type="secondary" className="auth-description">
           选择本机的 .vault 文件并输入主密码。密码错误或文件损坏使用统一提示，不透露细节。
         </Typography.Paragraph>
 

@@ -1,6 +1,8 @@
-import { Alert, Button, Card, Space, Typography } from 'antd'
+import { DeleteOutlined } from '@ant-design/icons'
+import { Alert, Button, Card, Space, Tooltip, Typography } from 'antd'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { BrandMark } from '../components/layout/BrandMark'
 import { useSessionStore } from '../stores/session-store'
 import { useSettingsStore } from '../stores/settings-store'
 
@@ -62,8 +64,11 @@ export function WelcomePage() {
   return (
     <main className="auth-shell">
       <Card className="auth-card">
-        <Typography.Title level={2}>密码工作台</Typography.Title>
-        <Typography.Paragraph type="secondary">
+        <BrandMark />
+        <Typography.Title level={2} className="auth-title">
+          密码工作台
+        </Typography.Title>
+        <Typography.Paragraph type="secondary" className="auth-description">
           无需部署、无需联网的个人凭据工作台。密码库以加密文件保存在本机，每个密码库独立使用主密码保护。
         </Typography.Paragraph>
 
@@ -88,26 +93,41 @@ export function WelcomePage() {
               {recentVaults.map((path) => {
                 const name = fileName(path)
                 return (
-                  <Space key={path} wrap>
+                  <div key={path} className="recent-vault-row">
                     <Button
                       type="link"
+                      className="recent-vault-open"
                       loading={busyPath === path}
                       onClick={() => void openRecent(path)}
                     >
                       {name}
                     </Button>
-                    <Button
-                      type="text"
-                      size="small"
-                      aria-label={`移除最近密码库 ${name}`}
-                      onClick={() => void removeRecent(path)}
-                    >
-                      移除
-                    </Button>
-                    <Typography.Text type="secondary" ellipsis style={{ maxWidth: 320 }}>
+                    <Typography.Text type="secondary" ellipsis className="recent-vault-path">
                       {path.slice(0, path.length - name.length - 1)}
                     </Typography.Text>
-                  </Space>
+                    <div className="recent-vault-actions">
+                      <Button
+                        size="small"
+                        className="recent-vault-use"
+                        aria-label={`使用最近密码库 ${name}`}
+                        autoInsertSpace={false}
+                        loading={busyPath === path}
+                        onClick={() => void openRecent(path)}
+                      >
+                        使用
+                      </Button>
+                      <Tooltip title="移除最近密码库">
+                        <Button
+                          danger
+                          size="small"
+                          className="recent-vault-remove"
+                          aria-label={`移除最近密码库 ${name}`}
+                          icon={<DeleteOutlined aria-hidden />}
+                          onClick={() => void removeRecent(path)}
+                        />
+                      </Tooltip>
+                    </div>
+                  </div>
                 )
               })}
             </Space>

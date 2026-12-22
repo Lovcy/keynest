@@ -64,17 +64,6 @@ function payload(credentials: Credential[]): VaultPayload {
   }
 }
 
-async function chooseOption(label: string, option: string): Promise<void> {
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: label }))
-  const content = await screen.findByText(option, {
-    selector: '.ant-select-item-option-content'
-  })
-  const optionElement = content.closest('.ant-select-item-option')
-  if (!(optionElement instanceof HTMLElement)) throw new Error(`option not found: ${option}`)
-  fireEvent.mouseDown(optionElement)
-  fireEvent.click(optionElement)
-}
-
 function currentModal(): ReturnType<typeof within> {
   const wraps = [...document.querySelectorAll<HTMLElement>('.ant-modal-wrap')]
   const visible = wraps.filter((element) => element.style.display !== 'none')
@@ -109,16 +98,63 @@ afterEach(() => {
   useVaultStore.getState().clear()
 })
 
+describe('CredentialDetailPage 头部', () => {
+  it('标题与类型标签采用紧凑层级，且不再展示分类和自定义标签', () => {
+    useVaultStore.getState().setPayload(
+      payload([
+        credential({
+          categoryId: 'cat-1',
+          tagIds: ['tag-1'],
+          favorite: true,
+          pinned: true
+        })
+      ])
+    )
+    renderDetail('c1')
+
+    const header = document.querySelector<HTMLElement>('.credential-detail-header')
+    expect(header).not.toBeNull()
+    const headerQueries = within(header as HTMLElement)
+
+    expect(headerQueries.getByRole('heading', { name: '示例凭据' })).toHaveClass(
+      'credential-detail-title'
+    )
+    expect(headerQueries.getByText('网站')).toHaveClass('credential-detail-type')
+    expect(headerQueries.queryByText('办公')).not.toBeInTheDocument()
+    expect(headerQueries.queryByText('内部')).not.toBeInTheDocument()
+    expect(headerQueries.queryByText('已收藏')).not.toBeInTheDocument()
+    expect(headerQueries.queryByText('已置顶')).not.toBeInTheDocument()
+    expect(headerQueries.queryByRole('button', { name: '取消收藏' })).not.toBeInTheDocument()
+    expect(headerQueries.queryByRole('button', { name: '取消置顶' })).not.toBeInTheDocument()
+  })
+})
+
+describe('CredentialDetailPage 凭据信息', () => {
+  it('只展示完整网址，不重复展示主机摘要', () => {
+    useVaultStore
+      .getState()
+      .setPayload(payload([credential({ url: 'https://code.example.test/login' })]))
+    renderDetail('c1')
+
+    const infoCard = screen.getByText('凭据信息').closest('.ant-card')
+    expect(infoCard).not.toBeNull()
+    const infoQueries = within(infoCard as HTMLElement)
+
+    expect(infoQueries.getByText('网址：https://code.example.test/login')).toBeInTheDocument()
+    expect(infoQueries.queryByText('code.example.test')).not.toBeInTheDocument()
+  })
+})
+
 describe('CredentialDetailPage 明文显示', () => {
   it('进入详情默认明文，可隐藏、恢复，重新进入恢复明文', () => {
     useVaultStore.getState().setPayload(payload([credential()]))
     const first = renderDetail('c1')
 
     expect(screen.getByText('secret-123')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '隐藏密码' }))
+    fireEvent.click(screen.getByRole('button', { name: '隐藏密码 主号' }))
     expect(screen.queryByText('secret-123')).not.toBeInTheDocument()
     expect(screen.getByText('••••••••')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '显示密码' }))
+    fireEvent.click(screen.getByRole('button', { name: '显示密码 主号' }))
     expect(screen.getByText('secret-123')).toBeInTheDocument()
 
     first.unmount()
@@ -126,12 +162,12 @@ describe('CredentialDetailPage 明文显示', () => {
     expect(screen.getByText('secret-123')).toBeInTheDocument()
   })
 
-  it('多项且无默认项时先要求选择，选中后才显示秘密', async () => {
+  it('多项账号默认全部展示，默认项仅标记不筛选，密码可独立隐藏', () => {
     useVaultStore.getState().setPayload(
       payload([
         credential({
           items: [
-            item({ id: 'a', name: '主号', password: 'alpha', isDefault: false }),
+            item({ id: 'a', name: '主号', password: 'alpha', isDefault: true }),
             item({ id: 'b', name: '备用', password: 'beta', isDefault: false })
           ]
         })
@@ -139,13 +175,20 @@ describe('CredentialDetailPage 明文显示', () => {
     )
     renderDetail('c1')
 
-    expect(screen.getByText('请选择账号项后查看密码或 PIN')).toBeInTheDocument()
-    expect(screen.queryByText('alpha')).not.toBeInTheDocument()
-    expect(screen.queryByText('beta')).not.toBeInTheDocument()
-
-    await chooseOption('选择账号项', '备用')
+    expect(screen.getByText('alpha')).toBeInTheDocument()
     expect(screen.getByText('beta')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: '选择账号项' })).not.toBeInTheDocument()
+    expect(screen.queryByText('请选择账号项后查看密码或 PIN')).not.toBeInTheDocument()
+
+    const primarySection = screen.getByRole('region', { name: '账号项 主号' })
+    expect(within(primarySection).getByText('默认')).toBeInTheDocument()
+
+    fireEvent.click(within(primarySection).getByRole('button', { name: '隐藏密码 主号' }))
     expect(screen.queryByText('alpha')).not.toBeInTheDocument()
+    expect(screen.getByText('beta')).toBeInTheDocument()
+
+    fireEvent.click(within(primarySection).getByRole('button', { name: '显示密码 主号' }))
+    expect(screen.getByText('alpha')).toBeInTheDocument()
   })
 
   it('银行卡显示完整字段与 PIN，空用户名显示未设置', () => {
@@ -167,7 +210,7 @@ describe('CredentialDetailPage 明文显示', () => {
     expect(screen.getByText('持卡人：张三')).toBeInTheDocument()
     expect(screen.getByText(/PIN：/)).toBeInTheDocument()
     expect(screen.getByText('001234')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '隐藏PIN' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '隐藏PIN 主号' })).toBeInTheDocument()
   })
 
   it('空用户名显示未设置', () => {

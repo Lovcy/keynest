@@ -1,6 +1,7 @@
 import { Alert, Button, Card, Form, Input, Space, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { BrandMark } from '../components/layout/BrandMark'
 import { useSessionStore } from '../stores/session-store'
 import { useVaultStore } from '../stores/vault-store'
 
@@ -20,6 +21,7 @@ export function LockedScreen() {
   const status = useSessionStore((state) => state.status)
   const filePath = useSessionStore((state) => state.filePath)
   const vaultName = useSessionStore((state) => state.vaultName)
+  const lockReason = useSessionStore((state) => state.lockReason)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -84,7 +86,18 @@ export function LockedScreen() {
   return (
     <main className="auth-shell">
       <Card className="auth-card">
-        <Typography.Title level={2}>密码库已锁定</Typography.Title>
+        <BrandMark />
+        <Typography.Title level={2} className="auth-title">
+          密码库已锁定
+        </Typography.Title>
+        {lockReason === 'password-changed' ? (
+          <Alert
+            type="success"
+            showIcon
+            message="主密码已修改，请使用新主密码解锁"
+            style={{ marginBottom: 20 }}
+          />
+        ) : null}
         <Alert
           type="info"
           showIcon

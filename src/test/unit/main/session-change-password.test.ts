@@ -43,7 +43,7 @@ afterEach(async () => {
 })
 
 describe('修改主密码', () => {
-  it('成功后保持解锁，旧密码失效、新密码可解锁', async () => {
+  it('改密后旧密码失效、新密码可解锁', async () => {
     await session.changePassword(OLD_PASSWORD, NEW_PASSWORD)
     expect(session.getSession().status).toBe('unlocked')
     session.dispose()
@@ -55,6 +55,27 @@ describe('修改主密码', () => {
     const next = await openAndUnlock(NEW_PASSWORD)
     expect(next.getSession()).toMatchObject({ status: 'unlocked', vaultName: NAME })
     next.dispose()
+  })
+
+  it('成功后延迟锁定并记录改密原因，重新解锁时清除', async () => {
+    const fast = new SessionService({
+      appVersion: '0.1.0-test',
+      kdf: FAST_KDF,
+      passwordChangeLockDelayMs: 10
+    })
+    fast.bootstrap()
+    await fast.open(vaultPath)
+    await fast.unlock(OLD_PASSWORD)
+    await fast.changePassword(OLD_PASSWORD, NEW_PASSWORD)
+
+    expect(fast.getSession()).toMatchObject({ status: 'unlocked', lockReason: null })
+
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    expect(fast.getSession()).toMatchObject({ status: 'locked', lockReason: 'password-changed' })
+
+    await fast.unlock(NEW_PASSWORD)
+    expect(fast.getSession()).toMatchObject({ status: 'unlocked', lockReason: null })
+    fast.dispose()
   })
 
   it('创建 pre-rekey 备份', async () => {

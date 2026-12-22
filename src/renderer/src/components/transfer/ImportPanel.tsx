@@ -1,5 +1,5 @@
 import { FileSearchOutlined, InboxOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Checkbox, Input, Radio, Select, Space, Typography } from 'antd'
+import { Alert, Button, Card, Checkbox, Input, Radio, Select, Space, Steps, Typography } from 'antd'
 import { useState } from 'react'
 import { ERROR_MESSAGES } from '@shared/error-codes'
 import { applyOverwrite, detectImportConflicts, mergePayload } from '@shared/merge'
@@ -62,10 +62,12 @@ export function ImportPanel() {
   const [sameVaultConfirmed, setSameVaultConfirmed] = useState(false)
   const [resultStats, setResultStats] = useState<ImportApplyStats | null>(null)
   const [busy, setBusy] = useState(false)
+  const [stage, setStage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const sameVault =
     Boolean(currentPayload && decrypted) && currentPayload?.vault.id === decrypted?.payload.vault.id
+  const currentStep = resultStats ? 3 : decrypted ? 2 : filePath ? 1 : 0
 
   const resetPreview = (): void => {
     setDecrypted(null)
@@ -115,6 +117,7 @@ export function ImportPanel() {
     setError(null)
     setResultStats(null)
     setBusy(true)
+    setStage('正在解密导入文件…')
     try {
       const result = await window.workbench.vault.decryptImport({ path: filePath, password })
       if (!result.ok) {
@@ -131,6 +134,7 @@ export function ImportPanel() {
       setPassword('')
     } finally {
       setBusy(false)
+      setStage(null)
     }
   }
 
@@ -172,6 +176,7 @@ export function ImportPanel() {
     setError(null)
     setResultStats(null)
     setBusy(true)
+    setStage('正在创建导入前备份…')
     try {
       const backup = await window.workbench.vault.createSafetyBackup()
       if (!backup.ok) {
@@ -179,6 +184,7 @@ export function ImportPanel() {
         return
       }
 
+      setStage('正在保存导入结果…')
       let finalPayload: VaultPayload
       let stats: ImportApplyStats
       if (strategy === 'overwrite') {
@@ -208,11 +214,17 @@ export function ImportPanel() {
       setResultStats(stats)
     } finally {
       setBusy(false)
+      setStage(null)
     }
   }
 
   const renderSiteConflict = (site: ImportSiteConflict) => (
-    <Card key={site.key} size="small" title={`${site.currentName} ↔ ${site.incomingName}`}>
+    <Card
+      key={site.key}
+      size="small"
+      title={`${site.currentName} ↔ ${site.incomingName}`}
+      className="transfer-conflict-card"
+    >
       <Space direction="vertical" size="small" style={{ width: '100%' }}>
         <Typography.Text type="secondary">
           域名：{site.host || '无'} · 当前账号 {site.currentAccountCount} · 导入账号{' '}
@@ -251,12 +263,28 @@ export function ImportPanel() {
   )
 
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <Space direction="vertical" size="middle" style={{ width: '100%' }} className="transfer-panel">
       <Alert
         type="warning"
         showIcon
         message="只导入来自可信来源的文件"
         description="导入过程不会发起任何网络请求，也不会自动上传文件。请确认文件来源可靠。"
+      />
+
+      <Typography.Text className="transfer-format-note">
+        支持本应用导出的加密 .vault 文件；导入前会校验格式、版本与密码，并自动创建当前密码库备份。
+      </Typography.Text>
+
+      <Steps
+        size="small"
+        className="transfer-steps"
+        current={currentStep}
+        items={[
+          { title: '选择文件' },
+          { title: '解密预览' },
+          { title: '确认导入' },
+          { title: '完成' }
+        ]}
       />
 
       <Space wrap>
@@ -282,6 +310,8 @@ export function ImportPanel() {
           解密并预览
         </Button>
       </Space>
+
+      {stage ? <Typography.Text className="transfer-stage">{stage}</Typography.Text> : null}
 
       {decrypted ? (
         <Alert

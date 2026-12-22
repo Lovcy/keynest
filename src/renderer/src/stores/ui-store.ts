@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import type { CredentialType } from '@shared/types/vault'
 
+export type CredentialViewMode = 'grid' | 'list'
+
 interface OverlayState {
   credentialFormOpen: boolean
   categoryManagerOpen: boolean
@@ -12,6 +14,7 @@ interface UiState extends OverlayState {
   typeFilter: CredentialType | null
   categoryId: string | null
   tagIds: string[]
+  viewMode: CredentialViewMode
   backupReminderDismissed: boolean
   setSearchQuery: (searchQuery: string) => void
   setTypeFilter: (typeFilter: CredentialType | null) => void
@@ -20,8 +23,10 @@ interface UiState extends OverlayState {
     categoryId?: string | null
     tagIds?: string[]
   }) => void
+  setViewMode: (viewMode: CredentialViewMode) => void
   dismissBackupReminder: () => void
   resetFilters: () => void
+  clearFilters: () => void
   openCredentialForm: () => void
   closeCredentialForm: () => void
   openCategoryManager: () => void
@@ -40,6 +45,13 @@ function initialFilters(): Pick<UiState, 'searchQuery' | 'typeFilter' | 'categor
   }
 }
 
+function initialUi(): Pick<
+  UiState,
+  'searchQuery' | 'typeFilter' | 'categoryId' | 'tagIds' | 'viewMode'
+> {
+  return { ...initialFilters(), viewMode: 'grid' }
+}
+
 function closedOverlays(): OverlayState {
   return {
     credentialFormOpen: false,
@@ -48,16 +60,18 @@ function closedOverlays(): OverlayState {
   }
 }
 
-/** 首页搜索、类型/分类/标签筛选与弹窗开关的 UI 状态；锁定或关闭时整体重置。 */
+/** 首页搜索、筛选、视图模式与弹窗开关的 UI 状态；锁定或关闭时整体重置。 */
 export const useUiStore = create<UiState>((set) => ({
-  ...initialFilters(),
+  ...initialUi(),
   ...closedOverlays(),
   backupReminderDismissed: false,
   setSearchQuery: (searchQuery) => set({ searchQuery }),
   setTypeFilter: (typeFilter) => set({ typeFilter }),
   setFilters: (filters) => set((state) => ({ ...state, ...filters })),
+  setViewMode: (viewMode) => set({ viewMode }),
   dismissBackupReminder: () => set({ backupReminderDismissed: true }),
-  resetFilters: () => set(initialFilters()),
+  resetFilters: () => set(initialUi()),
+  clearFilters: () => set(initialFilters()),
   openCredentialForm: () => set({ credentialFormOpen: true }),
   closeCredentialForm: () => set({ credentialFormOpen: false }),
   openCategoryManager: () => set({ categoryManagerOpen: true }),

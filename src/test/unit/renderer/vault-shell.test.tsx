@@ -83,6 +83,11 @@ describe('VaultShell', () => {
     renderShell()
 
     const rail = screen.getByRole('complementary', { name: '密码库操作' })
+    const brandLogo = rail.querySelector<HTMLImageElement>('.vault-rail-mark img')
+    expect(brandLogo).not.toBeNull()
+    expect(brandLogo?.getAttribute('src')).toBeTruthy()
+    expect(brandLogo).toHaveAttribute('alt', '')
+    expect(brandLogo).toHaveAttribute('aria-hidden', 'true')
     expect(within(rail).getByRole('button', { name: '添加凭据' })).toBeInTheDocument()
     expect(within(rail).getByRole('link', { name: '工作台' })).toBeInTheDocument()
     expect(within(rail).getByRole('button', { name: '分类与标签' })).toBeInTheDocument()
@@ -147,11 +152,29 @@ describe('VaultShell', () => {
     renderShell()
 
     fireEvent.click(screen.getByRole('button', { name: '关闭密码库' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: '关闭密码库' }))
 
     await screen.findByText('welcome-screen')
     expect(api.vault.close).toHaveBeenCalledTimes(1)
     expect(useVaultStore.getState().payload).toBeNull()
     expect(useSessionStore.getState().status).toBe('welcome')
+  })
+
+  it('关闭密码库需确认，取消后保持当前会话', async () => {
+    const api = installMockApi()
+    useVaultStore.getState().setPayload(makePayload())
+    renderShell()
+
+    fireEvent.click(screen.getByRole('button', { name: '关闭密码库' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('关闭后将返回欢迎页')
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /取\s*消/ }))
+
+    expect(api.vault.close).not.toHaveBeenCalled()
+    expect(useSessionStore.getState().status).toBe('unlocked')
+    expect(useVaultStore.getState().payload).not.toBeNull()
   })
 
   it('点击设置进入设置页', async () => {

@@ -20,7 +20,7 @@
       "@shared/*": ["src/shared/*"],
       "@renderer/*": ["src/renderer/src/*"]
     },
-    "types": ["node"]
+    "types": ["node", "vite/client"]
   },
   "include": ["src/test/**/*.ts", "src/test/**/*.tsx", "src/preload/index.d.ts"]
 }

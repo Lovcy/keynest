@@ -169,12 +169,16 @@ describe('HomePage 凭据卡片', () => {
     expect(screen.getByText('从未使用')).toBeInTheDocument()
   })
 
-  it('长名称单行展示并保留完整标题提示', () => {
+  it('长名称单行展示，悬停时用 Tooltip 展示完整名称', async () => {
     const longName = '非常长的凭据名称'.repeat(12)
     useVaultStore.getState().setPayload(payload([credential({ id: 'long-name', name: longName })]))
     renderHome()
 
-    expect(screen.getByText(longName)).toHaveAttribute('title', longName)
+    const title = screen.getByText(longName)
+    expect(title).not.toHaveAttribute('title')
+
+    fireEvent.mouseEnter(title)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(longName)
   })
 
   it('卡片可聚焦并通过 Enter 进入详情', () => {
@@ -249,6 +253,36 @@ describe('HomePage 凭据卡片', () => {
     fireEvent.click(screen.getByRole('button', { name: '收藏 示例' }))
     expect(useVaultStore.getState().payload?.credentials[0].favorite).toBe(true)
     expect(screen.queryByText('detail-page')).not.toBeInTheDocument()
+  })
+
+  it('可切换网格与列表视图且不改变凭据数据', () => {
+    useVaultStore
+      .getState()
+      .setPayload(
+        payload([
+          credential({ id: 'view-a', name: '视图凭据 A' }),
+          credential({ id: 'view-b', name: '视图凭据 B' })
+        ])
+      )
+    renderHome()
+
+    const all = screen.getByTestId('all-credentials')
+    expect(all.querySelector('.credential-grid')).not.toBeNull()
+    expect(all.querySelector('.credential-list')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '列表视图' }))
+
+    expect(all.querySelector('.credential-list')).not.toBeNull()
+    expect(all.querySelector('.credential-grid')).toBeNull()
+    const listCards = within(all).getAllByTestId('credential-card')
+    expect(listCards).toHaveLength(2)
+    expect(listCards[0]).toHaveClass('is-list')
+
+    fireEvent.click(screen.getByRole('button', { name: '网格视图' }))
+
+    expect(all.querySelector('.credential-grid')).not.toBeNull()
+    expect(within(all).getAllByTestId('credential-card')).toHaveLength(2)
+    expect(useVaultStore.getState().payload?.credentials).toHaveLength(2)
   })
 
   it('空态与添加入口可用，保存错误显示固定文案', () => {

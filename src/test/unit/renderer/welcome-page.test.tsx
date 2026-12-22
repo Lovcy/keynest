@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_APP_SETTINGS } from '@shared/constants'
@@ -74,11 +74,53 @@ describe('WelcomePage 最近密码库', () => {
     expect(screen.getByRole('button', { name: 'beta.vault' })).toBeInTheDocument()
   })
 
+  it('使用与移除按钮位于路径之后并固定在行尾', () => {
+    installMockApi()
+    renderPage()
+
+    const row = screen.getByRole('button', { name: 'alpha.vault' }).closest('.recent-vault-row')
+    expect(row).not.toBeNull()
+    const path = within(row as HTMLElement).getByText('C:\\demo')
+    const actions = row?.querySelector('.recent-vault-actions')
+    expect(actions).not.toBeNull()
+    const use = within(actions as HTMLElement).getByRole('button', {
+      name: '使用最近密码库 alpha.vault'
+    })
+    const remove = within(actions as HTMLElement).getByRole('button', {
+      name: '移除最近密码库 alpha.vault'
+    })
+
+    expect(
+      path.compareDocumentPosition(actions as Node) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(use.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(actions).toBe(row?.lastElementChild)
+    expect(use).toHaveTextContent('使用')
+    expect(remove).toHaveClass('ant-btn-dangerous')
+    expect(remove).not.toHaveClass('ant-btn-text')
+    expect(remove).not.toHaveTextContent('移除')
+    expect(remove.querySelector('.anticon-delete')).not.toBeNull()
+  })
+
   it('点击最近密码库打开并进入打开页', async () => {
     const api = installMockApi()
     renderPage()
 
     fireEvent.click(screen.getByRole('button', { name: 'alpha.vault' }))
+
+    await screen.findByText('open-page')
+    expect(api.vault.open).toHaveBeenCalledWith({ path: VAULT_A })
+    expect(useSessionStore.getState()).toMatchObject({
+      status: 'locked',
+      filePath: VAULT_A
+    })
+  })
+
+  it('点击使用按钮与点击文件名行为一致', async () => {
+    const api = installMockApi()
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: '使用最近密码库 alpha.vault' }))
 
     await screen.findByText('open-page')
     expect(api.vault.open).toHaveBeenCalledWith({ path: VAULT_A })

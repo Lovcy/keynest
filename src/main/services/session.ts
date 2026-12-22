@@ -21,6 +21,7 @@ export interface SessionSnapshot {
   status: SessionStatus
   filePath: string | null
   vaultName: string | null
+  lockReason: string | null
 }
 
 export interface SessionOptions {
@@ -28,6 +29,7 @@ export interface SessionOptions {
   kdf?: Partial<KdfOptions>
   autoLockCheckIntervalMs?: number
   lockWaitMs?: number
+  passwordChangeLockDelayMs?: number
 }
 
 export const SESSION_EVENTS = {
@@ -66,10 +68,12 @@ export class SessionService {
   private readonly kdf?: Partial<KdfOptions>
   private readonly autoLockCheckIntervalMs: number
   private readonly lockWaitMs: number
+  private readonly passwordChangeLockDelayMs: number
 
   private status: SessionStatus = 'boot'
   private filePath: string | null = null
   private vaultName: string | null = null
+  private lockReason: string | null = null
   private payload: VaultPayload | null = null
   private dek: Buffer | null = null
   private header: VaultHeader | null = null
@@ -78,6 +82,7 @@ export class SessionService {
   private lastActivityAt = 0
   private checkTimer: NodeJS.Timeout | null = null
   private lockWaitTimer: NodeJS.Timeout | null = null
+  private passwordChangeLockTimer: NodeJS.Timeout | null = null
   private awaitingLockAck = false
   private saveChain: Promise<unknown> = Promise.resolve()
   private fallbackBackupAttempted = false
@@ -87,6 +92,7 @@ export class SessionService {
     this.kdf = options.kdf
     this.autoLockCheckIntervalMs = options.autoLockCheckIntervalMs ?? 10_000
     this.lockWaitMs = options.lockWaitMs ?? 2_000
+    this.passwordChangeLockDelayMs = options.passwordChangeLockDelayMs ?? 1_000
   }
 
   bootstrap(): SessionSnapshot {
@@ -98,7 +104,8 @@ export class SessionService {
     return {
       status: this.status,
       filePath: this.filePath,
-      vaultName: this.vaultName
+      vaultName: this.vaultName,
+      lockReason: this.lockReason
     }
   }
 
@@ -143,6 +150,8 @@ export class SessionService {
 
     const discovered = await openVaultHeader(filePath)
     this.clearSensitive()
+    this.cancelPasswordChangeLock()
+    this.lockReason = null
     this.filePath = filePath
     this.vaultName = null
     this.header = discovered.header
@@ -203,6 +212,7 @@ export class SessionService {
     })
     this.header = rekeyed.header
     this.snapshot = rekeyed.snapshot
+    this.schedulePasswordChangeLock()
   }
 
   async save(payload: VaultPayload): Promise<{ savedAt: string; revision: number }> {
@@ -221,6 +231,8 @@ export class SessionService {
 
   async close(): Promise<void> {
     this.clearSensitive()
+    this.cancelPasswordChangeLock()
+    this.lockReason = null
     this.filePath = null
     this.vaultName = null
     this.header = null
@@ -238,6 +250,7 @@ export class SessionService {
   dispose(): void {
     this.stopAutoLock()
     this.clearLockWait()
+    this.cancelPasswordChangeLock()
     this.clearSensitive()
   }
 
@@ -309,6 +322,8 @@ export class SessionService {
     }
   ): void {
     this.clearSensitive()
+    this.cancelPasswordChangeLock()
+    this.lockReason = null
     this.filePath = filePath
     this.vaultName = unlocked.payload.vault.name
     this.payload = unlocked.payload
@@ -376,8 +391,28 @@ export class SessionService {
 
   private performLock(reason: string): void {
     this.clearSensitive()
+    this.cancelPasswordChangeLock()
+    this.lockReason = reason
     this.autoLockMinutes = 0
     this.status = 'locked'
     this.events.emit(SESSION_EVENTS.locked, { reason })
+  }
+
+  private schedulePasswordChangeLock(): void {
+    this.cancelPasswordChangeLock()
+    this.passwordChangeLockTimer = setTimeout(() => {
+      this.passwordChangeLockTimer = null
+      if (this.status === 'unlocked') this.performLock('password-changed')
+    }, this.passwordChangeLockDelayMs)
+    if (typeof this.passwordChangeLockTimer.unref === 'function') {
+      this.passwordChangeLockTimer.unref()
+    }
+  }
+
+  private cancelPasswordChangeLock(): void {
+    if (this.passwordChangeLockTimer) {
+      clearTimeout(this.passwordChangeLockTimer)
+      this.passwordChangeLockTimer = null
+    }
   }
 }

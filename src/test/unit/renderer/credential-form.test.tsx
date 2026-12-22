@@ -130,6 +130,59 @@ describe('CredentialFormDrawer', () => {
     expect(useVaultStore.getState().payload?.credentials).toEqual([])
   })
 
+  it('校验错误显示在对应字段附近', () => {
+    useVaultStore.getState().setPayload(makePayload())
+    render(<CredentialFormDrawer open initial={null} onClose={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }))
+
+    const nameItem = screen.getByLabelText('凭据名称').closest('.ant-form-item')
+    expect(nameItem).not.toBeNull()
+    expect(within(nameItem as HTMLElement).getByText('请输入凭据名称')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('凭据名称'), { target: { value: '示例' } })
+    fireEvent.change(screen.getByLabelText('网址'), { target: { value: 'javascript:alert(1)' } })
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }))
+
+    const urlItem = screen.getByLabelText('网址').closest('.ant-form-item')
+    expect(urlItem).not.toBeNull()
+    expect(
+      within(urlItem as HTMLElement).getByText('网址格式不正确，仅支持 HTTP/HTTPS')
+    ).toBeInTheDocument()
+  })
+
+  it('有未保存修改时关闭抽屉会提示，可继续编辑或放弃', () => {
+    useVaultStore.getState().setPayload(makePayload())
+    const onClose = vi.fn()
+    render(<CredentialFormDrawer open initial={null} onClose={onClose} />)
+
+    fireEvent.change(screen.getByLabelText('凭据名称'), { target: { value: '未保存草稿' } })
+    fireEvent.click(screen.getByRole('button', { name: /取\s*消/ }))
+
+    let dialog = currentModal()
+    expect(dialog.getByText('放弃未保存的修改？')).toBeInTheDocument()
+    fireEvent.click(dialog.getByRole('button', { name: '继续编辑' }))
+
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('凭据名称')).toHaveValue('未保存草稿')
+
+    fireEvent.click(screen.getByRole('button', { name: /取\s*消/ }))
+    dialog = currentModal()
+    fireEvent.click(dialog.getByRole('button', { name: '放弃修改' }))
+
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('没有修改时关闭抽屉直接关闭', () => {
+    useVaultStore.getState().setPayload(makePayload())
+    const onClose = vi.fn()
+    render(<CredentialFormDrawer open initial={null} onClose={onClose} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /取\s*消/ }))
+
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   it('设置第二个账号项为默认项并归一化', async () => {
     useVaultStore.getState().setPayload(makePayload())
     const onClose = vi.fn()

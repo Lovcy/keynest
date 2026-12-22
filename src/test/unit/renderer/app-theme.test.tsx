@@ -77,7 +77,7 @@ describe('App 主题', () => {
     installMockApi(settings({ theme: 'system' }))
     render(<App />)
 
-    await screen.findByText('密码工作台')
+    await screen.findByRole('heading', { name: '密码工作台' })
     expect(document.documentElement.dataset['theme']).toBe('system')
     expect(document.documentElement.dataset['resolvedTheme']).toBe('light')
 

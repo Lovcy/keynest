@@ -2,6 +2,7 @@ import { Alert, Button, Card, Form, Input, Select, Space, Typography } from 'ant
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { AutoLockMinutes } from '@shared/types/vault'
+import { BrandMark } from '../components/layout/BrandMark'
 import { useSessionStore } from '../stores/session-store'
 import { useVaultStore } from '../stores/vault-store'
 
@@ -77,8 +78,11 @@ export function CreateVaultPage() {
   return (
     <main className="auth-shell">
       <Card className="auth-card">
-        <Typography.Title level={2}>创建密码库</Typography.Title>
-        <Typography.Paragraph type="secondary">
+        <BrandMark />
+        <Typography.Title level={2} className="auth-title">
+          创建密码库
+        </Typography.Title>
+        <Typography.Paragraph type="secondary" className="auth-description">
           密码库保存在本机，业务数据在写入磁盘前始终加密。
         </Typography.Paragraph>
 

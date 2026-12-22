@@ -10,7 +10,7 @@ import {
   StarOutlined,
   TeamOutlined
 } from '@ant-design/icons'
-import { Button, Card, Dropdown, Modal, Space, Tag } from 'antd'
+import { Button, Card, Dropdown, Modal, Space, Tag, Tooltip } from 'antd'
 import type { MenuProps } from 'antd'
 import { useMemo, useState } from 'react'
 import type { KeyboardEvent } from 'react'
@@ -42,6 +42,7 @@ export interface CredentialCardProps {
   tagNames: string[]
   image: ImageAsset | null
   matchedItemName?: string | null
+  layout?: 'grid' | 'list'
 }
 
 type PendingAction = { type: 'copy'; kind: CopyKind } | { type: 'quick-login' }
@@ -51,7 +52,8 @@ export function CredentialCard({
   categoryName,
   tagNames,
   image,
-  matchedItemName = null
+  matchedItemName = null,
+  layout = 'grid'
 }: CredentialCardProps) {
   const navigate = useNavigate()
   const toggleFavorite = useVaultStore((state) => state.toggleFavorite)
@@ -168,7 +170,7 @@ export function CredentialCard({
   return (
     <>
       <Card
-        className="credential-card"
+        className={`credential-card${layout === 'list' ? ' is-list' : ''}`}
         hoverable
         tabIndex={0}
         aria-label={`查看凭据 ${credential.name}`}
@@ -177,11 +179,15 @@ export function CredentialCard({
         onKeyDown={handleCardKeyDown}
       >
         <div className="credential-card-head">
-          <CredentialAvatar name={credential.name} image={image} />
+          <CredentialAvatar
+            name={credential.name}
+            image={image}
+            size={layout === 'list' ? 40 : 44}
+          />
           <div className="credential-card-heading">
-            <span className="credential-card-title" title={credential.name}>
-              {credential.name}
-            </span>
+            <Tooltip title={credential.name} placement="top" mouseEnterDelay={0.3}>
+              <span className="credential-card-title">{credential.name}</span>
+            </Tooltip>
           </div>
           <Space
             size={4}

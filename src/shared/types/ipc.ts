@@ -49,6 +49,7 @@ export interface SessionSnapshot {
   status: SessionStatus
   filePath: string | null
   vaultName: string | null
+  lockReason?: string | null
 }
 
 export interface SaveVaultInput {

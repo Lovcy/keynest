@@ -251,6 +251,7 @@ describe('SettingsPage', () => {
 
     await waitFor(() => expect(api.settings.update).toHaveBeenCalledWith({ theme: 'light' }))
     await waitFor(() => expect(screen.getByRole('radio', { name: '浅色' })).toBeChecked())
+    expect(await screen.findByText('设置已保存')).toBeInTheDocument()
   })
 
   it('启动打开与备份提醒开关立即保存', async () => {

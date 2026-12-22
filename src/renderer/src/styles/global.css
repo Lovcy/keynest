@@ -1,47 +1,73 @@
 /*
- * 黄铜 × 纸白：黄铜只用于主操作与当前状态。
- * 左侧栏是内容区纸白的加深一档，靠一条细线分隔，整体保持浅色。
+ * Warm Minimalism：暖米白纸面 + 香槟金品牌色。
+ * 品牌色只用于主操作、当前状态与关键图标；所有颜色/圆角/阴影来自下方 Token。
  */
 :root {
   color-scheme: light;
 
+  /* 页面与表面 */
+  --paper: #f7f5f0;
+  --surface: #ffffff;
+  --surface-muted: #fbfaf7;
+  --line: #e7e3dc;
+  --line-soft: #f0ece4;
+
+  /* 品牌阶梯 */
+  --brass-700: #7e5424;
+  --brass-600: #95652d;
+  --brass-500: #b98743;
+  --brass-200: #e2d3bc;
+  --brass-100: #f5efe5;
+  --selected: #eae4d8;
+
+  /* 文字 */
+  --text-900: #342f28;
+  --text-600: #6b665e;
+  --text-tertiary: #8c877e;
+  --text-inverse: #ffffff;
+
+  /* 语义 */
+  --success: #3f7a5a;
+  --success-bg: #edf5f0;
+  --success-border: #cfe3d7;
+  --warning: #96631a;
+  --warning-bg: #fbf3e4;
+  --warning-border: #ead8b6;
+  --danger: #a5372c;
+  --danger-bg: #fbedea;
+  --danger-border: #f0cfc9;
+  --info: #6b665e;
+  --info-bg: #f3f1ec;
+  --info-border: #e4dfd5;
+
+  /* 侧栏 */
   --rail-bg: #f1eee7;
   --rail-bg-hover: #e9e4d9;
-  --rail-bg-active: #e5dfd3;
-  --rail-text: #3a423f;
-  --rail-text-muted: #7c847f;
-  --rail-icon: #8a5722;
+  --rail-bg-active: #eae4d8;
+  --rail-text: #3a3630;
+  --rail-text-muted: #6b665e;
+  --rail-icon: #95652d;
   --rail-border: #e3ded3;
   --rail-danger: #8f3a30;
   --rail-danger-bg: #f2e0db;
-
-  --brass-700: #8a5722;
-  --brass-600: #9a6326;
-  --brass-500: #ad7330;
-  --brass-200: #e9d9c2;
-  --brass-100: #f4ebdd;
-
-  --paper: #f7f5f0;
-  --surface: #ffffff;
-  --line: #e3ded3;
-  --line-soft: #ece7dd;
-
-  --text-900: #1f2422;
-  --text-600: #59625e;
-
-  --danger: #a5372c;
-
   --rail-w: 224px;
   --rail-w-compact: 76px;
 
-  font-family:
-    'Segoe UI',
-    'Microsoft YaHei UI',
-    'Microsoft YaHei',
-    'PingFang SC',
-    system-ui,
-    -apple-system,
+  /* 尺寸与效果 */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --shadow-card: 0 8px 24px rgb(52 47 40 / 6%);
+  --shadow-overlay: 0 16px 40px rgb(52 47 40 / 10%);
+  --shadow-auth: 0 18px 50px rgb(52 47 40 / 8%);
+  --font-sans:
+    'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', system-ui, -apple-system,
     sans-serif;
+  --font-mono: 'Cascadia Mono', Consolas, 'SFMono-Regular', ui-monospace, monospace;
+
+  font-family: var(--font-sans);
   line-height: 1.5;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -64,6 +90,31 @@ body {
   color: var(--text-900);
 }
 
+/* AntD 默认 Alert 使用冷色底；统一到暖色语义底。 */
+.ant-alert.ant-alert {
+  border-radius: var(--radius-md);
+}
+
+.ant-alert.ant-alert-success {
+  background: var(--success-bg);
+  border-color: var(--success-border);
+}
+
+.ant-alert.ant-alert-warning {
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+}
+
+.ant-alert.ant-alert-error {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
+.ant-alert.ant-alert-info {
+  background: var(--info-bg);
+  border-color: var(--info-border);
+}
+
 /* ---------- 解锁后的工作台外壳 ---------- */
 
 .vault-layout {
@@ -80,6 +131,7 @@ body {
   gap: 18px;
   height: 100%;
   padding: 22px 16px 18px;
+  overflow-x: hidden;
   overflow-y: auto;
   background: var(--rail-bg);
   color: var(--rail-text);
@@ -95,15 +147,19 @@ body {
 }
 
 .vault-rail-mark {
-  display: grid;
-  place-items: center;
+  display: block;
   flex: 0 0 auto;
   width: 34px;
   height: 34px;
-  font-size: 17px;
-  color: #1b130a;
-  background: linear-gradient(160deg, #c98f45, var(--brass-600));
-  border-radius: 9px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+
+.vault-rail-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .vault-rail-identity {
@@ -129,16 +185,17 @@ body {
 
 .vault-rail .ant-btn-primary,
 .home-primary-action.ant-btn-primary {
-  color: #ffffff;
-  background: #c08a45;
-  border-color: #c08a45;
+  color: var(--text-inverse);
+  background: var(--brass-600);
+  border-color: var(--brass-600);
   font-weight: 600;
+  box-shadow: none;
 }
 
 .vault-rail .ant-btn-primary:not(:disabled):hover,
 .home-primary-action.ant-btn-primary:not(:disabled):hover {
-  background: #b8813c !important;
-  border-color: #b8813c !important;
+  background: var(--brass-700) !important;
+  border-color: var(--brass-700) !important;
 }
 
 .vault-rail-nav,
@@ -168,7 +225,7 @@ body {
   text-decoration: none;
   background: transparent;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   transition:
     background-color 120ms ease,
@@ -222,7 +279,7 @@ body {
 
 .vault-rail-link:focus-visible,
 .vault-rail .ant-btn:focus-visible {
-  outline: 2px solid var(--brass-500);
+  outline: 2px solid var(--brass-600);
   outline-offset: 2px;
 }
 
@@ -233,20 +290,22 @@ body {
 }
 
 .vault-main-alert {
-  max-width: 1080px;
-  margin: 20px 40px -8px;
+  max-width: 1200px;
+  margin: 20px auto -8px;
+  padding-inline: 40px;
 }
 
 /* ---------- 内容区 ---------- */
 
 .home-shell {
-  max-width: 1080px;
-  margin: 0;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
   padding: 32px 40px 64px;
 }
 
 .home-page {
-  max-width: 1280px;
+  max-width: 1200px;
 }
 
 .home-header {
@@ -258,8 +317,34 @@ body {
 }
 
 .home-header h2.ant-typography {
+  margin-bottom: 6px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
+  color: var(--text-900);
+}
+
+.home-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.home-status-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--success);
+  background: var(--success-bg);
+  border-radius: 999px;
+}
+
+.home-meta {
+  font-size: 13px;
+  color: var(--text-600);
 }
 
 .home-toolbar {
@@ -277,6 +362,16 @@ body {
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
+}
+
+.home-view-toggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  margin-left: auto;
+  background: var(--surface-muted);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
 }
 
 .home-section-header {
@@ -301,12 +396,13 @@ body {
   margin: 0;
   font-size: 18px;
   font-weight: 600;
+  color: var(--text-900);
 }
 
 .home-section-icon {
   display: inline-flex;
   font-size: 16px;
-  color: var(--brass-600);
+  color: var(--brass-500);
 }
 
 .home-section-description.ant-typography {
@@ -328,15 +424,18 @@ body {
 }
 
 .backup-reminder-dismiss.ant-btn-default {
-  color: var(--brass-500);
-  border-color: var(--brass-500);
+  color: var(--brass-600);
+  border-color: var(--brass-200);
+  background: var(--surface);
 }
 
 .backup-reminder-dismiss.ant-btn-default:not(:disabled):hover {
   color: var(--brass-700);
   background: var(--brass-100);
-  border-color: var(--brass-700);
+  border-color: var(--brass-600);
 }
+
+/* ---------- 凭据网格与卡片 ---------- */
 
 .credential-grid {
   display: grid;
@@ -344,12 +443,18 @@ body {
   gap: 16px;
 }
 
+.credential-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .credential-card.ant-card {
   min-height: 196px;
   overflow: hidden;
   background: var(--surface);
   border-color: var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   transition:
     transform 160ms ease,
     border-color 160ms ease,
@@ -359,11 +464,15 @@ body {
 .credential-card.ant-card:hover {
   transform: translateY(-1px);
   border-color: var(--brass-200);
-  box-shadow: 0 12px 28px rgb(31 36 34 / 8%);
+  box-shadow: var(--shadow-card);
+}
+
+.credential-card.ant-card:active {
+  transform: translateY(0);
 }
 
 .credential-card.ant-card:focus-visible {
-  outline: 2px solid var(--brass-500);
+  outline: 2px solid var(--brass-600);
   outline-offset: 2px;
   border-color: var(--brass-200);
 }
@@ -426,11 +535,12 @@ body {
   margin: 0;
   padding: 0 8px;
   font-size: 12px;
+  font-weight: 500;
   line-height: 22px;
   color: var(--text-600);
-  background: var(--paper);
+  background: var(--surface-muted);
   border: 1px solid var(--line-soft);
-  border-radius: 7px;
+  border-radius: var(--radius-xs);
 }
 
 .credential-card-tags .credential-chip.is-type.ant-tag {
@@ -442,15 +552,16 @@ body {
 .credential-card-tags .credential-chip.is-more.ant-tag {
   color: var(--text-600);
   background: transparent;
+  border-color: transparent;
 }
 
 .credential-card-tags .credential-chip.is-match.ant-tag {
   max-width: 60%;
   overflow: hidden;
-  color: #4a5a76;
+  color: var(--brass-700);
   text-overflow: ellipsis;
-  background: #eef2f7;
-  border-color: #dde5ef;
+  background: var(--brass-100);
+  border-color: var(--brass-200);
 }
 
 .credential-card-summary {
@@ -476,6 +587,7 @@ body {
 
 .credential-card-card-number {
   flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
 }
 
 .credential-card-footer {
@@ -501,6 +613,50 @@ body {
   font-size: 13px;
 }
 
+/* 列表视图：同一卡片组件的横向变体 */
+.credential-card.is-list.ant-card {
+  min-height: 0;
+}
+
+.credential-card.is-list .ant-card-body {
+  flex-flow: row wrap;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 12px 16px;
+}
+
+.credential-card.is-list .credential-card-head {
+  display: contents;
+}
+
+.credential-card.is-list .credential-card-heading {
+  flex: 1 1 200px;
+  order: 2;
+}
+
+.credential-card.is-list .credential-card-content {
+  flex: 1 1 320px;
+  flex-flow: row wrap;
+  gap: 8px 12px;
+  align-items: center;
+  order: 3;
+}
+
+.credential-card.is-list .credential-card-footer {
+  flex: 0 0 auto;
+  gap: 16px;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+  order: 4;
+}
+
+.credential-card.is-list .credential-card-actions {
+  order: 5;
+  margin-right: 0;
+  margin-left: auto;
+}
+
 /* 统一图标按钮：32px 点击区、圆角悬停底，提示由 AntD Tooltip 提供。 */
 .icon-action-button.ant-btn {
   display: inline-flex;
@@ -511,7 +667,7 @@ body {
   min-width: 32px;
   padding: 0;
   color: var(--text-600);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .icon-action-button.ant-btn:not(:disabled):not(.ant-btn-disabled):hover {
@@ -532,7 +688,7 @@ body {
   flex: 0 0 auto;
 }
 
-/* ---------- 未解锁页面 ---------- */
+/* ---------- 未解锁页面与品牌 ---------- */
 
 .page-placeholder {
   padding: 48px;
@@ -550,24 +706,405 @@ body {
   min-height: 100%;
   padding: 32px;
   background:
-    radial-gradient(circle at 50% -10%, rgb(154 99 38 / 12%) 0%, transparent 55%), var(--paper);
+    radial-gradient(circle at 50% -10%, rgb(185 135 67 / 10%) 0%, transparent 55%), var(--paper);
   place-items: center;
 }
 
 .auth-card {
-  width: min(560px, 100%);
+  width: min(520px, 100%);
   border-color: var(--line);
-  box-shadow: 0 18px 50px rgb(31 36 34 / 8%);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-auth);
 }
 
-.auth-card h2.ant-typography {
+.auth-card .ant-card-body {
+  padding: 28px;
+}
+
+.recent-vault-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+}
+
+.recent-vault-open {
+  flex: 0 1 auto;
+  max-width: 100%;
+  padding-inline: 0;
+}
+
+.recent-vault-path.ant-typography {
+  flex: 1 1 160px;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.recent-vault-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.recent-vault-use.ant-btn {
+  color: var(--brass-600);
+  border-color: var(--brass-600);
+}
+
+.recent-vault-use.ant-btn:not(:disabled):hover {
+  color: var(--brass-700);
+  border-color: var(--brass-700);
+  background: var(--brass-100);
+}
+
+.recent-vault-use.ant-btn:not(:disabled):active {
+  color: var(--brass-700);
+  border-color: var(--brass-700);
+  background: var(--selected);
+}
+
+.recent-vault-remove.ant-btn {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0;
+}
+
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.brand-mark {
+  display: block;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+
+.brand-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.brand-identity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.brand-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-900);
+}
+
+.brand-hint {
+  font-size: 11px;
+  color: var(--text-600);
+  letter-spacing: 0.02em;
+}
+
+.auth-title.ant-typography {
+  margin: 18px 0 6px;
+  font-size: 24px;
   font-weight: 600;
   letter-spacing: -0.01em;
+  color: var(--text-900);
+}
+
+.auth-description.ant-typography {
+  margin-bottom: 20px;
+  font-size: 13px;
+  color: var(--text-600);
+}
+
+/* ---------- 凭据详情 ---------- */
+
+.credential-detail-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.credential-detail-heading {
+  display: flex;
+  flex: 1 1 420px;
+  gap: 14px;
+  align-items: center;
+  min-width: 0;
+}
+
+.credential-detail-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.credential-detail-title.ant-typography {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: var(--text-900);
+}
+
+.credential-detail-type.ant-tag {
+  height: 24px;
+  margin: 0;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 22px;
+  color: var(--brass-700);
+  background: var(--brass-100);
+  border: 1px solid var(--brass-200);
+  border-radius: var(--radius-xs);
+}
+
+.credential-detail-actions {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+}
+
+.detail-info-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.detail-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  min-width: 0;
+}
+
+.detail-field .ant-typography {
+  font-size: 14px;
+  color: var(--text-900);
+}
+
+.detail-url {
+  word-break: break-all;
+}
+
+.detail-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.detail-notes-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-600);
+}
+
+.detail-notes-body {
+  margin: 0;
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+
+.detail-secret {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.credential-account-list {
+  width: 100%;
+}
+
+.credential-account-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: var(--surface-muted);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+}
+
+.credential-account-item-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.credential-account-default.ant-tag {
+  height: 22px;
+  margin: 0;
+  padding: 0 7px;
+  font-size: 11px;
+  line-height: 20px;
+  color: var(--brass-700);
+  background: var(--brass-100);
+  border: 1px solid var(--brass-200);
+  border-radius: var(--radius-xs);
+}
+
+/* ---------- 编辑抽屉与表单 ---------- */
+
+.credential-form-drawer .ant-drawer-body {
+  padding: 24px;
+}
+
+.credential-form-drawer input[type='file'] {
+  display: none;
+}
+
+.credential-form .ant-form-item {
+  margin-bottom: 16px;
+}
+
+.form-section {
+  padding-bottom: 20px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.form-section:last-of-type {
+  padding-bottom: 0;
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+
+.form-section-title {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-900);
+}
+
+.form-section-description {
+  margin: -4px 0 12px;
+  font-size: 12px;
+  color: var(--text-600);
+}
+
+.drawer-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ---------- 分类与标签管理 ---------- */
+
+.category-toolbar {
+  width: 100%;
+}
+
+.category-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.category-row-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.category-row-name {
+  font-size: 14px;
+  color: var(--text-900);
+}
+
+.category-row-count {
+  font-size: 12px;
+  color: var(--text-600);
+}
+
+.category-inline-edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* ---------- 导入导出 ---------- */
+
+.transfer-format-note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-600);
+}
+
+.transfer-steps {
+  margin: 4px 0 8px;
+}
+
+.transfer-stage {
+  font-size: 12px;
+  color: var(--text-600);
+}
+
+.transfer-summary {
+  font-size: 13px;
+}
+
+.transfer-conflict-card.ant-card {
+  background: var(--surface-muted);
+  border-color: var(--line-soft);
+  border-radius: var(--radius-md);
+}
+
+/* ---------- 设置 ---------- */
+
+.settings-page .ant-card {
+  border-color: var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.settings-saved {
+  font-size: 12px;
+  color: var(--success);
+}
+
+.settings-status {
+  font-size: 12px;
+  color: var(--text-600);
 }
 
 /* ---------- 响应式与无障碍 ---------- */
 
-@media (max-width: 960px) {
+@media (max-width: 1200px) {
+  .home-shell,
+  .vault-main-alert {
+    padding-inline: 24px;
+  }
+
+  .home-view-toggle {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 1080px) {
   .vault-layout {
     grid-template-columns: var(--rail-w-compact) minmax(0, 1fr);
   }
@@ -575,6 +1112,18 @@ body {
   .vault-rail {
     align-items: center;
     padding-inline: 10px;
+  }
+
+  .vault-rail > .ant-btn-primary {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+    margin-inline: auto;
+    font-size: 0;
+  }
+
+  .vault-rail > .ant-btn-primary .anticon {
+    font-size: 16px;
   }
 
   .vault-rail-identity {
@@ -602,11 +1151,10 @@ body {
   .home-shell,
   .vault-main-alert {
     padding-inline: 20px;
-    margin-inline: 0;
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 960px) {
   .home-filters {
     width: 100%;
   }
@@ -614,6 +1162,41 @@ body {
   .home-filters .ant-select {
     flex: 1 1 140px;
     min-width: 0;
+  }
+
+  .home-view-toggle {
+    margin-left: 0;
+  }
+
+  .credential-detail-heading {
+    flex-basis: 100%;
+  }
+
+  .credential-detail-title.ant-typography {
+    font-size: 24px;
+  }
+
+  .credential-detail-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .credential-card.is-list .ant-card-body {
+    align-items: flex-start;
+  }
+
+  .credential-card.is-list .credential-card-content {
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 720px) {
+  .auth-card .ant-card-body {
+    padding: 20px;
+  }
+
+  .credential-detail-title.ant-typography {
+    font-size: 22px;
   }
 }
 

@@ -90,13 +90,18 @@ export function ExportPanel() {
   }
 
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <Space direction="vertical" size="middle" style={{ width: '100%' }} className="transfer-panel">
       <Alert
         type="warning"
         showIcon
         message="导出文件包含全部敏感信息"
         description="即使已加密，也不应放入公开共享目录或发送给不可信人员。"
       />
+
+      <Typography.Text className="transfer-format-note">
+        导出格式为应用专用的加密 .vault
+        文件，包含凭据、账号项、图片、分类与标签；文件只能由本应用导入。
+      </Typography.Text>
 
       <Space wrap>
         <Button icon={<FolderOpenOutlined />} onClick={() => void choosePath()}>
@@ -152,7 +157,11 @@ export function ExportPanel() {
           type="success"
           showIcon
           message="导出成功"
-          description="请妥善保管导出文件，并在安全位置保留备份。"
+          description={
+            targetPath
+              ? `已保存到 ${targetPath}。请妥善保管导出文件，并在安全位置保留备份。`
+              : '请妥善保管导出文件，并在安全位置保留备份。'
+          }
         />
       ) : null}
 

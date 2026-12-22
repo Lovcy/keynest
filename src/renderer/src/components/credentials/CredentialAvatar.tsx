@@ -8,11 +8,6 @@ export interface CredentialAvatarProps {
   size?: number
 }
 
-function avatarColor(name: string): string {
-  const seed = [...name].reduce((total, character) => total + character.charCodeAt(0), 0)
-  return `hsl(${seed % 360} 42% 42%)`
-}
-
 export function CredentialAvatar({ name, image, size = 44 }: CredentialAvatarProps) {
   if (image) {
     return (
@@ -33,7 +28,13 @@ export function CredentialAvatar({ name, image, size = 44 }: CredentialAvatarPro
       className="credential-avatar"
       shape="square"
       size={size}
-      style={{ background: avatarColor(name), borderRadius: 10, fontSize: size * 0.42 }}
+      style={{
+        background: 'var(--brass-100)',
+        color: 'var(--brass-700)',
+        fontWeight: 600,
+        borderRadius: 10,
+        fontSize: size * 0.42
+      }}
     >
       {initial}
     </Avatar>

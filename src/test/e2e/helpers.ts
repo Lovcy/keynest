@@ -54,6 +54,7 @@ export async function createVault(
 
 export async function closeVault(app: TestApp): Promise<void> {
   await app.page.getByRole('button', { name: '关闭密码库' }).click()
+  await app.page.getByRole('dialog').getByRole('button', { name: '关闭密码库' }).click()
   await expect(app.page.getByRole('button', { name: '创建密码库' })).toBeVisible()
 }
 

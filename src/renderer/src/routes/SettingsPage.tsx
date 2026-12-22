@@ -80,6 +80,8 @@ function BackupStatusCard() {
 function VaultSettingsCard() {
   const status = useSessionStore((state) => state.status)
   const payload = useVaultStore((state) => state.payload)
+  const dirty = useVaultStore((state) => state.dirty)
+  const lastSavedAt = useVaultStore((state) => state.lastSavedAt)
   const enabled = status === 'unlocked' && payload !== null
 
   const autoLockMinutes = payload?.vault.settings.autoLockMinutes ?? 15
@@ -156,6 +158,9 @@ function VaultSettingsCard() {
         <Typography.Text type="secondary">
           修改会随当前密码库保存，并在保存成功后立即影响本次会话。
         </Typography.Text>
+        <Typography.Text className="settings-status">
+          {dirty ? '修改待保存…' : lastSavedAt ? '已保存' : '当前没有待保存的修改'}
+        </Typography.Text>
       </Space>
     </Card>
   )
@@ -166,11 +171,19 @@ function AppSettingsCard() {
   const error = useSettingsStore((state) => state.error)
   const update = useSettingsStore((state) => state.update)
   const [busy, setBusy] = useState(false)
+  const [saved, setSaved] = useState(false)
+
+  useEffect(() => {
+    if (!saved) return
+    const timer = setTimeout(() => setSaved(false), 2000)
+    return () => clearTimeout(timer)
+  }, [saved])
 
   const apply = async (patch: SettingsPatch): Promise<void> => {
     setBusy(true)
     try {
-      await update(patch)
+      const ok = await update(patch)
+      if (ok) setSaved(true)
     } finally {
       setBusy(false)
     }
@@ -224,6 +237,7 @@ function AppSettingsCard() {
         </Space>
 
         {error ? <Alert type="error" showIcon message={error} /> : null}
+        {saved ? <Typography.Text className="settings-saved">设置已保存</Typography.Text> : null}
       </Space>
     </Card>
   )
@@ -285,7 +299,7 @@ function ChangePasswordCard() {
     >
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
         <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
-          修改主密码只会更新当前文件的 KEK 与 salt，当前会话保持解锁；旧密码将立即失效。
+          修改主密码会更新当前文件的 KEK 与 salt，并在成功后锁定当前会话；请使用新密码重新解锁。
         </Typography.Paragraph>
         <Space direction="vertical" size="small" style={{ width: '100%', maxWidth: 360 }}>
           <Input.Password
@@ -333,7 +347,7 @@ export function SettingsPage() {
   }, [status, navigate])
 
   return (
-    <main className="home-shell">
+    <main className="home-shell settings-page">
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <header className="home-header">
           <div>

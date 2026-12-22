@@ -5,7 +5,15 @@ import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
   {
-    ignores: ['out/**', 'dist/**', 'node_modules/**', 'openspec/**', '.agents/**', '.claude/**']
+    ignores: [
+      'out/**',
+      'dist/**',
+      'node_modules/**',
+      'openspec/**',
+      '.agents/**',
+      '.claude/**',
+      '_etest/**'
+    ]
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

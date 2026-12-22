@@ -3,9 +3,10 @@ import {
   ClockCircleOutlined,
   PlusOutlined,
   SearchOutlined,
-  StarOutlined
+  StarOutlined,
+  UnorderedListOutlined
 } from '@ant-design/icons'
-import { Alert, Button, Card, Empty, Input, Select, Space, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Empty, Input, Select, Space, Typography } from 'antd'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -26,6 +27,7 @@ import {
 import type { Credential, CredentialType } from '@shared/types/vault'
 import { shouldShowBackupReminder } from '@shared/backup-reminder'
 import { CredentialCard } from '../components/credentials/CredentialCard'
+import { IconButton } from '../components/ui/IconButton'
 import { getCredentialGridColumns } from '../lib/grid'
 import { useSessionStore } from '../stores/session-store'
 import { useSettingsStore } from '../stores/settings-store'
@@ -71,7 +73,9 @@ export function HomePage() {
   const setSearchQuery = useUiStore((state) => state.setSearchQuery)
   const setTypeFilter = useUiStore((state) => state.setTypeFilter)
   const setFilters = useUiStore((state) => state.setFilters)
-  const resetFilters = useUiStore((state) => state.resetFilters)
+  const clearFilters = useUiStore((state) => state.clearFilters)
+  const viewMode = useUiStore((state) => state.viewMode)
+  const setViewMode = useUiStore((state) => state.setViewMode)
   const backupReminderDismissed = useUiStore((state) => state.backupReminderDismissed)
   const dismissBackupReminder = useUiStore((state) => state.dismissBackupReminder)
   const backupReminderEnabled = useSettingsStore((state) => state.settings.backupReminderEnabled)
@@ -113,7 +117,7 @@ export function HomePage() {
 
   const handleClearAll = (): void => {
     setSearchInput('')
-    resetFilters()
+    clearFilters()
   }
 
   const allCredentials = useMemo(() => payload?.credentials ?? [], [payload])
@@ -193,11 +197,13 @@ export function HomePage() {
     }
   }, [visibleCredentials.length, hasCriteria, favoriteCredentials.length, recentCredentials.length])
 
-  const virtualRowCount = Math.ceil(visibleCredentials.length / gridColumns)
+  const virtualRowCount = Math.ceil(
+    visibleCredentials.length / (viewMode === 'list' ? 1 : gridColumns)
+  )
   const credentialVirtualizer = useVirtualizer({
     count: virtualRowCount,
     getScrollElement: () => scrollElement,
-    estimateSize: () => 212,
+    estimateSize: () => (viewMode === 'list' ? 72 : 212),
     overscan: 4,
     scrollMargin: gridScrollMargin,
     initialRect: { width: 1024, height: 768 }
@@ -209,6 +215,7 @@ export function HomePage() {
     <CredentialCard
       key={credential.id}
       credential={credential}
+      layout={viewMode}
       categoryName={
         credential.categoryId ? (categoryNames.get(credential.categoryId) ?? null) : null
       }
@@ -220,6 +227,13 @@ export function HomePage() {
     />
   )
 
+  const sectionClassName = viewMode === 'list' ? 'credential-list' : 'credential-grid'
+  const sectionStyle =
+    viewMode === 'grid'
+      ? { gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }
+      : undefined
+  const columns = viewMode === 'list' ? 1 : gridColumns
+
   return (
     <main className="home-shell home-page">
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
@@ -229,10 +243,12 @@ export function HomePage() {
               {vaultName ?? '密码工作台'}
             </Typography.Title>
             <Space wrap>
-              <Tag color="green">已解锁</Tag>
-              <Typography.Text type="secondary">
-                本地加密存储，{payload?.credentials.length ?? 0} 条凭据
-              </Typography.Text>
+              <span className="home-status">
+                <span className="home-status-chip">已解锁</span>
+                <span className="home-meta">
+                  本地加密存储，{payload?.credentials.length ?? 0} 条凭据
+                </span>
+              </span>
             </Space>
           </div>
         </header>
@@ -311,6 +327,20 @@ export function HomePage() {
               options={tags.map((tag) => ({ value: tag.id, label: tag.name }))}
               onChange={(values: string[]) => setFilters({ tagIds: values })}
             />
+            <div className="home-view-toggle" role="group" aria-label="视图切换">
+              <IconButton
+                tooltip="网格视图"
+                icon={<AppstoreOutlined />}
+                active={viewMode === 'grid'}
+                onClick={() => setViewMode('grid')}
+              />
+              <IconButton
+                tooltip="列表视图"
+                icon={<UnorderedListOutlined />}
+                active={viewMode === 'list'}
+                onClick={() => setViewMode('list')}
+              />
+            </div>
             {hasCriteria ? (
               <Button size="large" onClick={handleClearAll}>
                 清除全部条件
@@ -326,10 +356,7 @@ export function HomePage() {
               title="我的收藏"
               description="常用凭据固定在这里"
             />
-            <div
-              className="credential-grid"
-              style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
-            >
+            <div className={sectionClassName} style={sectionStyle}>
               {favoriteCredentials.map((credential) => renderCard(credential))}
             </div>
           </section>
@@ -342,10 +369,7 @@ export function HomePage() {
               title="最近使用"
               description="快速访问最近使用的凭据"
             />
-            <div
-              className="credential-grid"
-              style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
-            >
+            <div className={sectionClassName} style={sectionStyle}>
               {recentCredentials.map((credential) => renderCard(credential))}
             </div>
           </section>
@@ -388,8 +412,8 @@ export function HomePage() {
             >
               {credentialVirtualizer.getVirtualItems().map((virtualRow) => {
                 const rowItems = visibleCredentials.slice(
-                  virtualRow.index * gridColumns,
-                  (virtualRow.index + 1) * gridColumns
+                  virtualRow.index * columns,
+                  (virtualRow.index + 1) * columns
                 )
                 return (
                   <div
@@ -407,12 +431,7 @@ export function HomePage() {
                       }px)`
                     }}
                   >
-                    <div
-                      className="credential-grid"
-                      style={{
-                        gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))`
-                      }}
-                    >
+                    <div className={sectionClassName} style={sectionStyle}>
                       {rowItems.map(({ credential, matchedItemName }) =>
                         renderCard(credential, matchedItemName)
                       )}
@@ -425,8 +444,8 @@ export function HomePage() {
             <div
               ref={gridRef}
               data-testid="credential-grid"
-              className="credential-grid"
-              style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
+              className={sectionClassName}
+              style={sectionStyle}
             >
               {visibleCredentials.map(({ credential, matchedItemName }) =>
                 renderCard(credential, matchedItemName)

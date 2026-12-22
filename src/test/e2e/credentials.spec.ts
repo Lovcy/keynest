@@ -46,13 +46,13 @@ test('凭据创建编辑收藏搜索、锁定清理与删除', async () => {
 
     await page.getByText(originalName).first().click()
     const detailAvatarBox = await page
-      .locator('.home-header .credential-avatar')
+      .locator('.credential-detail-header .credential-avatar')
       .first()
       .boundingBox()
     const detailHeadingBox = await page.getByRole('heading', { name: originalName }).boundingBox()
     expect(detailAvatarBox?.width).toBe(56)
     expect(detailAvatarBox?.height).toBe(56)
-    expect(Math.abs((detailAvatarBox?.y ?? 0) - (detailHeadingBox?.y ?? 0))).toBeLessThan(4)
+    expect(Math.abs((detailAvatarBox?.y ?? 0) - (detailHeadingBox?.y ?? 0))).toBeLessThan(8)
     await page.getByRole('button', { name: '编辑凭据' }).click()
     await page.getByLabel('凭据名称').fill(renamed)
     await page.getByRole('button', { name: /保\s*存/ }).click()

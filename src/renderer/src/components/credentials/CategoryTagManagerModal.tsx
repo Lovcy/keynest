@@ -134,7 +134,7 @@ export function CategoryTagManagerModal({ open, onClose }: CategoryTagManagerMod
             label: '分类',
             children: (
               <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                <Space.Compact style={{ width: '100%' }}>
+                <Space.Compact className="category-toolbar">
                   <Input
                     aria-label="新分类名称"
                     value={newCategoryName}
@@ -197,9 +197,19 @@ export function CategoryTagManagerModal({ open, onClose }: CategoryTagManagerMod
                           </Button>
                         </Space>
                       ) : (
-                        <Space>
-                          <Typography.Text>{category.name}</Typography.Text>
+                        <Space className="category-row-main">
+                          <Typography.Text className="category-row-name">
+                            {category.name}
+                          </Typography.Text>
                           {category.builtin ? <Tag>内置</Tag> : null}
+                          <span className="category-row-count">
+                            {
+                              credentials.filter(
+                                (credential) => credential.categoryId === category.id
+                              ).length
+                            }{' '}
+                            条凭据
+                          </span>
                         </Space>
                       )}
                     </List.Item>
@@ -213,7 +223,7 @@ export function CategoryTagManagerModal({ open, onClose }: CategoryTagManagerMod
             label: '标签',
             children: (
               <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                <Space.Compact style={{ width: '100%' }}>
+                <Space.Compact className="category-toolbar">
                   <Input
                     aria-label="新标签名称"
                     value={newTagName}
@@ -275,7 +285,18 @@ export function CategoryTagManagerModal({ open, onClose }: CategoryTagManagerMod
                           </Button>
                         </Space>
                       ) : (
-                        <Typography.Text>{tag.name}</Typography.Text>
+                        <Space className="category-row-main">
+                          <Typography.Text className="category-row-name">
+                            {tag.name}
+                          </Typography.Text>
+                          <span className="category-row-count">
+                            {
+                              credentials.filter((credential) => credential.tagIds.includes(tag.id))
+                                .length
+                            }{' '}
+                            条凭据
+                          </span>
+                        </Space>
                       )}
                     </List.Item>
                   )}

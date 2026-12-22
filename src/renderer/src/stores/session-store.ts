@@ -34,7 +34,7 @@ export const useSessionStore = create<SessionState>((set) => ({
       status: snapshot.status,
       filePath: snapshot.filePath,
       vaultName: snapshot.vaultName,
-      lockReason: null,
+      lockReason: snapshot.lockReason ?? null,
       error: null,
       startupFallback: null
     }),

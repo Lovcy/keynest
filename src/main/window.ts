@@ -1,15 +1,16 @@
 import { join } from 'node:path'
 import { app, BrowserWindow } from 'electron'
-import { buildWebPreferences } from './window-options'
+import { buildWebPreferences, resolveWindowIconPath } from './window-options'
 
 export function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow({
     width: 1280,
     height: 800,
-    minWidth: 1080,
+    minWidth: 960,
     minHeight: 720,
     show: false,
     autoHideMenuBar: true,
+    icon: resolveWindowIconPath(__dirname),
     webPreferences: buildWebPreferences(join(__dirname, '../preload/index.js'), app.isPackaged)
   })
 
