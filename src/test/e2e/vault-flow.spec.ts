@@ -19,7 +19,7 @@ test('创建密码库后可关闭重开，错误密码保持锁定，正确密�
 
     await submitPassword(app, password)
     await expect(app.page.getByRole('heading', { name: vaultName })).toBeVisible()
-    await expect(app.page.getByText('已解锁 · 本地加密')).toBeVisible()
+    await expect(app.page.getByText('已解锁', { exact: true })).toBeVisible()
   } finally {
     await app.close()
   }

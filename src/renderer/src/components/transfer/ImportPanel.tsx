@@ -293,6 +293,7 @@ export function ImportPanel() {
       ) : null}
 
       <Radio.Group
+        name="import-strategy"
         value={strategy}
         onChange={(event) => {
           setStrategy(event.target.value as ImportStrategy)

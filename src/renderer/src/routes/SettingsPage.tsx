@@ -1,4 +1,4 @@
-import { ArrowLeftOutlined, SafetyOutlined, SettingOutlined, SwapOutlined } from '@ant-design/icons'
+import { SafetyOutlined, SettingOutlined, SwapOutlined } from '@ant-design/icons'
 import {
   Alert,
   Button,
@@ -17,9 +17,9 @@ import { getBackupStatus } from '@shared/backup-reminder'
 import type { SettingsPatch } from '@shared/schemas/settings'
 import type { ThemeMode } from '@shared/types/settings'
 import type { AutoLockMinutes, ClipboardClearSeconds } from '@shared/types/vault'
-import { TransferDialog } from '../components/transfer/TransferDialog'
 import { useSessionStore } from '../stores/session-store'
 import { useSettingsStore } from '../stores/settings-store'
+import { useUiStore } from '../stores/ui-store'
 import { useVaultStore } from '../stores/vault-store'
 
 const AUTO_LOCK_OPTIONS = [
@@ -189,6 +189,7 @@ function AppSettingsCard() {
         <Space direction="vertical" size="small">
           <Typography.Text strong>主题</Typography.Text>
           <Radio.Group
+            name="app-theme"
             aria-label="主题"
             value={settings.theme}
             disabled={busy}
@@ -324,7 +325,7 @@ function ChangePasswordCard() {
 export function SettingsPage() {
   const navigate = useNavigate()
   const status = useSessionStore((state) => state.status)
-  const [transferOpen, setTransferOpen] = useState(false)
+  const openTransfer = useUiStore((state) => state.openTransfer)
 
   useEffect(() => {
     if (status === 'welcome') navigate('/welcome', { replace: true })
@@ -335,14 +336,12 @@ export function SettingsPage() {
     <main className="home-shell">
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <header className="home-header">
-          <Space direction="vertical" size="small">
-            <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/vault')}>
-              返回
-            </Button>
-            <Typography.Title level={2} style={{ marginBottom: 0 }}>
+          <div>
+            <Typography.Title level={2} style={{ marginBottom: 4 }}>
               设置
             </Typography.Title>
-          </Space>
+            <Typography.Text type="secondary">密码库安全、导入导出与应用偏好。</Typography.Text>
+          </div>
         </header>
 
         <Card
@@ -358,7 +357,7 @@ export function SettingsPage() {
               加密导出完整密码库，或从备份文件覆盖、合并导入。导入前会自动创建备份。
             </Typography.Text>
             {status === 'unlocked' ? (
-              <Button icon={<SwapOutlined />} onClick={() => setTransferOpen(true)}>
+              <Button icon={<SwapOutlined />} onClick={openTransfer}>
                 打开导入导出
               </Button>
             ) : (
@@ -375,8 +374,6 @@ export function SettingsPage() {
 
         <AppSettingsCard />
       </Space>
-
-      <TransferDialog open={transferOpen} onClose={() => setTransferOpen(false)} />
     </main>
   )
 }

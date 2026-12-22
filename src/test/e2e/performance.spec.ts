@@ -230,7 +230,10 @@ test('500 条凭据性能基准', async () => {
       })
 
       if (run === 1) {
-        await app.page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+        await app.page.evaluate(() => {
+          const scroller = document.querySelector('.vault-main')
+          if (scroller) scroller.scrollTop = scroller.scrollHeight
+        })
         await app.page.waitForFunction(() => {
           const indexes = [...document.querySelectorAll('[data-index]')].map((row) =>
             Number(row.getAttribute('data-index'))
@@ -250,7 +253,10 @@ test('500 条凭据性能基准', async () => {
         expect(virtualizationCheck.maxRowIndex).toBeGreaterThanOrEqual(150)
         expect(virtualizationCheck.renderedRows).toBeLessThanOrEqual(20)
         expect(virtualizationCheck.cardCount).toBeGreaterThan(0)
-        await app.page.evaluate(() => window.scrollTo(0, 0))
+        await app.page.evaluate(() => {
+          const scroller = document.querySelector('.vault-main')
+          if (scroller) scroller.scrollTop = 0
+        })
       }
 
       const query = `性能凭据 ${String(249 + run).padStart(3, '0')}`

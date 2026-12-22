@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Credential, VaultPayload } from '@shared/types/vault'
 import { CategoryTagManagerModal } from '../../../renderer/src/components/credentials/CategoryTagManagerModal'
+import { VaultShell } from '../../../renderer/src/components/layout/VaultShell'
 import { HomePage } from '../../../renderer/src/routes/HomePage'
 import { useSessionStore } from '../../../renderer/src/stores/session-store'
 import { useVaultStore } from '../../../renderer/src/stores/vault-store'
@@ -71,7 +72,9 @@ function renderHome(): void {
   render(
     <MemoryRouter initialEntries={['/vault']}>
       <Routes>
-        <Route path="/vault" element={<HomePage />} />
+        <Route element={<VaultShell />}>
+          <Route path="/vault" element={<HomePage />} />
+        </Route>
         <Route path="/vault/credentials/:credentialId" element={<div>detail-page</div>} />
       </Routes>
     </MemoryRouter>
@@ -100,6 +103,7 @@ beforeEach(() => {
 afterEach(() => {
   useVaultStore.getState().clear()
   vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 describe('HomePage 凭据卡片', () => {
@@ -130,6 +134,87 @@ describe('HomePage 凭据卡片', () => {
     expect(within(cards[2]).getByText('普通凭据')).toBeInTheDocument()
   })
 
+  it('卡片以头部、内容、底部分组展示账号数量与最近使用时间', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-22T12:00:00.000Z'))
+    useVaultStore.getState().setPayload(
+      payload([
+        credential({
+          id: 'card-layout',
+          name: '示例站点',
+          categoryId: 'cat-1',
+          tagIds: ['tag-1'],
+          lastUsedAt: '2026-12-22T10:00:00.000Z',
+          items: [
+            item('i1', '主号', 'user@example.test', 'secret-123', true),
+            item('i2', '备用', '', '')
+          ]
+        })
+      ])
+    )
+    renderHome()
+
+    const card = within(screen.getByTestId('all-credentials')).getByTestId('credential-card')
+    expect(card.querySelector('.credential-card-head')).not.toBeNull()
+    expect(card.querySelector('.credential-card-content')).not.toBeNull()
+    expect(card.querySelector('.credential-card-footer')).not.toBeNull()
+    expect(within(card).getByText('2 个账号项')).toBeInTheDocument()
+    expect(within(card).getByText('2小时前')).toBeInTheDocument()
+  })
+
+  it('没有最近使用记录时显示从未使用', () => {
+    useVaultStore.getState().setPayload(payload([credential({ id: 'never-used' })]))
+    renderHome()
+
+    expect(screen.getByText('从未使用')).toBeInTheDocument()
+  })
+
+  it('长名称单行展示并保留完整标题提示', () => {
+    const longName = '非常长的凭据名称'.repeat(12)
+    useVaultStore.getState().setPayload(payload([credential({ id: 'long-name', name: longName })]))
+    renderHome()
+
+    expect(screen.getByText(longName)).toHaveAttribute('title', longName)
+  })
+
+  it('卡片可聚焦并通过 Enter 进入详情', () => {
+    useVaultStore
+      .getState()
+      .setPayload(payload([credential({ id: 'keyboard-enter', name: '键盘凭据' })]))
+    renderHome()
+
+    const card = within(screen.getByTestId('all-credentials')).getByTestId('credential-card')
+    expect(card).toHaveAttribute('tabindex', '0')
+    expect(card).toHaveAttribute('aria-label', '查看凭据 键盘凭据')
+
+    fireEvent.keyDown(card, { key: 'Enter' })
+
+    expect(screen.getByText('detail-page')).toBeInTheDocument()
+  })
+
+  it('卡片通过 Space 进入详情', () => {
+    useVaultStore
+      .getState()
+      .setPayload(payload([credential({ id: 'keyboard-space', name: '空格凭据' })]))
+    renderHome()
+
+    const card = within(screen.getByTestId('all-credentials')).getByTestId('credential-card')
+    fireEvent.keyDown(card, { key: ' ' })
+
+    expect(screen.getByText('detail-page')).toBeInTheDocument()
+  })
+
+  it('操作按钮的键盘事件不触发卡片详情', () => {
+    useVaultStore
+      .getState()
+      .setPayload(payload([credential({ id: 'keyboard-action', name: '操作凭据' })]))
+    renderHome()
+
+    fireEvent.keyDown(screen.getByRole('button', { name: '收藏 操作凭据' }), { key: 'Enter' })
+
+    expect(screen.queryByText('detail-page')).not.toBeInTheDocument()
+  })
+
   it('卡片不显示密码、备注、持卡人或完整卡号，银行卡只显示末四位', () => {
     useVaultStore.getState().setPayload(
       payload([
@@ -147,7 +232,7 @@ describe('HomePage 凭据卡片', () => {
     )
     renderHome()
 
-    const card = screen.getByTestId('credential-card')
+    const card = within(screen.getByTestId('all-credentials')).getByTestId('credential-card')
     expect(within(card).getByText('日常储蓄卡')).toBeInTheDocument()
     expect(within(card).getByText('•••• 1234')).toBeInTheDocument()
     expect(within(card).getByText('1 个账号项')).toBeInTheDocument()

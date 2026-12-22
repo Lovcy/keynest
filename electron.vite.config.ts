@@ -17,6 +17,11 @@ export default defineConfig({
   },
   renderer: {
     root: 'src/renderer',
+    // 5273 避开本机 web 端占用的 Vite 默认 5173；strictPort 保证端口被占时直接报错而不是静默换端口。
+    server: {
+      port: 5273,
+      strictPort: true
+    },
     resolve: {
       alias: {
         ...sharedAlias,

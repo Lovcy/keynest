@@ -260,6 +260,43 @@ describe('详情页快捷操作', () => {
 })
 
 describe('首页卡片快捷操作', () => {
+  it('无有效网址时保留收藏与更多操作，不显示打开网站', () => {
+    installWorkbench()
+    const entry = credential({ url: '' })
+    useVaultStore.getState().setPayload(payload([entry]))
+    renderCard(entry)
+
+    expect(screen.queryByRole('button', { name: /打开网站/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '收藏 示例凭据' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /更多操作/ })).toBeInTheDocument()
+  })
+
+  it('置顶从更多菜单切换且不进入详情', async () => {
+    installWorkbench()
+    const entry = credential({ url: '' })
+    useVaultStore.getState().setPayload(payload([entry]))
+    renderCard(entry)
+
+    expect(screen.queryByRole('button', { name: /置顶/ })).not.toBeInTheDocument()
+    await clickMenuItem('置顶')
+
+    expect(useVaultStore.getState().payload?.credentials[0].pinned).toBe(true)
+    expect(screen.queryByText('detail-page')).not.toBeInTheDocument()
+  })
+
+  it('更多菜单保留复制与快捷登录入口', async () => {
+    installWorkbench()
+    const entry = credential({ url: 'example.test' })
+    useVaultStore.getState().setPayload(payload([entry]))
+    renderCard(entry)
+
+    fireEvent.click(screen.getByRole('button', { name: /更多操作/ }))
+
+    expect(await screen.findByText('复制账号')).toBeInTheDocument()
+    expect(screen.getByText('复制密码')).toBeInTheDocument()
+    expect(screen.getByText('快捷登录')).toBeInTheDocument()
+  })
+
   it('卡片菜单不提供卡号复制', async () => {
     installWorkbench()
     const entry = credential({

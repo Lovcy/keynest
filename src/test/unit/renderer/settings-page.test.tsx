@@ -8,6 +8,7 @@ import type { SaveVaultResult, SettingsResult, WorkbenchApi } from '@shared/type
 import type { SaveVaultInput } from '@shared/types/ipc'
 import type { AppSettings } from '@shared/types/settings'
 import type { VaultPayload } from '@shared/types/vault'
+import { VaultShell } from '../../../renderer/src/components/layout/VaultShell'
 import { SettingsPage } from '../../../renderer/src/routes/SettingsPage'
 import { useSessionStore } from '../../../renderer/src/stores/session-store'
 import { useSettingsStore } from '../../../renderer/src/stores/settings-store'
@@ -70,7 +71,9 @@ function renderSettings() {
   render(
     <MemoryRouter initialEntries={['/vault/settings']}>
       <Routes>
-        <Route path="/vault/settings" element={<SettingsPage />} />
+        <Route element={<VaultShell />}>
+          <Route path="/vault/settings" element={<SettingsPage />} />
+        </Route>
         <Route path="/vault" element={<div>home-screen</div>} />
         <Route path="/locked" element={<div>locked-screen</div>} />
         <Route path="/welcome" element={<div>welcome-screen</div>} />

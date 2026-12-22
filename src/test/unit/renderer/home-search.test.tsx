@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SEARCH_DEBOUNCE_MS } from '@shared/search'
 import type { Credential, CredentialItem, VaultPayload } from '@shared/types/vault'
 import { HomePage } from '../../../renderer/src/routes/HomePage'
+import { VaultShell } from '../../../renderer/src/components/layout/VaultShell'
 import { useSessionStore } from '../../../renderer/src/stores/session-store'
 import { useUiStore } from '../../../renderer/src/stores/ui-store'
 import { useVaultStore } from '../../../renderer/src/stores/vault-store'
@@ -75,7 +76,9 @@ function renderHome(): void {
   render(
     <MemoryRouter initialEntries={['/vault']}>
       <Routes>
-        <Route path="/vault" element={<HomePage />} />
+        <Route element={<VaultShell />}>
+          <Route path="/vault" element={<HomePage />} />
+        </Route>
         <Route path="/vault/credentials/:credentialId" element={<div>detail-page</div>} />
       </Routes>
     </MemoryRouter>

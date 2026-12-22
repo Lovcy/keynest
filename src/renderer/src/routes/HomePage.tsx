@@ -1,12 +1,12 @@
 import {
+  AppstoreOutlined,
+  ClockCircleOutlined,
   PlusOutlined,
   SearchOutlined,
-  SettingOutlined,
-  SwapOutlined,
-  TagsOutlined
+  StarOutlined
 } from '@ant-design/icons'
 import { Alert, Button, Card, Empty, Input, Select, Space, Tag, Typography } from 'antd'
-import { useWindowVirtualizer } from '@tanstack/react-virtual'
+import { useVirtualizer } from '@tanstack/react-virtual'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -25,16 +25,38 @@ import {
 } from '@shared/search'
 import type { Credential, CredentialType } from '@shared/types/vault'
 import { shouldShowBackupReminder } from '@shared/backup-reminder'
-import { CategoryTagManagerModal } from '../components/credentials/CategoryTagManagerModal'
 import { CredentialCard } from '../components/credentials/CredentialCard'
-import { CredentialFormDrawer } from '../components/credentials/CredentialFormDrawer'
-import { TransferDialog } from '../components/transfer/TransferDialog'
+import { getCredentialGridColumns } from '../lib/grid'
 import { useSessionStore } from '../stores/session-store'
 import { useSettingsStore } from '../stores/settings-store'
 import { useUiStore } from '../stores/ui-store'
 import { useVaultStore } from '../stores/vault-store'
 
 const RECENT_PREVIEW_LIMIT = 6
+
+interface SectionHeadingProps {
+  icon: ReactNode
+  title: string
+  description: string
+}
+
+function SectionHeading({ icon, title, description }: SectionHeadingProps) {
+  return (
+    <header className="home-section-header">
+      <div className="home-section-heading">
+        <Typography.Title level={4} className="home-section-title">
+          <span className="home-section-icon" aria-hidden="true">
+            {icon}
+          </span>
+          {title}
+        </Typography.Title>
+        <Typography.Text type="secondary" className="home-section-description">
+          {description}
+        </Typography.Text>
+      </div>
+    </header>
+  )
+}
 
 export function HomePage() {
   const navigate = useNavigate()
@@ -53,15 +75,13 @@ export function HomePage() {
   const backupReminderDismissed = useUiStore((state) => state.backupReminderDismissed)
   const dismissBackupReminder = useUiStore((state) => state.dismissBackupReminder)
   const backupReminderEnabled = useSettingsStore((state) => state.settings.backupReminderEnabled)
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [formOpen, setFormOpen] = useState(false)
-  const [managerOpen, setManagerOpen] = useState(false)
-  const [transferOpen, setTransferOpen] = useState(false)
+  const openCredentialForm = useUiStore((state) => state.openCredentialForm)
+  const openTransfer = useUiStore((state) => state.openTransfer)
   const [searchInput, setSearchInput] = useState(searchQuery)
   const gridRef = useRef<HTMLDivElement>(null)
   const [gridColumns, setGridColumns] = useState(1)
   const [gridScrollMargin, setGridScrollMargin] = useState(0)
+  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null)
 
   useEffect(() => {
     if (status === 'welcome') navigate('/welcome', { replace: true })
@@ -90,48 +110,6 @@ export function HomePage() {
       setFilters({ tagIds: tagIds.filter((tagId) => payload.tags.some((tag) => tag.id === tagId)) })
     }
   }, [payload, categoryId, tagIds, setFilters])
-
-  const handleLock = async (): Promise<void> => {
-    if (typeof window === 'undefined' || !window.workbench) {
-      setError('应用接口不可用')
-      return
-    }
-    setError(null)
-    setBusy(true)
-    try {
-      const result = await window.workbench.vault.lock({ reason: 'manual' })
-      if (!result.ok) {
-        setError(result.error.message)
-        return
-      }
-      useVaultStore.getState().clear()
-      useSessionStore.getState().markLocked('manual')
-      navigate('/locked', { replace: true })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const handleClose = async (): Promise<void> => {
-    if (typeof window === 'undefined' || !window.workbench) {
-      setError('应用接口不可用')
-      return
-    }
-    setError(null)
-    setBusy(true)
-    try {
-      const result = await window.workbench.vault.close()
-      if (!result.ok) {
-        setError(result.error.message)
-        return
-      }
-      useVaultStore.getState().clear()
-      useSessionStore.getState().resetToWelcome()
-      navigate('/welcome', { replace: true })
-    } finally {
-      setBusy(false)
-    }
-  }
 
   const handleClearAll = (): void => {
     setSearchInput('')
@@ -189,12 +167,20 @@ export function HomePage() {
 
   useLayoutEffect(() => {
     const element = gridRef.current
-    if (!element) return
+    if (!element) {
+      setScrollElement(null)
+      return
+    }
+    setScrollElement(element.closest<HTMLElement>('.vault-main'))
     const update = (): void => {
-      const gap = 16
-      const columns = Math.max(1, Math.floor((element.clientWidth + gap) / (320 + gap)))
+      const columns = getCredentialGridColumns(element.clientWidth)
       setGridColumns((current) => (current === columns ? current : columns))
-      const margin = element.getBoundingClientRect().top + window.scrollY
+      const scrollContainer = element.closest<HTMLElement>('.vault-main')
+      const margin = scrollContainer
+        ? element.getBoundingClientRect().top -
+          scrollContainer.getBoundingClientRect().top +
+          scrollContainer.scrollTop
+        : element.getBoundingClientRect().top + window.scrollY
       setGridScrollMargin((current) => (Math.abs(current - margin) < 0.5 ? current : margin))
     }
     update()
@@ -205,15 +191,19 @@ export function HomePage() {
       observer.disconnect()
       window.removeEventListener('resize', update)
     }
-  }, [visibleCredentials.length, hasCriteria])
+  }, [visibleCredentials.length, hasCriteria, favoriteCredentials.length, recentCredentials.length])
 
   const virtualRowCount = Math.ceil(visibleCredentials.length / gridColumns)
-  const credentialVirtualizer = useWindowVirtualizer({
+  const credentialVirtualizer = useVirtualizer({
     count: virtualRowCount,
-    estimateSize: () => 220,
+    getScrollElement: () => scrollElement,
+    estimateSize: () => 212,
     overscan: 4,
-    scrollMargin: gridScrollMargin
+    scrollMargin: gridScrollMargin,
+    initialRect: { width: 1024, height: 768 }
   })
+
+  const canVirtualize = scrollElement === null || scrollElement.clientHeight > 0
 
   const renderCard = (credential: Credential, matchedItemName: string | null = null): ReactNode => (
     <CredentialCard
@@ -231,7 +221,7 @@ export function HomePage() {
   )
 
   return (
-    <main className="home-shell">
+    <main className="home-shell home-page">
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <header className="home-header">
           <div>
@@ -239,37 +229,14 @@ export function HomePage() {
               {vaultName ?? '密码工作台'}
             </Typography.Title>
             <Space wrap>
-              <Tag color="green">已解锁 · 本地加密</Tag>
+              <Tag color="green">已解锁</Tag>
               <Typography.Text type="secondary">
-                {payload?.credentials.length ?? 0} 条凭据
+                本地加密存储，{payload?.credentials.length ?? 0} 条凭据
               </Typography.Text>
             </Space>
           </div>
-          <Space wrap>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setFormOpen(true)}>
-              添加凭据
-            </Button>
-            <Button icon={<TagsOutlined />} onClick={() => setManagerOpen(true)}>
-              分类与标签
-            </Button>
-            {status === 'unlocked' ? (
-              <Button icon={<SwapOutlined />} onClick={() => setTransferOpen(true)}>
-                导入 / 导出
-              </Button>
-            ) : null}
-            <Button icon={<SettingOutlined />} onClick={() => navigate('/vault/settings')}>
-              设置
-            </Button>
-            <Button onClick={() => void handleLock()} loading={busy}>
-              锁定
-            </Button>
-            <Button danger onClick={() => void handleClose()} loading={busy}>
-              关闭密码库
-            </Button>
-          </Space>
         </header>
 
-        {error ? <Alert type="error" showIcon message={error} /> : null}
         {saveError ? <Alert type="error" showIcon message={saveError.message} /> : null}
 
         {showBackupReminder ? (
@@ -279,14 +246,18 @@ export function HomePage() {
             message="建议导出加密备份"
             description="当前密码库存在未备份的修改。导出会生成完整的加密备份文件，不会上传任何数据。"
             action={
-              <Space direction="vertical" size="small">
-                <Button size="small" type="primary" onClick={() => setTransferOpen(true)}>
+              <div className="backup-reminder-actions">
+                <Button size="small" type="primary" onClick={openTransfer}>
                   去导出
                 </Button>
-                <Button size="small" onClick={dismissBackupReminder}>
+                <Button
+                  size="small"
+                  className="backup-reminder-dismiss"
+                  onClick={dismissBackupReminder}
+                >
                   关闭提醒
                 </Button>
-              </Space>
+              </div>
             }
           />
         ) : null}
@@ -294,15 +265,18 @@ export function HomePage() {
         <div className="home-toolbar">
           <Input
             allowClear
+            size="large"
+            className="home-search-input"
             aria-label="搜索凭据"
             placeholder="搜索名称、账号项、网址、分类或标签"
             prefix={<SearchOutlined />}
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
           />
-          <Space wrap>
+          <div className="home-filters">
             <Select
               allowClear
+              size="large"
               aria-label="筛选类型"
               placeholder="全部类型"
               style={{ width: 140 }}
@@ -315,6 +289,7 @@ export function HomePage() {
             />
             <Select
               allowClear
+              size="large"
               aria-label="筛选分类"
               placeholder="全部分类"
               style={{ width: 160 }}
@@ -327,6 +302,7 @@ export function HomePage() {
             />
             <Select
               allowClear
+              size="large"
               mode="multiple"
               aria-label="筛选标签"
               placeholder="全部标签"
@@ -335,14 +311,25 @@ export function HomePage() {
               options={tags.map((tag) => ({ value: tag.id, label: tag.name }))}
               onChange={(values: string[]) => setFilters({ tagIds: values })}
             />
-            {hasCriteria ? <Button onClick={handleClearAll}>清除全部条件</Button> : null}
-          </Space>
+            {hasCriteria ? (
+              <Button size="large" onClick={handleClearAll}>
+                清除全部条件
+              </Button>
+            ) : null}
+          </div>
         </div>
 
         {!hasCriteria && favoriteCredentials.length > 0 ? (
           <section className="home-section" data-testid="favorite-preview">
-            <Typography.Title level={4}>我的收藏</Typography.Title>
-            <div className="credential-grid">
+            <SectionHeading
+              icon={<StarOutlined />}
+              title="我的收藏"
+              description="常用凭据固定在这里"
+            />
+            <div
+              className="credential-grid"
+              style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
+            >
               {favoriteCredentials.map((credential) => renderCard(credential))}
             </div>
           </section>
@@ -350,19 +337,35 @@ export function HomePage() {
 
         {!hasCriteria && recentCredentials.length > 0 ? (
           <section className="home-section" data-testid="recent-preview">
-            <Typography.Title level={4}>最近使用</Typography.Title>
-            <div className="credential-grid">
+            <SectionHeading
+              icon={<ClockCircleOutlined />}
+              title="最近使用"
+              description="快速访问最近使用的凭据"
+            />
+            <div
+              className="credential-grid"
+              style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
+            >
               {recentCredentials.map((credential) => renderCard(credential))}
             </div>
           </section>
         ) : null}
 
         <section className="home-section" data-testid="all-credentials">
-          <Typography.Title level={4}>{hasCriteria ? '搜索结果' : '全部凭据'}</Typography.Title>
+          <SectionHeading
+            icon={hasCriteria ? <SearchOutlined /> : <AppstoreOutlined />}
+            title={hasCriteria ? '搜索结果' : '全部凭据'}
+            description={hasCriteria ? '按当前搜索与筛选条件显示' : '管理所有凭据信息'}
+          />
           {allCredentials.length === 0 ? (
             <Card>
               <Empty description="还没有凭据">
-                <Button type="primary" icon={<PlusOutlined />} onClick={() => setFormOpen(true)}>
+                <Button
+                  type="primary"
+                  className="home-primary-action"
+                  icon={<PlusOutlined />}
+                  onClick={openCredentialForm}
+                >
                   添加第一条凭据
                 </Button>
               </Empty>
@@ -373,7 +376,7 @@ export function HomePage() {
                 <Button onClick={handleClearAll}>清除全部条件</Button>
               </Empty>
             </Card>
-          ) : (
+          ) : canVirtualize ? (
             <div
               ref={gridRef}
               data-testid="credential-grid"
@@ -418,13 +421,20 @@ export function HomePage() {
                 )
               })}
             </div>
+          ) : (
+            <div
+              ref={gridRef}
+              data-testid="credential-grid"
+              className="credential-grid"
+              style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
+            >
+              {visibleCredentials.map(({ credential, matchedItemName }) =>
+                renderCard(credential, matchedItemName)
+              )}
+            </div>
           )}
         </section>
       </Space>
-
-      <CredentialFormDrawer open={formOpen} initial={null} onClose={() => setFormOpen(false)} />
-      <CategoryTagManagerModal open={managerOpen} onClose={() => setManagerOpen(false)} />
-      <TransferDialog open={transferOpen} onClose={() => setTransferOpen(false)} />
     </main>
   )
 }

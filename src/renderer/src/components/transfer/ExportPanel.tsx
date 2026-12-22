@@ -112,6 +112,7 @@ export function ExportPanel() {
       </Space>
 
       <Radio.Group
+        name="export-password-mode"
         value={passwordMode}
         onChange={(event) => setPasswordMode(event.target.value as PasswordMode)}
       >

@@ -24,6 +24,7 @@ import {
 import { CredentialAvatar } from '../components/credentials/CredentialAvatar'
 import { CredentialFormDrawer } from '../components/credentials/CredentialFormDrawer'
 import { DeleteCredentialModal } from '../components/credentials/DeleteCredentialModal'
+import { IconButton } from '../components/ui/IconButton'
 import { useCredentialActions } from '../hooks/use-credential-actions'
 import { useSessionStore } from '../stores/session-store'
 import { useVaultStore } from '../stores/vault-store'
@@ -96,10 +97,9 @@ export function CredentialDetailPage() {
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <header className="home-header">
           <Space align="start">
-            <Button
-              type="text"
+            <IconButton
+              tooltip="返回工作台"
               icon={<ArrowLeftOutlined />}
-              aria-label="返回工作台"
               onClick={() => navigate('/vault')}
             />
             <CredentialAvatar name={credential.name} image={image} size={56} />
@@ -139,14 +139,18 @@ export function CredentialDetailPage() {
                 快捷登录
               </Button>
             ) : null}
-            <Button
-              aria-label={credential.favorite ? '取消收藏' : '收藏凭据'}
+            <IconButton
+              tooltip={credential.favorite ? '取消收藏' : '收藏'}
+              label={credential.favorite ? '取消收藏' : '收藏凭据'}
               icon={credential.favorite ? <StarFilled /> : <StarOutlined />}
+              active={credential.favorite}
               onClick={() => toggleFavorite(credential.id)}
             />
-            <Button
-              aria-label={credential.pinned ? '取消置顶' : '置顶凭据'}
+            <IconButton
+              tooltip={credential.pinned ? '取消置顶' : '置顶'}
+              label={credential.pinned ? '取消置顶' : '置顶凭据'}
               icon={credential.pinned ? <PushpinFilled /> : <PushpinOutlined />}
+              active={credential.pinned}
               onClick={() => togglePinned(credential.id)}
             />
             <Button icon={<EditOutlined />} onClick={() => setFormOpen(true)}>

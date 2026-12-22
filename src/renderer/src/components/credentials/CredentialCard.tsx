@@ -1,4 +1,5 @@
 import {
+  ClockCircleOutlined,
   CopyOutlined,
   GlobalOutlined,
   LoginOutlined,
@@ -6,11 +7,13 @@ import {
   PushpinFilled,
   PushpinOutlined,
   StarFilled,
-  StarOutlined
+  StarOutlined,
+  TeamOutlined
 } from '@ant-design/icons'
-import { Button, Card, Dropdown, Modal, Space, Tag, Typography } from 'antd'
+import { Button, Card, Dropdown, Modal, Space, Tag } from 'antd'
 import type { MenuProps } from 'antd'
 import { useMemo, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   canQuickLogin,
@@ -28,7 +31,9 @@ import {
 import type { CopyKind } from '@shared/types/ipc'
 import type { Credential, CredentialItem, ImageAsset } from '@shared/types/vault'
 import { useCredentialActions } from '../../hooks/use-credential-actions'
+import { formatRelativeTime } from '../../lib/format'
 import { useVaultStore } from '../../stores/vault-store'
+import { IconButton } from '../ui/IconButton'
 import { CredentialAvatar } from './CredentialAvatar'
 
 export interface CredentialCardProps {
@@ -54,6 +59,15 @@ export function CredentialCard({
   const actions = useCredentialActions()
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
   const cardNumber = credential.type === 'bank-card' ? (credential.typeFields.cardNumber ?? '') : ''
+  const maskedCardNumber = cardNumber === '' ? null : getMaskedCardNumber(cardNumber)
+  const summary = getCredentialSummary(credential)
+  const showCardNumber = maskedCardNumber !== null && maskedCardNumber !== summary
+  const matchLabel =
+    matchedItemName === null
+      ? null
+      : matchedItemName === ''
+        ? '命中账号项'
+        : `命中账号项：${matchedItemName}`
 
   const openableUrl = getOpenableUrl(credential)
   const selectedItem = resolveSelectedItem(credential.items, null)
@@ -80,7 +94,13 @@ export function CredentialCard({
     })),
     ...(quickLoginAvailable
       ? [{ key: 'quick-login', label: '快捷登录', icon: <LoginOutlined /> }]
-      : [])
+      : []),
+    ...(availableFields.length > 0 || quickLoginAvailable ? [{ type: 'divider' as const }] : []),
+    {
+      key: 'toggle-pin',
+      label: credential.pinned ? '取消置顶' : '置顶',
+      icon: credential.pinned ? <PushpinFilled /> : <PushpinOutlined />
+    }
   ]
 
   const pendingCandidates = useMemo(() => {
@@ -98,8 +118,23 @@ export function CredentialCard({
     if (field) void actions.copyField(credential.id, field)
   }
 
+  const openDetail = (): void => {
+    navigate(`/vault/credentials/${credential.id}`)
+  }
+
+  const handleCardKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.target !== event.currentTarget) return
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    openDetail()
+  }
+
   const handleMenuClick: MenuProps['onClick'] = ({ key, domEvent }) => {
     domEvent.stopPropagation()
+    if (key === 'toggle-pin') {
+      togglePinned(credential.id)
+      return
+    }
     if (key === 'quick-login') {
       if (openableUrl && selectedItem && canQuickLogin(credential, selectedItem)) {
         void actions.quickLogin(credential.id, openableUrl, selectedItem.username)
@@ -135,78 +170,94 @@ export function CredentialCard({
       <Card
         className="credential-card"
         hoverable
+        tabIndex={0}
+        aria-label={`查看凭据 ${credential.name}`}
         data-testid="credential-card"
-        onClick={() => navigate(`/vault/credentials/${credential.id}`)}
+        onClick={openDetail}
+        onKeyDown={handleCardKeyDown}
       >
-        <div className="credential-card-main">
+        <div className="credential-card-head">
           <CredentialAvatar name={credential.name} image={image} />
-          <div className="credential-card-copy">
-            <Space size={4} wrap>
-              <Typography.Text strong ellipsis>
-                {credential.name}
-              </Typography.Text>
-              <Tag color="blue">{getCredentialTypeLabel(credential.type)}</Tag>
-              {categoryName ? <Tag>{categoryName}</Tag> : null}
-              {tagNames.slice(0, 2).map((tagName) => (
-                <Tag key={tagName}>{tagName}</Tag>
-              ))}
-              {tagNames.length > 2 ? <Tag>+{tagNames.length - 2}</Tag> : null}
-            </Space>
-            <Typography.Text type="secondary" ellipsis>
-              {getCredentialSummary(credential)}
-            </Typography.Text>
-            {cardNumber ? (
-              <Typography.Text type="secondary">{getMaskedCardNumber(cardNumber)}</Typography.Text>
+          <div className="credential-card-heading">
+            <span className="credential-card-title" title={credential.name}>
+              {credential.name}
+            </span>
+          </div>
+          <Space
+            size={4}
+            className="credential-card-actions"
+            onClick={(event) => event.stopPropagation()}
+          >
+            {openableUrl ? (
+              <IconButton
+                tooltip="打开网站"
+                label={`打开网站 ${credential.name}`}
+                icon={<GlobalOutlined />}
+                onClick={() => void actions.openUrl(credential.id, openableUrl)}
+              />
             ) : null}
-            <Typography.Text type="secondary">{credential.items.length} 个账号项</Typography.Text>
-            {matchedItemName !== null ? (
-              <Typography.Text type="secondary">
-                {matchedItemName === '' ? '命中账号项' : `命中账号项：${matchedItemName}`}
-              </Typography.Text>
+            <IconButton
+              tooltip={credential.favorite ? '取消收藏' : '收藏'}
+              label={`${credential.favorite ? '取消收藏' : '收藏'} ${credential.name}`}
+              icon={credential.favorite ? <StarFilled /> : <StarOutlined />}
+              active={credential.favorite}
+              onClick={() => toggleFavorite(credential.id)}
+            />
+            {menuItems.length > 0 ? (
+              <Dropdown menu={{ items: menuItems, onClick: handleMenuClick }} trigger={['click']}>
+                <IconButton
+                  tooltip="更多操作"
+                  label={`更多操作 ${credential.name}`}
+                  icon={<MoreOutlined />}
+                />
+              </Dropdown>
+            ) : null}
+          </Space>
+        </div>
+
+        <div className="credential-card-content">
+          <div className="credential-card-tags">
+            <Tag bordered={false} className="credential-chip is-type">
+              {getCredentialTypeLabel(credential.type)}
+            </Tag>
+            {categoryName ? (
+              <Tag bordered={false} className="credential-chip">
+                {categoryName}
+              </Tag>
+            ) : null}
+            {tagNames.slice(0, 2).map((tagName) => (
+              <Tag key={tagName} bordered={false} className="credential-chip">
+                {tagName}
+              </Tag>
+            ))}
+            {tagNames.length > 2 ? (
+              <Tag bordered={false} className="credential-chip is-more">
+                +{tagNames.length - 2}
+              </Tag>
+            ) : null}
+            {matchLabel ? (
+              <Tag bordered={false} className="credential-chip is-match" title={matchLabel}>
+                {matchLabel}
+              </Tag>
+            ) : null}
+          </div>
+          <div className="credential-card-summary" title={summary}>
+            {credential.url !== '' ? <GlobalOutlined aria-hidden /> : null}
+            <span className="credential-card-summary-text">{summary}</span>
+            {showCardNumber ? (
+              <span className="credential-card-card-number">{maskedCardNumber}</span>
             ) : null}
           </div>
         </div>
-        <Space size={2} className="credential-card-actions">
-          {openableUrl ? (
-            <Button
-              type="text"
-              aria-label={`打开网站 ${credential.name}`}
-              icon={<GlobalOutlined />}
-              onClick={(event) => {
-                event.stopPropagation()
-                void actions.openUrl(credential.id, openableUrl)
-              }}
-            />
-          ) : null}
-          {menuItems.length > 0 ? (
-            <Dropdown menu={{ items: menuItems, onClick: handleMenuClick }} trigger={['click']}>
-              <Button
-                type="text"
-                aria-label={`更多操作 ${credential.name}`}
-                icon={<MoreOutlined />}
-                onClick={(event) => event.stopPropagation()}
-              />
-            </Dropdown>
-          ) : null}
-          <Button
-            type="text"
-            aria-label={`${credential.favorite ? '取消收藏' : '收藏'} ${credential.name}`}
-            icon={credential.favorite ? <StarFilled /> : <StarOutlined />}
-            onClick={(event) => {
-              event.stopPropagation()
-              toggleFavorite(credential.id)
-            }}
-          />
-          <Button
-            type="text"
-            aria-label={`${credential.pinned ? '取消置顶' : '置顶'} ${credential.name}`}
-            icon={credential.pinned ? <PushpinFilled /> : <PushpinOutlined />}
-            onClick={(event) => {
-              event.stopPropagation()
-              togglePinned(credential.id)
-            }}
-          />
-        </Space>
+
+        <div className="credential-card-footer">
+          <span className="credential-card-meta">
+            <TeamOutlined aria-hidden /> {credential.items.length} 个账号项
+          </span>
+          <span className="credential-card-meta">
+            <ClockCircleOutlined aria-hidden /> {formatRelativeTime(credential.lastUsedAt)}
+          </span>
+        </div>
       </Card>
 
       <Modal

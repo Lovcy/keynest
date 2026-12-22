@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-19T06:48:01.692Z",
+  "generatedAt": "2026-12-22T02:32:41.023Z",
   "target": {
     "homeMs": 500,
     "searchMs": 50
@@ -20,8 +20,8 @@
     "totalMemoryGb": 31.8,
     "nodeVersion": "v22.23.2",
     "appVersion": "0.2.0",
-    "electronVersion": "45.8.1",
-    "chromeVersion": "156.0.8078.157"
+    "electronVersion": "45.8.2",
+    "chromeVersion": "156.0.8078.159"
   },
   "method": {
     "home": "点击“解锁密码库”到“全部凭据”首张卡片插入并完成两帧渲染（含解锁）",
@@ -30,26 +30,26 @@
   "iterations": [
     {
       "run": 1,
-      "homeMs": 360.1,
-      "searchMs": 20.7,
+      "homeMs": 333.8,
+      "searchMs": 22.5,
       "resultCount": 1
     },
     {
       "run": 2,
-      "homeMs": 327.9,
-      "searchMs": 33,
+      "homeMs": 310.4,
+      "searchMs": 28,
       "resultCount": 1
     },
     {
       "run": 3,
-      "homeMs": 315.6,
-      "searchMs": 32.8,
+      "homeMs": 302.2,
+      "searchMs": 28.9,
       "resultCount": 1
     }
   ],
   "summary": {
-    "homeMedianMs": 327.9,
-    "searchMedianMs": 32.8,
+    "homeMedianMs": 310.4,
+    "searchMedianMs": 28,
     "homePass": true,
     "searchPass": true
   },

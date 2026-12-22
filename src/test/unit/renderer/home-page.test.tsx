@@ -6,6 +6,7 @@ import { DEFAULT_APP_SETTINGS } from '@shared/constants'
 import type { VaultPayload } from '@shared/types/vault'
 import type { WorkbenchApi } from '@shared/types/ipc'
 import { HomePage } from '../../../renderer/src/routes/HomePage'
+import { VaultShell } from '../../../renderer/src/components/layout/VaultShell'
 import { useSessionStore } from '../../../renderer/src/stores/session-store'
 import { useSettingsStore } from '../../../renderer/src/stores/settings-store'
 import { useUiStore } from '../../../renderer/src/stores/ui-store'
@@ -64,7 +65,9 @@ function renderHome() {
   return render(
     <MemoryRouter initialEntries={['/vault']}>
       <Routes>
-        <Route path="/vault" element={<HomePage />} />
+        <Route element={<VaultShell />}>
+          <Route path="/vault" element={<HomePage />} />
+        </Route>
         <Route path="/locked" element={<div>locked-screen</div>} />
       </Routes>
     </MemoryRouter>
@@ -79,7 +82,9 @@ describe('HomePage', () => {
     render(
       <MemoryRouter initialEntries={['/vault']}>
         <Routes>
-          <Route path="/vault" element={<HomePage />} />
+          <Route element={<VaultShell />}>
+            <Route path="/vault" element={<HomePage />} />
+          </Route>
           <Route path="/locked" element={<div>locked-screen</div>} />
         </Routes>
       </MemoryRouter>
@@ -100,7 +105,9 @@ describe('HomePage', () => {
     render(
       <MemoryRouter initialEntries={['/vault']}>
         <Routes>
-          <Route path="/vault" element={<HomePage />} />
+          <Route element={<VaultShell />}>
+            <Route path="/vault" element={<HomePage />} />
+          </Route>
           <Route path="/locked" element={<div>locked-screen</div>} />
         </Routes>
       </MemoryRouter>
