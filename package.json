@@ -30,13 +30,13 @@
     "smoke:upgrade": "node scripts/smoke-upgrade.mjs"
   },
   "dependencies": {
-    "@ant-design/icons": "^5.6.1",
+    "@ant-design/icons": "^6.3.4",
     "@tanstack/react-virtual": "^3.15.4",
-    "antd": "^5.29.3",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "react-router-dom": "^6.30.6",
-    "zod": "^3.25.76",
+    "antd": "^6.7.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8",
+    "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
@@ -47,8 +47,8 @@
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24.19.5",
-    "@types/react": "^18.3.33",
-    "@types/react-dom": "^18.3.7",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
