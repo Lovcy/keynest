@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { webcrypto } from 'node:crypto'
+import { App as AntdApp } from 'antd'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -70,14 +71,16 @@ function payload(credentials: Credential[]): VaultPayload {
 
 function renderHome(): void {
   render(
-    <MemoryRouter initialEntries={['/vault']}>
-      <Routes>
-        <Route element={<VaultShell />}>
-          <Route path="/vault" element={<HomePage />} />
-        </Route>
-        <Route path="/vault/credentials/:credentialId" element={<div>detail-page</div>} />
-      </Routes>
-    </MemoryRouter>
+    <AntdApp component={false}>
+      <MemoryRouter initialEntries={['/vault']}>
+        <Routes>
+          <Route element={<VaultShell />}>
+            <Route path="/vault" element={<HomePage />} />
+          </Route>
+          <Route path="/vault/credentials/:credentialId" element={<div>detail-page</div>} />
+        </Routes>
+      </MemoryRouter>
+    </AntdApp>
   )
 }
 
@@ -246,12 +249,18 @@ describe('HomePage 凭据卡片', () => {
     }
   })
 
-  it('可切换收藏并保持卡片不跳转', () => {
+  it('可切换收藏并保持卡片不跳转，显示收藏结果提示', async () => {
     useVaultStore.getState().setPayload(payload([credential({ id: 'c1', name: '示例' })]))
     renderHome()
 
     fireEvent.click(screen.getByRole('button', { name: '收藏 示例' }))
     expect(useVaultStore.getState().payload?.credentials[0].favorite).toBe(true)
+    expect(await screen.findByText('已收藏「示例」')).toBeInTheDocument()
+    expect(screen.queryByText('detail-page')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getAllByRole('button', { name: '取消收藏 示例' })[0])
+    expect(useVaultStore.getState().payload?.credentials[0].favorite).toBe(false)
+    expect(await screen.findByText('已取消收藏「示例」')).toBeInTheDocument()
     expect(screen.queryByText('detail-page')).not.toBeInTheDocument()
   })
 

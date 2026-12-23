@@ -21,7 +21,7 @@ function html(csp = VALID_CSP): string {
 let directory: string
 
 beforeEach(async () => {
-  directory = await fs.mkdtemp(join(tmpdir(), 'password-workbench-csp-'))
+  directory = await fs.mkdtemp(join(tmpdir(), 'keynest-csp-'))
 })
 
 afterEach(async () => {

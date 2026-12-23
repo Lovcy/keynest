@@ -34,7 +34,7 @@ function renamePayload(payload: VaultPayload, name: string, revision: number): V
 }
 
 beforeEach(async () => {
-  directory = await fs.mkdtemp(join(tmpdir(), 'password-workbench-integration-'))
+  directory = await fs.mkdtemp(join(tmpdir(), 'keynest-integration-'))
   vaultPath = join(directory, 'test.vault')
   sessions = []
 })

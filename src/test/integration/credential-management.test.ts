@@ -91,7 +91,7 @@ function buildPayload(created: VaultPayload): VaultPayload {
 }
 
 beforeEach(async () => {
-  directory = await fs.mkdtemp(join(tmpdir(), 'password-workbench-credentials-'))
+  directory = await fs.mkdtemp(join(tmpdir(), 'keynest-credentials-'))
   vaultPath = join(directory, 'test.vault')
   sessions = []
 })

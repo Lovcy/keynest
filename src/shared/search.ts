@@ -1,4 +1,4 @@
-import { getCredentialTypeLabel } from './credentials'
+import { CREDENTIAL_TYPES, getCredentialTypeLabel } from './credentials'
 import type { Credential, CredentialType, VaultPayload } from './types/vault'
 
 export const SEARCH_DEBOUNCE_MS = 120
@@ -35,6 +35,34 @@ export interface CredentialSearchMatch {
   credentialId: string
   score: number
   matchedItem: { id: string; name: string } | null
+}
+
+export interface CredentialFacetCounts {
+  byType: Record<CredentialType, number>
+  byCategory: Record<string, number>
+  byTag: Record<string, number>
+}
+
+/** 统计全库固定数量：不受搜索词或其他筛选影响。 */
+export function countCredentialFacets(credentials: readonly Credential[]): CredentialFacetCounts {
+  const byType = Object.fromEntries(CREDENTIAL_TYPES.map((type) => [type, 0])) as Record<
+    CredentialType,
+    number
+  >
+  const byCategory: Record<string, number> = {}
+  const byTag: Record<string, number> = {}
+
+  for (const credential of credentials) {
+    byType[credential.type] += 1
+    if (credential.categoryId) {
+      byCategory[credential.categoryId] = (byCategory[credential.categoryId] ?? 0) + 1
+    }
+    for (const tagId of credential.tagIds) {
+      byTag[tagId] = (byTag[tagId] ?? 0) + 1
+    }
+  }
+
+  return { byType, byCategory, byTag }
 }
 
 const SCORE_EXACT_NAME = 4

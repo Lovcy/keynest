@@ -1,4 +1,4 @@
-# 密码工作台 技术设计文档
+# 钥匣 · KeyNest 技术设计文档
 
 - **文档版本**：v0.2
 - **创建日期**：2026-12-17
@@ -182,7 +182,7 @@
 ### 4.3 目录结构
 
 ```text
-password-workbench/
+keynest/
 ├─ package.json
 ├─ electron.vite.config.ts
 ├─ electron-builder.yml
@@ -1231,7 +1231,7 @@ interface SearchEntry {
 - Logger 只接受结构化事件对象，调用处显式传字段；
 - 序列化前对键名匹配 `/password|secret|token|credential|master/i` 的字段直接丢弃；
 - 错误对象只记录 `name/code/message/stack`，且 message 经过白名单化（业务错误使用固定文案）；
-- 日志文件位于 `%APPDATA%/password-workbench/logs/app.log`，单文件 2 MB 轮转 3 份。
+- 日志文件位于 `%APPDATA%/KeyNest/logs/app.log`，单文件 2 MB 轮转 3 份。
 
 ### 11.4 网络隔离
 
@@ -1349,13 +1349,13 @@ npm run test:e2e   # Playwright + Electron
 
 | 目标 | 产物 | 用途 |
 | --- | --- | --- |
-| NSIS 安装包 | `密码工作台 Setup x.y.z.exe` | 普通用户安装，开始菜单快捷方式 |
-| Portable（zip/单 exe） | `密码工作台-portable-x.y.z.exe` | 绿色免安装；数据目录跟随可执行文件旁的 `data/` |
+| NSIS 安装包 | `KeyNest-Setup-x.y.z.exe` | 普通用户安装，开始菜单快捷方式 |
+| Portable（zip/单 exe） | `KeyNest-Portable-x.y.z.exe` | 绿色免安装；数据目录跟随可执行文件旁的 `data/` |
 | 解压目录 | `win-unpacked/` | 调试与内部分发 |
 
 - `electron-builder` 启用 `asar` 打包，静态资源随包。
 - 首版不启用自动更新；新版本通过替换安装包分发。
-- 图标、应用名、版本号集中配置；产物文件名用拼音或英文，避免路径兼容问题（产品展示名仍为中文）。
+- 图标、应用名、版本号集中配置；产物文件名用英文，避免路径兼容问题（产品展示名为「钥匣 · KeyNest」）。
 
 ### 14.3 代码签名
 
@@ -1366,7 +1366,7 @@ npm run test:e2e   # Playwright + Electron
 
 | 模式 | 路径 |
 | --- | --- |
-| 安装版 | 密码库默认保存位置：`文档/密码工作台/`（用户可在创建时改选）；应用数据：`%APPDATA%/password-workbench/`（settings.json、logs、窗口状态） |
+| 安装版 | 密码库默认保存位置：`文档/KeyNest/`（用户可在创建时改选）；应用数据：`%APPDATA%/KeyNest/`（settings.json、logs、窗口状态） |
 | 免安装版 | 检测 `PORTABLE_EXECUTABLE_DIR`，应用数据与默认密码库放在可执行文件旁 `data/`，便于整目录拷贝 |
 
 - 最近密码库列表保存绝对路径；文件被移动后提示重新定位。
@@ -1495,7 +1495,7 @@ npm run test:e2e   # Playwright + Electron
 | D12 | 自动锁定触发 | 应用内无操作计时，休眠/锁屏立即锁定 | 是否要求窗口失焦即锁定（更严格但影响多任务） |
 | D13 | 默认自动锁定 | 15 分钟 | 需求建议值，可改 |
 | D14 | 默认剪贴板清除 | 30 秒 | 可改 60 秒或从不（需风险提示） |
-| D15 | 密码库默认位置 | 文档/密码工作台/<名称>.vault | 可改为应用数据目录 |
+| D15 | 密码库默认位置 | 文档/KeyNest/<名称>.vault | 可改为应用数据目录 |
 | D16 | 图片限制 | 单张 2 MB、总量 100 MB | 影响可用性与文件体积 |
 | D17 | CSV 明文导入 | MVP 不做 | 若需要，需增加“导入后立即加密 + 明文文件处置提示” |
 | D18 | 多密码库管理 | 支持打开任意 `.vault`，同一时间仅一个会话 | 若需要库列表/切换器，增加 UI 与最近列表 |

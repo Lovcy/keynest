@@ -1,4 +1,4 @@
-# AGENTS.md · 密码工作台开发代理约束
+# AGENTS.md · 钥匣 · KeyNest 开发代理约束
 
 本文件是 Claude Code、Codex 及其他开发代理在本仓库工作的强制约束。
 Claude Code 通过根目录 `CLAUDE.md` 导入本文件。

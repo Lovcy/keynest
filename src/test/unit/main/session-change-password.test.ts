@@ -25,7 +25,7 @@ async function openAndUnlock(password: string): Promise<SessionService> {
 }
 
 beforeEach(async () => {
-  directory = await fs.mkdtemp(join(tmpdir(), 'password-workbench-rekey-'))
+  directory = await fs.mkdtemp(join(tmpdir(), 'keynest-rekey-'))
   vaultPath = join(directory, 'test.vault')
   session = new SessionService({ appVersion: '0.1.0-test', kdf: FAST_KDF })
   session.bootstrap()

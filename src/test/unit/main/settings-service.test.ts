@@ -15,7 +15,7 @@ function createService(path = filePath): SettingsService {
 }
 
 beforeEach(async () => {
-  directory = await fs.mkdtemp(join(tmpdir(), 'password-workbench-settings-'))
+  directory = await fs.mkdtemp(join(tmpdir(), 'keynest-settings-'))
   filePath = join(directory, 'settings.json')
 })
 

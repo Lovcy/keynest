@@ -456,19 +456,13 @@ body {
   border-color: var(--line);
   border-radius: var(--radius-lg);
   transition:
-    transform 160ms ease,
     border-color 160ms ease,
     box-shadow 160ms ease;
 }
 
 .credential-card.ant-card:hover {
-  transform: translateY(-1px);
   border-color: var(--brass-200);
   box-shadow: var(--shadow-card);
-}
-
-.credential-card.ant-card:active {
-  transform: translateY(0);
 }
 
 .credential-card.ant-card:focus-visible {
@@ -830,26 +824,45 @@ body {
 
 /* ---------- 凭据详情 ---------- */
 
+.credential-detail-alert {
+  margin-bottom: 16px;
+}
+
+.credential-dossier {
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--brass-500);
+  border-radius: var(--radius-xl);
+}
+
 .credential-detail-header {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px 24px;
+  gap: 18px 24px;
   align-items: center;
   justify-content: space-between;
+  padding: 24px 28px;
+  background: var(--brass-100);
+  border-bottom: 1px solid var(--brass-200);
 }
 
 .credential-detail-heading {
   display: flex;
-  flex: 1 1 420px;
+  flex: 1 1 340px;
   gap: 14px;
   align-items: center;
   min-width: 0;
 }
 
+.credential-detail-heading > .icon-action-button.ant-btn:not(:disabled):hover {
+  background: var(--surface);
+}
+
 .credential-detail-title-group {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
   align-items: flex-start;
   min-width: 0;
 }
@@ -857,90 +870,215 @@ body {
 .credential-detail-title.ant-typography {
   margin: 0;
   overflow-wrap: anywhere;
-  font-size: 28px;
-  font-weight: 700;
-  line-height: 1.18;
-  letter-spacing: -0.02em;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
   color: var(--text-900);
 }
 
+.credential-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
 .credential-detail-type.ant-tag {
-  height: 24px;
+  height: 22px;
   margin: 0;
   padding: 0 8px;
   font-size: 12px;
-  line-height: 22px;
+  font-weight: 500;
+  line-height: 20px;
   color: var(--brass-700);
-  background: var(--brass-100);
+  background: var(--surface);
   border: 1px solid var(--brass-200);
   border-radius: var(--radius-xs);
 }
 
+.credential-detail-updated {
+  font-size: 12px;
+  color: var(--text-600);
+}
+
 .credential-detail-actions {
   flex: 0 1 auto;
+  margin-left: auto;
   justify-content: flex-end;
 }
 
-.detail-info-grid {
+.credential-detail-delete.ant-btn {
+  margin-left: 4px;
+}
+
+.credential-detail-body {
+  padding: 4px 28px 26px;
+}
+
+.detail-section {
+  padding: 22px 0;
+}
+
+.detail-section + .detail-section {
+  border-top: 1px solid var(--line-soft);
+}
+
+.detail-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.detail-section-heading {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.detail-section-title.ant-typography {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--text-900);
+}
+
+.detail-section-count {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--text-600);
+  background: var(--surface-muted);
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+}
+
+.detail-section-action.ant-btn {
+  height: 30px;
+  padding-inline: 8px;
+  font-size: 13px;
+  color: var(--brass-700);
+}
+
+.detail-section-action.ant-btn:not(:disabled):hover {
+  color: var(--brass-700);
+  background: var(--brass-100);
+}
+
+.detail-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 36px;
+  margin: 0;
+}
+
+.detail-fact {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  min-width: 0;
+}
+
+.detail-fact.is-wide {
+  grid-column: 1 / -1;
+}
+
+.detail-fact dt,
+.account-fact dt {
+  padding-top: 1px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--text-600);
+}
+
+.detail-fact dd,
+.account-fact dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-900);
+}
+
+.detail-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail-value.is-empty {
+  color: var(--text-tertiary);
+}
+
+.detail-url {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  word-break: break-all;
+}
+
+.detail-notes-body {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.detail-inline-action.ant-btn {
+  height: 26px;
+  padding-inline: 6px;
+  font-size: 12px;
+  color: var(--brass-700);
+}
+
+.detail-inline-action.ant-btn:not(:disabled):hover {
+  color: var(--brass-700);
+  background: var(--brass-100);
+}
+
+.detail-secret {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-900);
+  overflow-wrap: anywhere;
+}
+
+.credential-account-list {
   display: flex;
   flex-direction: column;
   gap: 12px;
   width: 100%;
 }
 
-.detail-field {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  align-items: center;
-  min-width: 0;
-}
-
-.detail-field .ant-typography {
-  font-size: 14px;
-  color: var(--text-900);
-}
-
-.detail-url {
-  word-break: break-all;
-}
-
-.detail-notes {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.detail-notes-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-600);
-}
-
-.detail-notes-body {
-  margin: 0;
-  font-size: 14px;
-  white-space: pre-wrap;
-}
-
-.detail-secret {
-  font-family: var(--font-mono);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-
-.credential-account-list {
-  width: 100%;
-}
-
 .credential-account-item {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 16px;
+  padding: 18px 20px;
   background: var(--surface-muted);
   border: 1px solid var(--line-soft);
+  border-left: 3px solid var(--line-soft);
   border-radius: var(--radius-md);
+}
+
+.credential-account-item.is-default {
+  background: var(--surface);
+  border-color: var(--brass-200);
+  border-left-color: var(--brass-500);
 }
 
 .credential-account-item-header {
@@ -948,6 +1086,13 @@ body {
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+}
+
+.credential-account-name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-900);
 }
 
 .credential-account-default.ant-tag {
@@ -960,6 +1105,21 @@ body {
   background: var(--brass-100);
   border: 1px solid var(--brass-200);
   border-radius: var(--radius-xs);
+}
+
+.account-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+
+.account-fact {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
 }
 
 /* ---------- 编辑抽屉与表单 ---------- */
@@ -1168,17 +1328,33 @@ body {
     margin-left: 0;
   }
 
+  .credential-detail-header {
+    padding: 20px;
+  }
+
   .credential-detail-heading {
     flex-basis: 100%;
   }
 
   .credential-detail-title.ant-typography {
-    font-size: 24px;
+    font-size: 26px;
   }
 
   .credential-detail-actions {
     width: 100%;
     justify-content: flex-start;
+  }
+
+  .credential-detail-body {
+    padding: 2px 20px 20px;
+  }
+
+  .detail-facts {
+    grid-template-columns: 1fr;
+  }
+
+  .detail-fact {
+    grid-template-columns: 84px minmax(0, 1fr);
   }
 
   .credential-card.is-list .ant-card-body {
@@ -1195,8 +1371,40 @@ body {
     padding: 20px;
   }
 
+  .credential-detail-header {
+    padding: 18px 16px;
+  }
+
   .credential-detail-title.ant-typography {
-    font-size: 22px;
+    font-size: 24px;
+  }
+
+  .credential-detail-body {
+    padding: 0 16px 18px;
+  }
+
+  .detail-fact,
+  .account-fact {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .detail-fact dt,
+  .account-fact dt {
+    padding-top: 0;
+  }
+
+  .detail-fact dd,
+  .account-fact dd {
+    margin-bottom: 4px;
+  }
+
+  .account-fact:last-child dd {
+    margin-bottom: 0;
+  }
+
+  .credential-account-item {
+    padding: 16px;
   }
 }
 

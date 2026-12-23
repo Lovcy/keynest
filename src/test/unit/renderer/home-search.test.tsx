@@ -85,11 +85,15 @@ function renderHome(): void {
   )
 }
 
-async function chooseOption(label: string, option: string): Promise<void> {
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: label }))
-  const content = await screen.findByText(option, {
+function findFilterOption(label: string): Promise<HTMLElement> {
+  return screen.findByText((content) => content.startsWith(`${label} (`), {
     selector: '.ant-select-item-option-content'
   })
+}
+
+async function chooseOption(label: string, option: string): Promise<void> {
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: label }))
+  const content = await findFilterOption(option)
   const optionElement = content.closest('.ant-select-item-option')
   if (!(optionElement instanceof HTMLElement)) throw new Error(`option not found: ${option}`)
   fireEvent.mouseDown(optionElement)
@@ -245,19 +249,95 @@ describe('HomePage 筛选', () => {
 
     const tagSelect = screen.getByRole('combobox', { name: '筛选标签' })
     fireEvent.mouseDown(tagSelect)
-    fireEvent.click(
-      (await screen.findByText('工作', { selector: '.ant-select-item-option-content' })).closest(
-        '.ant-select-item-option'
-      )!
-    )
-    fireEvent.click(
-      (await screen.findByText('重要', { selector: '.ant-select-item-option-content' })).closest(
-        '.ant-select-item-option'
-      )!
-    )
+    fireEvent.click((await findFilterOption('工作')).closest('.ant-select-item-option')!)
+    fireEvent.click((await findFilterOption('重要')).closest('.ant-select-item-option')!)
 
     await waitFor(() => expect(mainListCards()).toHaveLength(1))
     expect(within(mainListCards()[0]).getByText('两个标签')).toBeInTheDocument()
+  })
+
+  it('筛选下拉选项显示全库数量，零值显示 (0)', async () => {
+    useVaultStore.getState().setPayload(
+      payload([
+        credential({
+          id: 'c1',
+          name: '办公网站',
+          type: 'website',
+          categoryId: 'cat-1',
+          tagIds: ['tag-1']
+        }),
+        credential({ id: 'c2', name: '个人邮箱', type: 'email', categoryId: 'cat-2' })
+      ])
+    )
+    renderHome()
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: '筛选类型' }))
+    expect(
+      await screen.findByText('网站 (1)', { selector: '.ant-select-item-option-content' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('邮箱 (1)', { selector: '.ant-select-item-option-content' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('游戏 (0)', { selector: '.ant-select-item-option-content' })
+    ).toBeInTheDocument()
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: '筛选分类' }))
+    expect(
+      await screen.findByText('办公 (1)', { selector: '.ant-select-item-option-content' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('个人 (1)', { selector: '.ant-select-item-option-content' })
+    ).toBeInTheDocument()
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: '筛选标签' }))
+    expect(
+      await screen.findByText('工作 (1)', { selector: '.ant-select-item-option-content' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('重要 (0)', { selector: '.ant-select-item-option-content' })
+    ).toBeInTheDocument()
+  })
+
+  it('数量不随搜索与筛选变化，选中值只显示名称', async () => {
+    useVaultStore.getState().setPayload(
+      payload([
+        credential({
+          id: 'c1',
+          name: '办公网站',
+          type: 'website',
+          categoryId: 'cat-1',
+          tagIds: ['tag-1']
+        }),
+        credential({ id: 'c2', name: '个人邮箱', type: 'email', categoryId: 'cat-2' })
+      ])
+    )
+    renderHome()
+
+    fireEvent.change(screen.getByLabelText('搜索凭据'), { target: { value: '个人' } })
+    await waitFor(() => expect(screen.getByText('搜索结果')).toBeInTheDocument())
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: '筛选分类' }))
+    const officeOption = await screen.findByText('办公 (1)', {
+      selector: '.ant-select-item-option-content'
+    })
+    const officeOptionElement = officeOption.closest('.ant-select-item-option')
+    if (!(officeOptionElement instanceof HTMLElement)) throw new Error('option not found: 办公')
+    fireEvent.mouseDown(officeOptionElement)
+    fireEvent.click(officeOptionElement)
+
+    await waitFor(() => expect(screen.getByText('没有匹配的凭据')).toBeInTheDocument())
+    const selectedItem = document.querySelector('.ant-select-selection-item')
+    expect(selectedItem).toHaveTextContent('办公')
+    expect(selectedItem).not.toHaveTextContent('(1)')
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: '筛选类型' }))
+    expect(
+      await screen.findByText('邮箱 (1)', { selector: '.ant-select-item-option-content' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('游戏 (0)', { selector: '.ant-select-item-option-content' })
+    ).toBeInTheDocument()
   })
 
   it('分类或标签被删除后清除无效筛选', async () => {

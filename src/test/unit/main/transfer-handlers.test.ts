@@ -18,7 +18,7 @@ function handlersFor(target: SessionService) {
 }
 
 beforeEach(async () => {
-  directory = await fs.mkdtemp(join(tmpdir(), 'password-workbench-transfer-handlers-'))
+  directory = await fs.mkdtemp(join(tmpdir(), 'keynest-transfer-handlers-'))
   vaultPath = join(directory, 'test.vault')
   resetVaultPathGrants()
   grantVaultPath(vaultPath)

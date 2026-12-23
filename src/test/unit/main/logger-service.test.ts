@@ -12,7 +12,7 @@ const FIXED_TIME = Date.UTC(2026, 11, 19, 8, 0, 0)
 let directory: string
 
 beforeEach(async () => {
-  directory = await fs.mkdtemp(join(tmpdir(), 'password-workbench-logger-'))
+  directory = await fs.mkdtemp(join(tmpdir(), 'keynest-logger-'))
 })
 
 afterEach(async () => {

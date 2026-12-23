@@ -8,7 +8,7 @@ let directory: string
 let vaultPath: string
 
 beforeEach(async () => {
-  directory = await fs.mkdtemp(join(tmpdir(), 'password-workbench-backups-'))
+  directory = await fs.mkdtemp(join(tmpdir(), 'keynest-backups-'))
   vaultPath = join(directory, 'mine.vault')
   await fs.writeFile(vaultPath, Buffer.from('encrypted-vault-bytes'))
 })

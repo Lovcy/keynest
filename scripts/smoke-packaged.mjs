@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from '@playwright/test'
 
-const executablePath = resolve('dist/win-unpacked/password-workbench.exe')
+const executablePath = resolve('dist/win-unpacked/keynest.exe')
 const vaultName = '交付冒烟库'
 
 function cleanEnvironment(overrides) {
@@ -15,7 +15,7 @@ function cleanEnvironment(overrides) {
 }
 
 async function main() {
-  const tempDir = await mkdtemp(join(tmpdir(), 'password-workbench-packaged-'))
+  const tempDir = await mkdtemp(join(tmpdir(), 'keynest-packaged-'))
   const vaultDir = join(tempDir, 'vaults')
   const vaultPath = join(vaultDir, 'smoke.vault')
   await mkdir(vaultDir, { recursive: true })
@@ -64,7 +64,7 @@ async function main() {
     console.log(
       JSON.stringify(
         {
-          executable: 'dist/win-unpacked/password-workbench.exe',
+          executable: 'dist/win-unpacked/keynest.exe',
           version: runtime.version,
           welcome: true,
           createVault: true,

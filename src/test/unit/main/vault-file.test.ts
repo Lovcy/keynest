@@ -19,7 +19,7 @@ let directory: string
 let vaultPath: string
 
 beforeEach(async () => {
-  directory = await fs.mkdtemp(join(tmpdir(), 'password-workbench-'))
+  directory = await fs.mkdtemp(join(tmpdir(), 'keynest-'))
   vaultPath = join(directory, 'test.vault')
 })
 

@@ -11,6 +11,7 @@ import { Alert, Button, Modal } from 'antd'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { APP_NAME } from '@shared/constants'
 import appIcon from '../../assets/icon.png'
 import { CategoryTagManagerModal } from '../credentials/CategoryTagManagerModal'
 import { CredentialFormDrawer } from '../credentials/CredentialFormDrawer'
@@ -123,7 +124,7 @@ export function VaultShell() {
             <img src={appIcon} alt="" aria-hidden="true" />
           </span>
           <span className="vault-rail-identity">
-            <span className="vault-rail-name">{vaultName ?? '密码工作台'}</span>
+            <span className="vault-rail-name">{vaultName ?? APP_NAME}</span>
             <span className="vault-rail-hint">本地加密，离线可用</span>
           </span>
         </div>

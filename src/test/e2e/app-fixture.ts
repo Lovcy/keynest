@@ -24,7 +24,7 @@ function cleanEnvironment(): Record<string, string> {
 }
 
 export async function launchApp(options: LaunchAppOptions = {}): Promise<TestApp> {
-  const directory = options.rootDir ?? (await fs.mkdtemp(join(tmpdir(), 'password-workbench-e2e-')))
+  const directory = options.rootDir ?? (await fs.mkdtemp(join(tmpdir(), 'keynest-e2e-')))
   const userDataDir = join(directory, 'userData')
   const vaultDir = join(directory, 'vaults')
   await fs.mkdir(userDataDir, { recursive: true })

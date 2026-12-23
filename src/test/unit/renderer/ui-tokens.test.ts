@@ -62,3 +62,17 @@ describe('UI Token 一致性', () => {
     expect(workbenchTheme.token?.colorBgContainer).toBe(uiTokens.color.surface)
   })
 })
+
+function cssRule(selector: string): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return css.match(new RegExp(`${escaped}\\s*\\{[^}]*\\}`))?.[0] ?? ''
+}
+
+describe('凭据卡片悬停反馈', () => {
+  it('悬停和按下不产生位移，避免卡片文案抖动', () => {
+    expect(cssRule('.credential-card.ant-card')).not.toContain('transform')
+    expect(cssRule('.credential-card.ant-card:hover')).not.toContain('transform')
+    expect(cssRule('.credential-card.ant-card:hover')).toContain('box-shadow')
+    expect(cssRule('.credential-card.ant-card:active')).toBe('')
+  })
+})

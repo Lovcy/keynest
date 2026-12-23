@@ -91,7 +91,7 @@ let session: SessionService
 let currentPayload: VaultPayload
 
 beforeEach(async () => {
-  directory = await fs.mkdtemp(join(tmpdir(), 'password-workbench-transfer-'))
+  directory = await fs.mkdtemp(join(tmpdir(), 'keynest-transfer-'))
   vaultPath = join(directory, 'test.vault')
   resetVaultPathGrants()
   session = new SessionService({

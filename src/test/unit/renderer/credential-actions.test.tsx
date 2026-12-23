@@ -156,7 +156,7 @@ afterEach(() => {
 })
 
 describe('详情页快捷操作', () => {
-  it('空字段不显示复制、打开网站与快捷登录入口', () => {
+  it('空字段不显示复制与打开网站入口', () => {
     installWorkbench()
     useVaultStore
       .getState()
@@ -166,7 +166,6 @@ describe('详情页快捷操作', () => {
     expect(screen.queryByRole('button', { name: /复制账号/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /复制密码/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /打开网站/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /快捷登录/ })).not.toBeInTheDocument()
   })
 
   it('复制账号写入原值并显示自动清除时间', async () => {
@@ -237,17 +236,14 @@ describe('详情页快捷操作', () => {
     expect(screen.getByRole('button', { name: '复制账号 备用' })).toBeInTheDocument()
   })
 
-  it('快捷登录只打开网站并复制用户名', async () => {
-    const { copy, openUrl } = installWorkbench()
+  it('暂不提供快捷登录入口，打开网站仍可用', () => {
+    const { openUrl } = installWorkbench()
     useVaultStore.getState().setPayload(payload([credential({ url: 'example.test/login' })]))
     renderDetail('c1')
 
-    fireEvent.click(screen.getByRole('button', { name: /快捷登录/ }))
-
-    await waitFor(() => expect(openUrl).toHaveBeenCalledWith('https://example.test/login'))
-    expect(copy).toHaveBeenCalledTimes(1)
-    expect(copy).toHaveBeenCalledWith({ value: 'user@example.test', kind: 'username' })
-    expect(await screen.findByText('已打开网站并复制账号，请手动粘贴登录')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /快捷登录/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /打开网站/ }))
+    return waitFor(() => expect(openUrl).toHaveBeenCalledWith('https://example.test/login'))
   })
 
   it('复制失败显示固定提示且不声称成功', async () => {
@@ -286,7 +282,7 @@ describe('首页卡片快捷操作', () => {
     expect(screen.queryByText('detail-page')).not.toBeInTheDocument()
   })
 
-  it('更多菜单保留复制与快捷登录入口', async () => {
+  it('更多菜单保留复制入口且不显示快捷登录', async () => {
     installWorkbench()
     const entry = credential({ url: 'example.test' })
     useVaultStore.getState().setPayload(payload([entry]))
@@ -296,7 +292,7 @@ describe('首页卡片快捷操作', () => {
 
     expect(await screen.findByText('复制账号')).toBeInTheDocument()
     expect(screen.getByText('复制密码')).toBeInTheDocument()
-    expect(screen.getByText('快捷登录')).toBeInTheDocument()
+    expect(screen.queryByText('快捷登录')).not.toBeInTheDocument()
   })
 
   it('卡片菜单不提供卡号复制', async () => {

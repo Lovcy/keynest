@@ -11,6 +11,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { APP_NAME } from '@shared/constants'
 import {
   CREDENTIAL_TYPES,
   getCredentialTypeLabel,
@@ -21,6 +22,7 @@ import {
 import {
   SEARCH_DEBOUNCE_MS,
   buildSearchIndex,
+  countCredentialFacets,
   hasSearchCriteria,
   searchCredentials
 } from '@shared/search'
@@ -35,6 +37,12 @@ import { useUiStore } from '../stores/ui-store'
 import { useVaultStore } from '../stores/vault-store'
 
 const RECENT_PREVIEW_LIMIT = 6
+
+interface FilterOption<Value extends string> {
+  value: Value
+  label: string
+  count: number
+}
 
 interface SectionHeadingProps {
   icon: ReactNode
@@ -121,6 +129,7 @@ export function HomePage() {
   }
 
   const allCredentials = useMemo(() => payload?.credentials ?? [], [payload])
+  const facetCounts = useMemo(() => countCredentialFacets(allCredentials), [allCredentials])
   const sortedCredentials = useMemo(() => sortCredentialsForHome(allCredentials), [allCredentials])
   const favoriteCredentials = useMemo(
     () => getFavoriteCredentials(allCredentials),
@@ -240,7 +249,7 @@ export function HomePage() {
         <header className="home-header">
           <div>
             <Typography.Title level={2} style={{ marginBottom: 4 }}>
-              {vaultName ?? '密码工作台'}
+              {vaultName ?? APP_NAME}
             </Typography.Title>
             <Space wrap>
               <span className="home-status">
@@ -290,41 +299,62 @@ export function HomePage() {
             onChange={(event) => setSearchInput(event.target.value)}
           />
           <div className="home-filters">
-            <Select
+            <Select<CredentialType, FilterOption<CredentialType>>
               allowClear
-              size="large"
               aria-label="筛选类型"
               placeholder="全部类型"
-              style={{ width: 140 }}
+              style={{ width: 112 }}
+              popupMatchSelectWidth={false}
               value={typeFilter ?? undefined}
               options={CREDENTIAL_TYPES.map((type) => ({
                 value: type,
-                label: getCredentialTypeLabel(type)
+                label: getCredentialTypeLabel(type),
+                count: facetCounts.byType[type]
               }))}
+              optionRender={(option) => (
+                <>
+                  {option.label} ({option.data.count})
+                </>
+              )}
               onChange={(value?: CredentialType) => setTypeFilter(value ?? null)}
             />
-            <Select
+            <Select<string, FilterOption<string>>
               allowClear
-              size="large"
               aria-label="筛选分类"
               placeholder="全部分类"
-              style={{ width: 160 }}
+              style={{ width: 136 }}
+              popupMatchSelectWidth={false}
               value={categoryId ?? undefined}
               options={categories.map((category) => ({
                 value: category.id,
-                label: category.name
+                label: category.name,
+                count: facetCounts.byCategory[category.id] ?? 0
               }))}
+              optionRender={(option) => (
+                <>
+                  {option.label} ({option.data.count})
+                </>
+              )}
               onChange={(value?: string) => setFilters({ categoryId: value ?? null })}
             />
-            <Select
+            <Select<string[], FilterOption<string>>
               allowClear
-              size="large"
               mode="multiple"
               aria-label="筛选标签"
               placeholder="全部标签"
-              style={{ minWidth: 180 }}
+              style={{ width: 152 }}
+              popupMatchSelectWidth={false}
               value={tagIds}
-              options={tags.map((tag) => ({ value: tag.id, label: tag.name }))}
+              options={tags.map((tag) => ({
+                value: tag.id,
+                label: tag.name,
+                count: facetCounts.byTag[tag.id] ?? 0
+              }))}
+              optionRender={(option) => (
+                <>
+                  {option.label} ({option.data.count})
+                </>
+              )}
               onChange={(values: string[]) => setFilters({ tagIds: values })}
             />
             <div className="home-view-toggle" role="group" aria-label="视图切换">

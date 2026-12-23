@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from '@playwright/test'
 
-const executablePath = resolve('dist/win-unpacked/password-workbench.exe')
+const executablePath = resolve('dist/win-unpacked/keynest.exe')
 const legacyTestPath = 'src/test/integration/legacy-vault-format.test.ts'
 const password = `Legacy-${randomUUID()}`
 const vaultName = '旧版兼容库'
@@ -18,7 +18,7 @@ function cleanEnvironment(overrides) {
 }
 
 async function main() {
-  const tempDir = await mkdtemp(join(tmpdir(), 'password-workbench-upgrade-'))
+  const tempDir = await mkdtemp(join(tmpdir(), 'keynest-upgrade-'))
   const fixturePath = join(tempDir, 'legacy-0.1.0.vault')
   await mkdir(tempDir, { recursive: true })
 
@@ -75,7 +75,7 @@ async function main() {
     console.log(
       JSON.stringify(
         {
-          executable: 'dist/win-unpacked/password-workbench.exe',
+          executable: 'dist/win-unpacked/keynest.exe',
           version: runtime.version,
           legacyAppVersion: '0.1.0',
           openedInPackagedApp: true,

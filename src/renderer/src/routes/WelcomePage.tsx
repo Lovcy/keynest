@@ -2,6 +2,7 @@ import { DeleteOutlined } from '@ant-design/icons'
 import { Alert, Button, Card, Space, Tooltip, Typography } from 'antd'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { APP_NAME } from '@shared/constants'
 import { BrandMark } from '../components/layout/BrandMark'
 import { useSessionStore } from '../stores/session-store'
 import { useSettingsStore } from '../stores/settings-store'
@@ -66,7 +67,7 @@ export function WelcomePage() {
       <Card className="auth-card">
         <BrandMark />
         <Typography.Title level={2} className="auth-title">
-          密码工作台
+          {APP_NAME}
         </Typography.Title>
         <Typography.Paragraph type="secondary" className="auth-description">
           无需部署、无需联网的个人凭据工作台。密码库以加密文件保存在本机，每个密码库独立使用主密码保护。

@@ -41,7 +41,7 @@ export function sanitizeVaultFileName(name: string): string {
 }
 
 export function defaultVaultDirectory(): string {
-  return join(homedir(), 'Documents', '密码工作台')
+  return join(homedir(), 'Documents', 'KeyNest')
 }
 
 export function suggestVaultPath(name: string): string {

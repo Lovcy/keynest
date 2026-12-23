@@ -32,7 +32,7 @@
 
 ### Requirement: 数据目录与升级保护
 
-安装版 SHALL 把应用数据写入 `%APPDATA%/password-workbench/`，密码库默认位于用户文档目录；免安装版 SHALL 检测可执行文件旁的 `data/` 并在其中保存应用数据与默认密码库。安装升级 SHALL 只覆盖程序文件，SHALL NOT 修改或删除已有 `.vault`、`settings.json` 或日志。
+安装版 SHALL 把应用数据写入 `%APPDATA%/KeyNest/`，密码库默认位于用户文档目录；免安装版 SHALL 检测可执行文件旁的 `data/` 并在其中保存应用数据与默认密码库。安装升级 SHALL 只覆盖程序文件，SHALL NOT 修改或删除已有 `.vault`、`settings.json` 或日志。
 
 #### Scenario: 免安装版数据位置
 - **WHEN** 用户运行 Portable 产物并创建设置或密码库

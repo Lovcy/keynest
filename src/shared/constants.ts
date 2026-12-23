@@ -1,7 +1,7 @@
 import type { AppSettings } from './types/settings'
 
-export const APP_NAME = '密码工作台'
-export const APP_ID = 'com.passwordworkbench.app'
+export const APP_NAME = '钥匣 · KeyNest'
+export const APP_ID = 'com.keynest.app'
 export const VAULT_FILE_EXTENSION = '.vault'
 
 export const DEFAULT_AUTO_LOCK_MINUTES = 15

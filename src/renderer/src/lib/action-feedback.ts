@@ -3,6 +3,10 @@ export function getCopySuccessMessage(label: string, clearSeconds: number): stri
   return `${label}已复制，${clearSeconds} 秒后自动清除`
 }
 
+export function getFavoriteMessage(name: string, favorite: boolean): string {
+  return favorite ? `已收藏「${name}」` : `已取消收藏「${name}」`
+}
+
 export const ACTION_MESSAGES = {
   openUrlSuccess: '已在默认浏览器中打开网站',
   quickLoginSuccess: '已打开网站并复制账号，请手动粘贴登录',

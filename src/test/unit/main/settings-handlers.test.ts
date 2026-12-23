@@ -11,7 +11,7 @@ let service: SettingsService
 let handlers: ReturnType<typeof createSettingsHandlers>
 
 beforeEach(async () => {
-  directory = await fs.mkdtemp(join(tmpdir(), 'password-workbench-settings-handlers-'))
+  directory = await fs.mkdtemp(join(tmpdir(), 'keynest-settings-handlers-'))
   service = new SettingsService({ filePath: join(directory, 'settings.json') })
   await service.load()
   handlers = createSettingsHandlers(service)

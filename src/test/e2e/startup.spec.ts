@@ -6,7 +6,7 @@ import { launchApp } from './app-fixture'
 import { createVault, fakePassword, submitPassword } from './helpers'
 
 async function makeRoot(): Promise<string> {
-  return fs.mkdtemp(join(tmpdir(), 'password-workbench-e2e-startup-'))
+  return fs.mkdtemp(join(tmpdir(), 'keynest-e2e-startup-'))
 }
 
 async function cleanRoot(rootDir: string): Promise<void> {

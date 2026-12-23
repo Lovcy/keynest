@@ -1,6 +1,6 @@
-appId: com.passwordworkbench.app
-productName: PasswordWorkbench
-executableName: password-workbench
+appId: com.keynest.app
+productName: KeyNest
+executableName: keynest
 directories:
   buildResources: resources
   output: dist
@@ -23,13 +23,13 @@ win:
     - target: portable
       arch:
         - x64
-  artifactName: PasswordWorkbench-${version}-${arch}.${ext}
+  artifactName: KeyNest-${version}-${arch}.${ext}
 
 nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
-  artifactName: PasswordWorkbench-Setup-${version}.${ext}
+  artifactName: KeyNest-Setup-${version}.${ext}
 
 portable:
-  artifactName: PasswordWorkbench-Portable-${version}.${ext}
+  artifactName: KeyNest-Portable-${version}.${ext}

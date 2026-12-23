@@ -12,7 +12,7 @@ import {
 let directory: string
 
 beforeEach(async () => {
-  directory = await fs.mkdtemp(join(tmpdir(), 'password-workbench-logger-path-'))
+  directory = await fs.mkdtemp(join(tmpdir(), 'keynest-logger-path-'))
 })
 
 afterEach(async () => {
@@ -21,18 +21,18 @@ afterEach(async () => {
 
 describe('日志路径', () => {
   it('安装版写入 userData 下的 logs 目录', () => {
-    expect(
-      resolveLogPath({ userDataDir: 'C:\\Users\\demo\\AppData\\Roaming\\password-workbench' })
-    ).toBe('C:\\Users\\demo\\AppData\\Roaming\\password-workbench\\logs\\app.log')
+    expect(resolveLogPath({ userDataDir: 'C:\\Users\\demo\\AppData\\Roaming\\KeyNest' })).toBe(
+      'C:\\Users\\demo\\AppData\\Roaming\\KeyNest\\logs\\app.log'
+    )
   })
 
   it('免安装版优先写入可执行文件旁 data/logs', () => {
     expect(
       resolveLogPath({
-        userDataDir: 'C:\\Users\\demo\\AppData\\Roaming\\password-workbench',
-        portableDir: 'D:\\Portable\\PasswordWorkbench'
+        userDataDir: 'C:\\Users\\demo\\AppData\\Roaming\\KeyNest',
+        portableDir: 'D:\\Portable\\KeyNest'
       })
-    ).toBe('D:\\Portable\\PasswordWorkbench\\data\\logs\\app.log')
+    ).toBe('D:\\Portable\\KeyNest\\data\\logs\\app.log')
   })
 })
 

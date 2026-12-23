@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildSearchIndex,
+  countCredentialFacets,
   hasSearchCriteria,
   normalizeSearchText,
   searchCredentials
@@ -162,6 +163,44 @@ describe('关键词规范化与匹配', () => {
     const site = credential({ id: 'site', type: 'website' })
     expect(ids('   ', [bank, site])).toEqual(['bank', 'site'])
     expect(hasSearchCriteria({ query: '   ' })).toBe(false)
+  })
+})
+
+describe('筛选数量统计', () => {
+  it('按全库固定总数统计类型、分类与标签', () => {
+    const bank = credential({
+      id: 'bank',
+      type: 'bank-card',
+      categoryId: 'cat-office',
+      tagIds: ['tag-internal', 'tag-important']
+    })
+    const site = credential({
+      id: 'site',
+      type: 'website',
+      categoryId: 'cat-finance',
+      tagIds: ['tag-internal']
+    })
+
+    const counts = countCredentialFacets([bank, site])
+
+    expect(counts.byType).toEqual({
+      website: 1,
+      email: 0,
+      game: 0,
+      software: 0,
+      'bank-card': 1,
+      other: 0
+    })
+    expect(counts.byCategory).toEqual({ 'cat-office': 1, 'cat-finance': 1 })
+    expect(counts.byTag).toEqual({ 'tag-internal': 2, 'tag-important': 1 })
+  })
+
+  it('空列表时所有类型为 0，分类与标签为空', () => {
+    const counts = countCredentialFacets([])
+
+    expect(Object.values(counts.byType)).toEqual([0, 0, 0, 0, 0, 0])
+    expect(counts.byCategory).toEqual({})
+    expect(counts.byTag).toEqual({})
   })
 })
 

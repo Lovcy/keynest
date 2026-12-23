@@ -120,6 +120,8 @@ describe('CredentialDetailPage 头部', () => {
       'credential-detail-title'
     )
     expect(headerQueries.getByText('网站')).toHaveClass('credential-detail-type')
+    expect(headerQueries.getByText(/更新于/)).toHaveClass('credential-detail-updated')
+    expect(header?.querySelector('.credential-avatar')).toBeNull()
     expect(headerQueries.queryByText('办公')).not.toBeInTheDocument()
     expect(headerQueries.queryByText('内部')).not.toBeInTheDocument()
     expect(headerQueries.queryByText('已收藏')).not.toBeInTheDocument()
@@ -129,18 +131,19 @@ describe('CredentialDetailPage 头部', () => {
   })
 })
 
-describe('CredentialDetailPage 凭据信息', () => {
+describe('CredentialDetailPage 基本信息', () => {
   it('只展示完整网址，不重复展示主机摘要', () => {
     useVaultStore
       .getState()
       .setPayload(payload([credential({ url: 'https://code.example.test/login' })]))
     renderDetail('c1')
 
-    const infoCard = screen.getByText('凭据信息').closest('.ant-card')
-    expect(infoCard).not.toBeNull()
-    const infoQueries = within(infoCard as HTMLElement)
+    const infoSection = screen.getByRole('heading', { name: '基本信息' }).closest('.detail-section')
+    expect(infoSection).not.toBeNull()
+    const infoQueries = within(infoSection as HTMLElement)
 
-    expect(infoQueries.getByText('网址：https://code.example.test/login')).toBeInTheDocument()
+    expect(infoQueries.getByText('网址')).toBeInTheDocument()
+    expect(infoQueries.getByText('https://code.example.test/login')).toBeInTheDocument()
     expect(infoQueries.queryByText('code.example.test')).not.toBeInTheDocument()
   })
 })
@@ -150,12 +153,14 @@ describe('CredentialDetailPage 明文显示', () => {
     useVaultStore.getState().setPayload(payload([credential()]))
     const first = renderDetail('c1')
 
-    expect(screen.getByText('secret-123')).toBeInTheDocument()
+    const secret = screen.getByText('secret-123')
+    expect(secret.tagName).toBe('SPAN')
+    expect(secret).toHaveClass('detail-secret')
     fireEvent.click(screen.getByRole('button', { name: '隐藏密码 主号' }))
     expect(screen.queryByText('secret-123')).not.toBeInTheDocument()
-    expect(screen.getByText('••••••••')).toBeInTheDocument()
+    expect(screen.getByText('••••••••')).toHaveClass('detail-secret')
     fireEvent.click(screen.getByRole('button', { name: '显示密码 主号' }))
-    expect(screen.getByText('secret-123')).toBeInTheDocument()
+    expect(screen.getByText('secret-123')).toHaveClass('detail-secret')
 
     first.unmount()
     renderDetail('c1')
@@ -205,10 +210,13 @@ describe('CredentialDetailPage 明文显示', () => {
     )
     renderDetail('c1')
 
-    expect(screen.getByText('银行名称：示例银行')).toBeInTheDocument()
-    expect(screen.getByText('卡号：00001234')).toBeInTheDocument()
-    expect(screen.getByText('持卡人：张三')).toBeInTheDocument()
-    expect(screen.getByText(/PIN：/)).toBeInTheDocument()
+    expect(screen.getByText('银行名称')).toBeInTheDocument()
+    expect(screen.getByText('示例银行')).toBeInTheDocument()
+    expect(screen.getByText('卡号')).toBeInTheDocument()
+    expect(screen.getByText('00001234')).toBeInTheDocument()
+    expect(screen.getByText('持卡人')).toBeInTheDocument()
+    expect(screen.getByText('张三')).toBeInTheDocument()
+    expect(screen.getByText('PIN')).toBeInTheDocument()
     expect(screen.getByText('001234')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '隐藏PIN 主号' })).toBeInTheDocument()
   })
@@ -221,7 +229,8 @@ describe('CredentialDetailPage 明文显示', () => {
       )
     renderDetail('c1')
 
-    expect(screen.getByText('用户名 / 账号：未设置')).toBeInTheDocument()
+    expect(screen.getByText('用户名 / 账号')).toBeInTheDocument()
+    expect(screen.getByText('未设置')).toBeInTheDocument()
   })
 
   it('锁定后离开详情且不保留明文', async () => {

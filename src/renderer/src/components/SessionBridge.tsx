@@ -2,7 +2,7 @@ import { Spin } from 'antd'
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { SESSION_TOUCH_THROTTLE_MS } from '@shared/constants'
+import { APP_NAME, SESSION_TOUCH_THROTTLE_MS } from '@shared/constants'
 import { ERROR_MESSAGES } from '@shared/error-codes'
 import type { SessionSnapshot } from '@shared/types/ipc'
 import { useSessionStore } from '../stores/session-store'
@@ -152,7 +152,7 @@ export function SessionBridge({ children }: SessionBridgeProps) {
   if (!bootstrapped) {
     return (
       <div className="boot-screen">
-        <Spin size="large" tip="正在启动密码工作台..." />
+        <Spin size="large" tip={`正在启动${APP_NAME}...`} />
       </div>
     )
   }

@@ -17,7 +17,7 @@ function createSession(): SessionService {
 }
 
 beforeEach(async () => {
-  directory = await fs.mkdtemp(join(tmpdir(), 'password-workbench-fallback-backup-'))
+  directory = await fs.mkdtemp(join(tmpdir(), 'keynest-fallback-backup-'))
   vaultPath = join(directory, 'test.vault')
 })
 

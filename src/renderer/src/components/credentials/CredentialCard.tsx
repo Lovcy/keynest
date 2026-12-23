@@ -2,7 +2,6 @@ import {
   ClockCircleOutlined,
   CopyOutlined,
   GlobalOutlined,
-  LoginOutlined,
   MoreOutlined,
   PushpinFilled,
   PushpinOutlined,
@@ -10,17 +9,12 @@ import {
   StarOutlined,
   TeamOutlined
 } from '@ant-design/icons'
-import { Button, Card, Dropdown, Modal, Space, Tag, Tooltip } from 'antd'
+import { App, Button, Card, Dropdown, Modal, Space, Tag, Tooltip } from 'antd'
 import type { MenuProps } from 'antd'
 import { useMemo, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import {
-  canQuickLogin,
-  getCopyFieldsForCard,
-  getOpenableUrl,
-  type CopyField
-} from '@shared/credential-actions'
+import { getCopyFieldsForCard, getOpenableUrl, type CopyField } from '@shared/credential-actions'
 import {
   getCredentialSummary,
   getCredentialTypeLabel,
@@ -31,6 +25,7 @@ import {
 import type { CopyKind } from '@shared/types/ipc'
 import type { Credential, CredentialItem, ImageAsset } from '@shared/types/vault'
 import { useCredentialActions } from '../../hooks/use-credential-actions'
+import { getFavoriteMessage } from '../../lib/action-feedback'
 import { formatRelativeTime } from '../../lib/format'
 import { useVaultStore } from '../../stores/vault-store'
 import { IconButton } from '../ui/IconButton'
@@ -45,7 +40,7 @@ export interface CredentialCardProps {
   layout?: 'grid' | 'list'
 }
 
-type PendingAction = { type: 'copy'; kind: CopyKind } | { type: 'quick-login' }
+type PendingAction = { type: 'copy'; kind: CopyKind }
 
 export function CredentialCard({
   credential,
@@ -59,6 +54,7 @@ export function CredentialCard({
   const toggleFavorite = useVaultStore((state) => state.toggleFavorite)
   const togglePinned = useVaultStore((state) => state.togglePinned)
   const actions = useCredentialActions()
+  const { message } = App.useApp()
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
   const cardNumber = credential.type === 'bank-card' ? (credential.typeFields.cardNumber ?? '') : ''
   const maskedCardNumber = cardNumber === '' ? null : getMaskedCardNumber(cardNumber)
@@ -85,19 +81,13 @@ export function CredentialCard({
     return [...byKind.values()]
   }, [credential])
 
-  const quickLoginAvailable =
-    openableUrl !== null && credential.items.some((entry) => entry.username !== '')
-
   const menuItems: MenuProps['items'] = [
     ...availableFields.map((field) => ({
       key: `copy:${field.kind}`,
       label: `复制${field.label}`,
       icon: <CopyOutlined />
     })),
-    ...(quickLoginAvailable
-      ? [{ key: 'quick-login', label: '快捷登录', icon: <LoginOutlined /> }]
-      : []),
-    ...(availableFields.length > 0 || quickLoginAvailable ? [{ type: 'divider' as const }] : []),
+    ...(availableFields.length > 0 ? [{ type: 'divider' as const }] : []),
     {
       key: 'toggle-pin',
       label: credential.pinned ? '取消置顶' : '置顶',
@@ -107,9 +97,6 @@ export function CredentialCard({
 
   const pendingCandidates = useMemo(() => {
     if (!pendingAction) return []
-    if (pendingAction.type === 'quick-login') {
-      return credential.items.filter((entry) => entry.username !== '')
-    }
     return credential.items.filter((entry) =>
       getCopyFieldsForCard(credential, entry).some((field) => field.kind === pendingAction.kind)
     )
@@ -124,6 +111,12 @@ export function CredentialCard({
     navigate(`/vault/credentials/${credential.id}`)
   }
 
+  const handleToggleFavorite = (): void => {
+    const nextFavorite = !credential.favorite
+    toggleFavorite(credential.id)
+    message.success(getFavoriteMessage(credential.name, nextFavorite))
+  }
+
   const handleCardKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.target !== event.currentTarget) return
     if (event.key !== 'Enter' && event.key !== ' ') return
@@ -135,14 +128,6 @@ export function CredentialCard({
     domEvent.stopPropagation()
     if (key === 'toggle-pin') {
       togglePinned(credential.id)
-      return
-    }
-    if (key === 'quick-login') {
-      if (openableUrl && selectedItem && canQuickLogin(credential, selectedItem)) {
-        void actions.quickLogin(credential.id, openableUrl, selectedItem.username)
-      } else {
-        setPendingAction({ type: 'quick-login' })
-      }
       return
     }
 
@@ -160,10 +145,6 @@ export function CredentialCard({
     setPendingAction(null)
     if (!action) return
 
-    if (action.type === 'quick-login') {
-      if (openableUrl) void actions.quickLogin(credential.id, openableUrl, item.username)
-      return
-    }
     executeCopy(item, action.kind)
   }
 
@@ -207,7 +188,7 @@ export function CredentialCard({
               label={`${credential.favorite ? '取消收藏' : '收藏'} ${credential.name}`}
               icon={credential.favorite ? <StarFilled /> : <StarOutlined />}
               active={credential.favorite}
-              onClick={() => toggleFavorite(credential.id)}
+              onClick={handleToggleFavorite}
             />
             {menuItems.length > 0 ? (
               <Dropdown menu={{ items: menuItems, onClick: handleMenuClick }} trigger={['click']}>
@@ -268,7 +249,7 @@ export function CredentialCard({
 
       <Modal
         open={pendingAction !== null}
-        title={pendingAction?.type === 'quick-login' ? '选择账号项后快捷登录' : '选择账号项'}
+        title="选择账号项"
         footer={null}
         onCancel={() => setPendingAction(null)}
       >

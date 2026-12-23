@@ -22,7 +22,7 @@ describe('旧版本密码库格式兼容', () => {
   it('appVersion 0.1.0 的容器可由当前容器代码解锁且数据结构不变', async () => {
     let path = fixturePath
     if (!path) {
-      tempDirectory = await fs.mkdtemp(join(tmpdir(), 'password-workbench-legacy-'))
+      tempDirectory = await fs.mkdtemp(join(tmpdir(), 'keynest-legacy-'))
       path = join(tempDirectory, 'legacy-0.1.0.vault')
     }
 

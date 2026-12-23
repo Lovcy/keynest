@@ -78,8 +78,8 @@
 同一套程序可以被不同人使用：
 
 ```text
-用户 A：password-workbench.exe + user-a.vault
-用户 B：password-workbench.exe + user-b.vault
+用户 A：keynest.exe + user-a.vault
+用户 B：keynest.exe + user-b.vault
 ```
 
 不同用户默认使用不同密码库文件，不应自动混合数据。

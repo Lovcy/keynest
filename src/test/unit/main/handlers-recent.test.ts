@@ -20,7 +20,7 @@ function createInput(path = vaultPath) {
 }
 
 beforeEach(async () => {
-  directory = await fs.mkdtemp(join(tmpdir(), 'password-workbench-recent-'))
+  directory = await fs.mkdtemp(join(tmpdir(), 'keynest-recent-'))
   vaultPath = join(directory, 'test.vault')
   resetVaultPathGrants()
   session = new SessionService({ appVersion: '0.1.0-test', kdf: FAST_KDF })

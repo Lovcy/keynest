@@ -1,9 +1,10 @@
 {
-  "name": "password-workbench",
+  "name": "keynest",
+  "productName": "KeyNest",
   "version": "0.2.0",
   "private": true,
   "description": "个人凭据工作台：本地加密、离线可用的桌面应用",
-  "author": "password-workbench",
+  "author": "keynest",
   "main": "./out/main/index.js",
   "engines": {
     "node": ">=22"

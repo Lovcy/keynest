@@ -60,7 +60,7 @@ function settingsPayload(
 }
 
 beforeEach(async () => {
-  directory = await fs.mkdtemp(join(tmpdir(), 'password-workbench-session-'))
+  directory = await fs.mkdtemp(join(tmpdir(), 'keynest-session-'))
   vaultPath = join(directory, 'test.vault')
   session = createSession()
 })
