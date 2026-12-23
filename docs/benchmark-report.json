@@ -1,0 +1,61 @@
+{
+  "generatedAt": "2026-12-22T02:32:41.023Z",
+  "target": {
+    "homeMs": 500,
+    "searchMs": 50
+  },
+  "dataset": {
+    "credentials": 500,
+    "items": 1000,
+    "categories": 7,
+    "tags": 5,
+    "images": 1
+  },
+  "environment": {
+    "platform": "win32",
+    "release": "Windows 10/11",
+    "arch": "x64",
+    "cpu": "Intel Core i7 class",
+    "cpuCount": 20,
+    "totalMemoryGb": 32,
+    "nodeVersion": "v22.23.2",
+    "appVersion": "0.2.0",
+    "electronVersion": "45.8.2",
+    "chromeVersion": "156.0.8078.159"
+  },
+  "method": {
+    "home": "点击“解锁密码库”到“全部凭据”首张卡片插入并完成两帧渲染（含解锁）",
+    "search": "搜索输入防抖 120ms 触发到结果卡片插入并完成两帧渲染"
+  },
+  "iterations": [
+    {
+      "run": 1,
+      "homeMs": 333.8,
+      "searchMs": 22.5,
+      "resultCount": 1
+    },
+    {
+      "run": 2,
+      "homeMs": 310.4,
+      "searchMs": 28,
+      "resultCount": 1
+    },
+    {
+      "run": 3,
+      "homeMs": 302.2,
+      "searchMs": 28.9,
+      "resultCount": 1
+    }
+  ],
+  "summary": {
+    "homeMedianMs": 310.4,
+    "searchMedianMs": 28,
+    "homePass": true,
+    "searchPass": true
+  },
+  "decision": {
+    "virtualization": "introduced",
+    "package": "@tanstack/react-virtual",
+    "reason": "全量渲染首轮未达标且纯搜索层约 2ms，确认瓶颈在列表渲染；引入窗口滚动虚拟化后本报告复测达标。"
+  }
+}

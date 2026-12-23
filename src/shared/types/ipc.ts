@@ -1,0 +1,192 @@
+import type { ErrorCode } from '../error-codes'
+import type { Result } from './common'
+import type { AppSettings } from './settings'
+import type { AutoLockMinutes, VaultMeta, VaultPayload } from './vault'
+
+export interface AppBootstrap {
+  settings: AppSettings
+  recentVaults: string[]
+  version: string
+  platform: string
+}
+
+export interface PathSelection {
+  path: string
+}
+
+export interface CreateVaultInput {
+  path: string
+  name: string
+  password: string
+  autoLockMinutes: AutoLockMinutes
+}
+
+export interface CreateVaultResult {
+  payload: VaultPayload
+  meta: VaultMeta
+}
+
+export interface OpenVaultInput {
+  path: string
+}
+
+export interface OpenVaultResult {
+  filePath: string
+  locked: true
+}
+
+export interface UnlockInput {
+  password: string
+}
+
+export interface UnlockResult {
+  payload: VaultPayload
+}
+
+export type SessionStatus = 'boot' | 'welcome' | 'locked' | 'unlocked'
+
+export interface SessionSnapshot {
+  status: SessionStatus
+  filePath: string | null
+  vaultName: string | null
+  lockReason?: string | null
+}
+
+export interface SaveVaultInput {
+  payload: VaultPayload
+}
+
+export interface SaveVaultResult {
+  savedAt: string
+  revision: number
+}
+
+export interface LockInput {
+  reason?: string
+}
+
+export interface ChangePasswordInput {
+  oldPassword: string
+  newPassword: string
+}
+
+export interface ChangePasswordResult {
+  savedAt: string
+}
+
+export interface ExportVaultInput {
+  payload: VaultPayload
+  targetPath: string
+  exportPassword: string
+  passwordMode: 'master' | 'custom'
+}
+
+export interface ExportVaultResult {
+  exportedAt: string
+}
+
+export interface DecryptImportInput {
+  path: string
+  password: string
+}
+
+export interface ImportStats {
+  credentials: number
+  items: number
+  images: number
+}
+
+export interface DecryptImportResult {
+  payload: VaultPayload
+  stats: ImportStats
+}
+
+export interface SafetyBackupResult {
+  path: string | null
+}
+
+export type CopyKind = 'username' | 'password' | 'card-number' | 'pin'
+
+export interface CopyInput {
+  value: string
+  kind: CopyKind
+}
+
+export interface CopyResult {
+  clearAt: number | null
+}
+
+export interface SettingsResult {
+  settings: AppSettings
+}
+
+export interface ForgetRecentVaultInput {
+  path: string
+}
+
+export interface LockedEvent {
+  reason: string
+}
+
+export interface LockPendingEvent {
+  deadline: number
+}
+
+export interface SaveErrorEvent {
+  code: ErrorCode
+}
+
+export interface ClipboardClearedEvent {
+  kind: CopyKind
+  cleared: boolean
+}
+
+/**
+ * preload 通过 contextBridge 暴露的唯一 API 面。
+ * 渲染进程不得直接访问 ipcRenderer、Node 或文件系统。
+ */
+export interface WorkbenchApi {
+  app: {
+    bootstrap(): Promise<Result<AppBootstrap>>
+  }
+  dialog: {
+    pickVault(): Promise<Result<PathSelection | null>>
+    pickNewVaultPath(input: { defaultName: string }): Promise<Result<PathSelection | null>>
+    pickImportFile(): Promise<Result<PathSelection | null>>
+    pickExportPath(input: { defaultName: string }): Promise<Result<PathSelection | null>>
+  }
+  vault: {
+    create(input: CreateVaultInput): Promise<Result<CreateVaultResult>>
+    open(input: OpenVaultInput): Promise<Result<OpenVaultResult>>
+    unlock(input: UnlockInput): Promise<Result<UnlockResult>>
+    getSession(): Promise<Result<SessionSnapshot>>
+    save(input: SaveVaultInput): Promise<Result<SaveVaultResult>>
+    lock(input?: LockInput): Promise<Result<void>>
+    changePassword(input: ChangePasswordInput): Promise<Result<ChangePasswordResult>>
+    exportVault(input: ExportVaultInput): Promise<Result<ExportVaultResult>>
+    decryptImport(input: DecryptImportInput): Promise<Result<DecryptImportResult>>
+    createSafetyBackup(): Promise<Result<SafetyBackupResult>>
+    close(): Promise<Result<void>>
+  }
+  clipboard: {
+    copy(input: CopyInput): Promise<Result<CopyResult>>
+    clear(): Promise<Result<void>>
+  }
+  shell: {
+    openUrl(url: string): Promise<Result<void>>
+  }
+  settings: {
+    get(): Promise<Result<SettingsResult>>
+    update(patch: Partial<AppSettings>): Promise<Result<SettingsResult>>
+    forgetRecent(input: ForgetRecentVaultInput): Promise<Result<SettingsResult>>
+  }
+  session: {
+    touch(): Promise<Result<void>>
+  }
+  events: {
+    onLocked(listener: (event: LockedEvent) => void): () => void
+    onLockPending(listener: (event: LockPendingEvent) => void): () => void
+    onSaveError(listener: (event: SaveErrorEvent) => void): () => void
+    onClipboardCleared(listener: (event: ClipboardClearedEvent) => void): () => void
+  }
+}
