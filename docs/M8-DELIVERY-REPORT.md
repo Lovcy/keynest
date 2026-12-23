@@ -18,12 +18,14 @@ M8 完成以下交付内容：
 
 | 项目 | 值 |
 | --- | --- |
-| 操作系统 | Windows 11（10.0.26200），x64 |
-| CPU | 12th Gen Intel Core i7-12700KF，20 线程 |
-| 内存 | 31.8 GB |
+| 操作系统 | Windows 11 x64 |
+| CPU | 12 代 Intel Core i7 级别，20 线程 |
+| 内存 | 32 GB |
 | Node.js | v22.23.2 |
 | Electron | 45.8.1 |
 | Chromium | 156.0.8078.157 |
+
+> 版本说明：上表为 0.2.0 交付时（2026-12-19）的实际环境。Electron 于 2026-12-21 升级至 45.8.2，项目于 2026-12-23 更名为 KeyNest。
 
 ## 3. 验证命令与结果
 
@@ -58,6 +60,8 @@ M8 完成以下交付内容：
 | --- | ---: | --- |
 | `dist/PasswordWorkbench-Setup-0.2.0.exe` | 122.6 MB | `faa6a7975b53ce5c5e2d96fae96a7a2f629440ba7ec3b337dabff0742df0f91b` |
 | `dist/PasswordWorkbench-Portable-0.2.0.exe` | 109.1 MB | `401b0e233046dc81e6de4520c48dfa83244b34312aa5e24b64c0b13d8c5fd307` |
+
+> 产物说明：以上产物名与 SHA-256 为 0.2.0 交付时（品牌重命名前）的实际产物。`electron-builder.yml` 现产出 `KeyNest-Setup-<version>.exe` 与 `KeyNest-Portable-<version>.exe`；更名后的产物需重新构建并更新哈希清单，本表不修改历史哈希。
 
 机器可读清单：`docs/artifact-hashes.json`。
 

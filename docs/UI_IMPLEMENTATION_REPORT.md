@@ -4,7 +4,7 @@
 
 ## 1. 实施范围
 
-按 `UI_DESIGN_AUDIT.md` 与 `UI_DESIGN_SYSTEM.md` 的推荐方案实施 Warm Minimalism 设计系统，覆盖：
+按 `docs/UI_DESIGN_AUDIT.md` 与 `docs/UI_DESIGN_SYSTEM.md` 的推荐方案实施 Warm Minimalism 设计系统，覆盖：
 
 - 统一设计 Token、AntD 主题、全局样式与语义色。
 - 认证页（欢迎、创建、打开、锁定）品牌区。
@@ -84,7 +84,7 @@
 - `src/test/unit/renderer/ui-tokens.test.ts`
 - `src/test/unit/framework/window-icon.test.ts`
 - `openspec/changes/add-ui-design-system/`（proposal/spec/design/tasks）
-- `UI_DESIGN_AUDIT.md`、`UI_DESIGN_SYSTEM.md`
+- `docs/UI_DESIGN_AUDIT.md`、`docs/UI_DESIGN_SYSTEM.md`
 - `docs/ui-review/warm-*.png`（视觉检查截图，假数据）
 
 修改（主要）：

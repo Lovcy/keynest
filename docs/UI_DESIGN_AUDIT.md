@@ -4,7 +4,7 @@
 - **审计范围**：`src/renderer/` 全部页面、组件、样式、状态与相关测试；Electron 窗口配置；构建与 CSP 配置
 - **审计方式**：只读。本阶段未修改任何业务代码、样式或数据结构
 - **审计基线**：当前工作区内容（含已 `git add` 但未提交的 16 个文件改动，详见 §13.1）
-- **上游依据**：`REQUIREMENTS.md` v0.2、`TECHNICAL_DESIGN.md` 文末 v0.2 修订、`AGENTS.md`、`docs/ARCHITECTURE.md`、`密码工作台_UI优化需求文档.pdf`、本轮 Warm Minimalism 设计要求
+- **上游依据**：`REQUIREMENTS.md` v0.2、`TECHNICAL_DESIGN.md` 文末 v0.2 修订、`AGENTS.md`、`docs/ARCHITECTURE.md`、本轮 Warm Minimalism 设计要求
 
 ---
 

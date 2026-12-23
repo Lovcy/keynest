@@ -61,8 +61,8 @@
 - [x] 9.1 运行 `npm run verify` 并修复全部失败项，记录真实结果
 - [x] 9.2 运行 `npm run test:e2e` 验证核心流程无回归，记录真实结果
 - [x] 9.3 运行 `npm run dev` 检查主要页面与弹窗，记录无法自动化的验证项
-- [x] 9.4 输出 `UI_IMPLEMENTATION_REPORT.md`（变更文件、实现说明、验证命令与结果）
-- [x] 9.5 输出 `UI_REGRESSION_TEST_REPORT.md`（回归范围、测试结果、未验证项与剩余风险）
+- [x] 9.4 输出 `docs/UI_IMPLEMENTATION_REPORT.md`（变更文件、实现说明、验证命令与结果）
+- [x] 9.5 输出 `docs/UI_REGRESSION_TEST_REPORT.md`（回归范围、测试结果、未验证项与剩余风险）
 
 ## Workflow follow-up
 

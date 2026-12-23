@@ -4,7 +4,7 @@
 - **日期**：2026-12-22
 - **设计方向**：Warm Minimalism（暖色极简）
 - **适用对象**：钥匣 · KeyNest 全部桌面端页面
-- **配套文档**：`UI_DESIGN_AUDIT.md`（现状审计）
+- **配套文档**：`docs/UI_DESIGN_AUDIT.md`（现状审计）
 - **落地前提**：不改变数据结构、加解密逻辑、IPC 契约与现有业务行为
 
 > 本文是"唯一视觉口径"。实现时优先复用现有 `global.css` 变量与 AntD `ConfigProvider` token，不重复造体系；新增 token 必须有明确语义和唯一用途。

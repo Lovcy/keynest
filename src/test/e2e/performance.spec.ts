@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { arch, cpus, platform, release, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { SEARCH_DEBOUNCE_MS } from '../../shared/search'
 import type { ImageAsset } from '../../shared/types/vault'
 import { launchApp } from './app-fixture'
 import { createVault, fakePassword } from './helpers'
+import { buildEnvironmentReport } from './report-env'
 
 declare global {
   interface Window {
@@ -294,19 +294,12 @@ test('500 条凭据性能基准', async () => {
       electronVersion: process.versions.electron,
       chromeVersion: process.versions.chrome
     }))
-    const cpuList = cpus()
-
     const report = {
       generatedAt: new Date().toISOString(),
       target: { homeMs: 500, searchMs: 50 },
       dataset,
       environment: {
-        platform: platform(),
-        release: release(),
-        arch: arch(),
-        cpu: cpuList[0]?.model ?? 'unknown',
-        cpuCount: cpuList.length,
-        totalMemoryGb: Math.round((totalmem() / 1024 ** 3) * 10) / 10,
+        ...buildEnvironmentReport(),
         nodeVersion: process.version,
         ...appVersions
       },
