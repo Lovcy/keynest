@@ -181,6 +181,7 @@ export function registerIpcHandlers(deps: {
   handle(IPC_CHANNELS.sessionTouch, () => handlers.touch())
   handle(IPC_CHANNELS.clipboardCopy, (input) => actions.copy(input))
   handle(IPC_CHANNELS.clipboardClear, () => actions.clear())
+  handle(IPC_CHANNELS.passwordGenerate, (input) => actions.generate(input))
   handle(IPC_CHANNELS.shellOpenUrl, (input) => actions.openUrl(input))
   handle(IPC_CHANNELS.settingsGet, () => settingsHandlers.get())
   handle(IPC_CHANNELS.settingsUpdate, (input) => settingsHandlers.update(input))

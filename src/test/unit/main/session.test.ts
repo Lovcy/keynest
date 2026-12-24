@@ -113,8 +113,8 @@ describe('会话生命周期', () => {
     const unlocked = await session.unlock(PASSWORD)
     expect(unlocked.migration).toEqual({
       performed: false,
-      fromVersion: 2,
-      toVersion: 2
+      fromVersion: 3,
+      toVersion: 3
     })
   })
 
@@ -250,6 +250,7 @@ describe('保存完整性', () => {
           pinned: false,
           items: [
             {
+              passwordHistory: [],
               id: randomUUID(),
               name: '主卡',
               username: '',

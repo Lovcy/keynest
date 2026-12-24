@@ -99,7 +99,7 @@ export function createEmptyPayload(
 ): VaultPayload {
   const now = new Date().toISOString()
   return {
-    schemaVersion: 2,
+    schemaVersion: VAULT_TARGET_SCHEMA_VERSION,
     vault: {
       id: vaultId,
       name,

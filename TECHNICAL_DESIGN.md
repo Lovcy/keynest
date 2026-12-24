@@ -3,7 +3,7 @@
 - **文档版本**：v0.2
 - **创建日期**：2026-12-17
 - **对应需求**：`REQUIREMENTS.md` v0.2
-- **文档状态**：v0.2 凭据需求修订；修订补充章节为权威规格，旧版网站中心章节仅作历史技术参考；文末 §5/§6 为 v0.2.1 增补（schema 版本策略、迁移框架、跨进程写入锁）
+- **文档状态**：v0.2 凭据需求修订；修订补充章节为权威规格，旧版网站中心章节仅作历史技术参考；文末 §5–§8 为 v0.2.1 增补（schema 版本策略、迁移框架、跨进程写入锁、密码生成器、本地安全检测）
 - **目标阶段**：MVP
 - **技术方案结论**：Electron + React + TypeScript 的本地桌面应用；v0.2 使用自包含加密 `.vault` 凭据库，无服务端、无数据库、无在线依赖；核心格式需跨平台可迁移
 
@@ -1672,7 +1672,7 @@ interface Credential {
 
 ### 5. schema 版本策略与迁移框架（v0.2.1 增量）
 
-- 目标版本常量 `VAULT_TARGET_SCHEMA_VERSION = 2`，当前所有新建与写入的 payload 均为 2。
+- 目标版本常量 `VAULT_TARGET_SCHEMA_VERSION = 3`，当前所有新建与写入的 payload 均为 3。
 - payload 内的 `schemaVersion` 是唯一迁移判据；容器头不携带 payload 版本，避免头与载荷版本不一致。
 - 迁移实现为 `src/shared/migrations/` 下的**纯函数**，通过注册表按 `fromVersion → toVersion` 逐级执行；
   迁移函数只做数据变换，不读文件、不加解密、不访问 Electron/Node API，可在 `src/shared/` 单测覆盖。
@@ -1686,7 +1686,10 @@ interface Credential {
   只读路径（改密验证、导出、导入解密）传 `migrate: false`，不产生写盘副作用。
 - 迁移写回：解锁时若发生迁移，先创建 `pre-migration` 加密备份，再以当前 DEK 原子写回新格式；
   备份失败即中止迁移，原文件保持不变。迁移失败不写盘。
-- 本次增量不改变 KDF、AEAD、密钥层级、AAD、nonce 规则与容器字节布局；`schemaVersion` 保持 2。
+- 本次增量不改变 KDF、AEAD、密钥层级、AAD、nonce 规则与容器字节布局；`schemaVersion` 保持 3。
+- 内置迁移：`src/shared/migrations/builtin.ts` 登记 `2 → 3`（`migrateV2ToV3`，只为缺少
+  `passwordHistory` 的账号项补空数组，幂等），`index.ts` 在模块加载时注册，
+  `resetMigrationsForTests()` 清空后重新登记内置迁移，避免测试顺序影响产品迁移。
 
 ### 6. 跨进程写入一致性（文件锁）
 
@@ -1705,5 +1708,83 @@ interface Credential {
 - 锁与外部修改检测协同：`E_FILE_MODIFIED`（内容被改动）与 `E_FILE_LOCKED`（被占用）是两种独立错误，
   分别提示；加锁不替代 mtime/size 快照比对。
 - 退出路径：`app` 的 `before-quit` 与 `SessionService.dispose` 均释放锁，避免残留锁文件阻塞下次启动。
+
+### 7. 密码生成器（v0.2.1 增量）
+
+- 生成规则是 `src/shared/password-generator.ts` 纯函数，随机源以参数注入；主进程传 Node 官方
+  `crypto.randomInt`，测试传确定性序列。渲染进程不持有随机数实现，`src/shared/` 不引入 Node。
+- 字符集固定为常量：小写 `a-z`、大写 `A-Z`、数字 `0-9`、符号 `!@#$%^&*()-_=+[]{};:,.?`
+  （不含引号、反斜杠、反引号、斜杠、尖括号、空格与管道符）。长度 8–128，默认 20。
+- 易混淆字符集为 `O0oIl1`；开启排除后，过滤后为空的字符集被忽略，全部为空返回 `E_INVALID_INPUT`。
+- 生成顺序：先为每个选中字符集各取一个字符，再从合并字符池补齐剩余长度，最后 Fisher–Yates 打乱。
+  这样同时满足「长度精确」与「每个选中字符集至少一个代表」，且不需要重试循环。
+- 无偏采样：字符选取使用 `randomInt(0, n)`，不使用取模截断，也不使用 `Math.random`。
+- IPC 通道 `password:generate` 属于 `password:` 域；主进程 zod 二次校验选项，并要求会话处于解锁态，
+  锁定或未解锁时返回 `E_LOCKED`（与 `clipboard:copy`、`shell:open-url` 的拒绝规则一致）。
+- 生成器不写库、不自动保存、不落日志：生成路径不接触密码库文件、DEK/KEK 与日志服务；
+  生成结果只存在于渲染进程组件内存，面板关闭或会话锁定时卸载并清空。
+- 生成选项为会话内状态，不写入 `settings.json`；「填入」只改表单草稿，覆盖非空密码框前二次确认。
+- 复制复用 `clipboard:copy`，因此自动清除、锁定清理与 `clipboard:cleared` 广播全部沿用既有实现。
+- 本增量不改变 payload schema、KDF、AEAD、密钥层级、AAD、nonce 规则与容器格式。
+
+### 8. 本地安全检测（v0.2.1 增量）
+
+- 检测是 `src/shared/security-audit.ts` 纯函数 `auditPayload(payload, now)`：输入当前 payload 与
+  毫秒时间戳，输出 `SecurityRisk[]` 与 `Record<SecurityRiskKind, number>` 分类计数。
+  `now` 由调用方注入，测试可用固定时间断言 179/180 天边界。
+- 四项规则：
+  - 弱密码：`item.password` 长度 < 12，或只含数字，或只含字母。
+  - 重复密码：按明文密码分组，组内条目 ≥ 2 时组内每一项都标记；一次遍历 O(n)，不两两比较。
+  - 长期未更新：`now - Date.parse(item.updatedAt) >= 180 天`；解析失败或未来时间戳不标记。
+  - 资料不完整：无账号项（凭据级，`itemId` 为 `null`）、用户名为空、密码为空。
+- PIN 口径：银行卡的 PIN 与密码共用 `item.password`，按 `credential.type === 'bank-card'` 区分。
+  PIN 只做空值判定（计入资料不完整），**不参与**弱密码、重复密码与长期未更新判定，避免 6 位
+  PIN 被大面积标红。
+- 空密码只计入「资料不完整」，不重复计入弱密码与长期未更新。
+- 缺少网址不判为风险：v0.2 规定 `Credential.url` 可空合法，不得要求用户伪造网址。
+- 只列风险项与数量，**不计算评分、百分比或高/中/低等级**；同一账号项命中多个类型时分别计数。
+- 检测完全本地：不发起网络请求、不写日志、不持久化结果、不读 `localStorage`/`indexedDB`。
+  检测结果只含凭据名称、账号项名称与风险原因，不含密码或 PIN 原文。
+- 页面：`SecurityAuditPage` 走 `/vault/security`，侧边栏加入口；结果用 `useMemo` 依赖 payload，
+  行列表用 `@tanstack/react-virtual` 虚拟化，点击风险项跳转 `/vault/credentials/<id>`。
+- 阈值 12 位与 180 天是导出常量，尚未做成可配置项。
+- 本增量不改变 payload schema、KDF、AEAD、密钥层级、AAD、nonce 规则与容器格式。
+
+### 9. 密码历史（v0.2.1 增量）
+
+- 数据结构：`CredentialItem.passwordHistory: PasswordHistoryEntry[]`，条目为
+  `{ id, value, changedAt }`；`id` 用于恢复定位，`changedAt` 是旧值被替换的时间（不是旧值创建时间）。
+  数组按时间倒序，`[0]` 最新；每项最多 10 条（`PASSWORD_HISTORY_LIMIT`），超出裁掉最旧一条。
+- payload `schemaVersion` 2 → 3：`credentialItemSchema` 增加 `passwordHistory`（上限 10），
+  `vaultPayloadSchema.schemaVersion` 改为 `z.literal(3)`；`VAULT_SCHEMA_VERSION` 与
+  `VAULT_TARGET_SCHEMA_VERSION` 同步为 3。
+- 迁移 2→3 只做补字段：`migrateV2ToV3` 为缺少 `passwordHistory` 的账号项补 `[]`，已有数组原样保留，
+  非对象/缺 `credentials` 的输入原样返回交给目标 schema 判定；幂等。旧文件解锁时走既有
+  `pre-migration` 备份 + 原子写回；回滚后 3 版本文件会被 2 版本代码判为 `E_UNSUPPORTED_VERSION`。
+- 规则集中：`src/shared/password-history.ts` 纯函数
+  - `appendPasswordHistory(entries, previousPassword, changedAt, createId)`：空旧值原样返回，
+    否则把新条目插到头部并裁到 10 条；不去重（历史是变更流水）。
+  - `restorePasswordHistory(entries, entryId, currentPassword, changedAt, createId)`：找不到返回
+    `null`；否则移除该条，把原当前密码（非空时）作为最新一条追加，返回新当前密码与历史。
+  - `shouldRecordPasswordHistory(previous, next, isBankCard)`：银行卡 PIN 不记、空旧值不记、
+    新旧相同不记。
+  - `createId` 由调用方注入，`src/shared/` 不依赖随机数实现，测试可断言。
+- 三条记录路径行为一致：
+  1. 表单保存：`vault-store.updateCredential` 对比旧 payload 中同 id 凭据的账号项密码，
+     满足 `shouldRecordPasswordHistory` 时追加历史；新建凭据（`addCredential`）不产生历史。
+  2. 导入覆盖：`merge.ts` 的 `mergeCredential` 在 `use-import` 分支用同一判定追加旧值；
+     新增账号项保留导入历史并裁到 10 条。
+  3. 历史恢复：`vault-store.restoreItemPassword(credentialId, itemId, entryId)` 调用
+     `restorePasswordHistory`，走既有防抖保存链路。
+- 界面：`CredentialDetailPage` 的每个账号项下渲染 `PasswordHistoryPanel`，仅在
+  `passwordHistory.length > 0` 时出现；按时间倒序展示本地时间与明文密码，提供「复制」
+  （复用 `clipboard:copy`，`kind: 'password'`，沿用自动清除与锁定清理）与「恢复」
+  （`Modal.confirm` 二次确认）；超过 5 条折叠为「展开全部」。
+- PIN 口径：银行卡 PIN 不记录历史，因此银行卡凭据不会渲染历史面板；主密码历史不在范围内。
+- 删除语义：历史随账号项存储，删除账号项或凭据时随之消失，不需要额外清理；2d 回收站阶段
+  会把含历史的凭据快照存入回收站，本增量不预留特殊字段。
+- 安全：历史值明文只存在于加密 payload 与解锁后的内存中，随锁定/关闭清空；不写日志、
+  不进设置文件、不发起网络请求、不持久化到 `localStorage`/`indexedDB`。
+- 本增量不改变 KDF、AEAD、密钥层级、AAD、nonce 规则与容器格式，不新增 IPC 通道。
 
 **文档结束**

@@ -58,6 +58,7 @@ describe('app:bootstrap 与 settings 通道', () => {
     expect(registered.has(IPC_CHANNELS.settingsGet)).toBe(true)
     expect(registered.has(IPC_CHANNELS.settingsUpdate)).toBe(true)
     expect(registered.has(IPC_CHANNELS.settingsForgetRecent)).toBe(true)
+    expect(registered.has(IPC_CHANNELS.passwordGenerate)).toBe(true)
 
     const bootstrap = registered.get(IPC_CHANNELS.appBootstrap)
     if (!bootstrap) throw new Error('app:bootstrap not registered')

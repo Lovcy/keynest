@@ -308,6 +308,69 @@ body {
   max-width: 1200px;
 }
 
+/* ---------- 安全中心 ---------- */
+
+.security-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.security-summary-count {
+  margin-top: 4px;
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text-900);
+}
+
+.security-list {
+  max-height: 560px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.security-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--surface-muted);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.security-risk-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.security-risk-row:hover {
+  background: var(--surface-muted);
+}
+
+.security-risk-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.security-risk-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .home-header {
   display: flex;
   flex-wrap: wrap;
@@ -1120,6 +1183,77 @@ body {
   gap: 12px;
   align-items: center;
   min-width: 0;
+}
+
+/* ---------- 密码历史 ---------- */
+
+.password-history {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px dashed var(--line-soft);
+}
+
+.password-history-header {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-600);
+}
+
+.password-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.password-history-row {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+
+.password-history-time {
+  font-size: 12px;
+  color: var(--text-600);
+  font-variant-numeric: tabular-nums;
+}
+
+.password-history-value {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-900);
+  overflow-wrap: anywhere;
+}
+
+.password-history-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.password-history-toggle.ant-btn {
+  align-self: flex-start;
+  height: 26px;
+  padding-inline: 6px;
+  font-size: 12px;
+  color: var(--brass-700);
+}
+
+@media (max-width: 720px) {
+  .password-history-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
 }
 
 /* ---------- 编辑抽屉与表单 ---------- */

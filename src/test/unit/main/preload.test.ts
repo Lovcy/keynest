@@ -25,6 +25,7 @@ describe('preload 窄接口', () => {
       'clipboard',
       'dialog',
       'events',
+      'password',
       'session',
       'settings',
       'shell',
@@ -78,6 +79,19 @@ describe('preload 窄接口', () => {
     }
     await workbenchApi.vault.exportVault(exportInput as never)
     expect(mocks.invoke).toHaveBeenCalledWith('vault:export', exportInput)
+  })
+
+  it('密码生成通道透传选项到固定 IPC 通道', async () => {
+    const options = {
+      length: 20,
+      lowercase: true,
+      uppercase: true,
+      digits: true,
+      symbols: true,
+      excludeAmbiguous: false
+    }
+    await workbenchApi.password.generate(options)
+    expect(mocks.invoke).toHaveBeenCalledWith('password:generate', options)
   })
 
   it('设置通道透传补丁与移除最近库入参', async () => {

@@ -24,4 +24,8 @@ describe('IPC 契约', () => {
       expect(channel).toMatch(/^[a-z][a-z-]*:[a-z][a-z-]*$/)
     }
   })
+
+  it('包含密码生成通道', () => {
+    expect(IPC_CHANNELS.passwordGenerate).toBe('password:generate')
+  })
 })

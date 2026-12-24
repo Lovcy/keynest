@@ -11,6 +11,7 @@ const NOW = '2026-12-18T00:00:00.000Z'
 
 function item(overrides: Partial<CredentialItem> = {}): CredentialItem {
   return {
+    passwordHistory: [],
     id: 'i1',
     name: '主号',
     username: 'user@example.test',

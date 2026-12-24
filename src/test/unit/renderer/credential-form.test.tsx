@@ -33,7 +33,7 @@ function makeCredential(overrides: Partial<Credential> = {}): Credential {
 
 function makePayload(credentials: Credential[] = []): VaultPayload {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     vault: {
       id: 'vault-1',
       name: '测试密码库',
@@ -71,11 +71,18 @@ function currentModal(): ReturnType<typeof within> {
 
 beforeEach(() => {
   vi.stubGlobal('crypto', webcrypto)
+  ;(window as unknown as { workbench: unknown }).workbench = {
+    password: {
+      generate: vi.fn(async () => ({ ok: true as const, data: { value: 'Generated-123!' } }))
+    },
+    events: { onLocked: vi.fn(() => () => undefined) }
+  }
 })
 
 afterEach(() => {
   useVaultStore.getState().clear()
   vi.unstubAllGlobals()
+  delete (window as unknown as { workbench?: unknown }).workbench
 })
 
 describe('CredentialFormDrawer', () => {
@@ -288,6 +295,60 @@ describe('CredentialFormDrawer', () => {
     expect(state.payload?.credentials[0].imageId).toBeNull()
     expect(state.payload?.images).toEqual({})
   })
+  it('生成器可把结果填入空密码框且不触发保存', async () => {
+    useVaultStore.getState().setPayload(makePayload())
+    render(<CredentialFormDrawer open initial={null} onClose={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /添加账号项/ }))
+    fireEvent.click(screen.getByRole('button', { name: /生\s*成/ }))
+
+    const generated = await screen.findByLabelText('生成的密码')
+    await waitFor(() => expect(generated).toHaveValue('Generated-123!'))
+
+    fireEvent.click(screen.getByRole('button', { name: /填\s*入/ }))
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('账号项 1 密码')).toHaveValue('Generated-123!')
+    )
+    expect(useVaultStore.getState().payload?.credentials).toEqual([])
+  })
+
+  it('覆盖非空密码前需确认，取消则不改数据', async () => {
+    const credential = makeCredential({
+      items: [
+        {
+          passwordHistory: [],
+          id: 'item-1',
+          name: '',
+          username: 'user@example.test',
+          password: 'old-password',
+          notes: '',
+          isDefault: true,
+          createdAt: NOW,
+          updatedAt: NOW
+        }
+      ]
+    })
+    useVaultStore.getState().setPayload(makePayload([credential]))
+    render(<CredentialFormDrawer open initial={credential} onClose={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /生\s*成/ }))
+    const generated = await screen.findByLabelText('生成的密码')
+    await waitFor(() => expect(generated).toHaveValue('Generated-123!'))
+    fireEvent.click(screen.getByRole('button', { name: /填\s*入/ }))
+
+    await waitFor(() => {
+      const dialog = document.querySelector<HTMLElement>('.ant-modal-confirm')
+      if (!(dialog instanceof HTMLElement)) throw new Error('confirm dialog not found')
+      expect(within(dialog).getAllByText('覆盖已填写的密码？').length).toBeGreaterThan(0)
+    })
+
+    const dialog = document.querySelector<HTMLElement>('.ant-modal-confirm')
+    if (!(dialog instanceof HTMLElement)) throw new Error('confirm dialog not found')
+    fireEvent.click(within(dialog).getByRole('button', { name: /取\s*消/ }))
+
+    expect(screen.getByLabelText('账号项 1 密码')).toHaveValue('old-password')
+  })
 })
 
 describe('DeleteCredentialModal', () => {
@@ -297,6 +358,7 @@ describe('DeleteCredentialModal', () => {
       notes: '这是备注全文',
       items: [
         {
+          passwordHistory: [],
           id: 'i1',
           name: '主号',
           username: 'user@example.test',
@@ -307,6 +369,7 @@ describe('DeleteCredentialModal', () => {
           updatedAt: NOW
         },
         {
+          passwordHistory: [],
           id: 'i2',
           name: '备用',
           username: 'other@example.test',

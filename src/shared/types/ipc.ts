@@ -1,5 +1,6 @@
 import type { ErrorCode } from '../error-codes'
 import type { MigrationMeta } from '../migrations'
+import type { PasswordGeneratorOptions } from '../password-generator'
 import type { Result } from './common'
 import type { AppSettings } from './settings'
 import type { AutoLockMinutes, VaultMeta, VaultPayload } from './vault'
@@ -119,6 +120,10 @@ export interface CopyResult {
   clearAt: number | null
 }
 
+export interface GeneratePasswordResult {
+  value: string
+}
+
 export interface SettingsResult {
   settings: AppSettings
 }
@@ -174,6 +179,9 @@ export interface WorkbenchApi {
   clipboard: {
     copy(input: CopyInput): Promise<Result<CopyResult>>
     clear(): Promise<Result<void>>
+  }
+  password: {
+    generate(options: PasswordGeneratorOptions): Promise<Result<GeneratePasswordResult>>
   }
   shell: {
     openUrl(url: string): Promise<Result<void>>

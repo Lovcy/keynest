@@ -11,7 +11,7 @@ const ITEM_ID = '44444444-4444-4444-8444-444444444444'
 
 function validPayload(): VaultPayload {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     vault: {
       id: '55555555-5555-4555-8555-555555555555',
       name: '测试密码库',
@@ -48,6 +48,7 @@ function validPayload(): VaultPayload {
         pinned: false,
         items: [
           {
+            passwordHistory: [],
             id: ITEM_ID,
             name: '主号',
             username: 'user@example.test',

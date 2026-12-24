@@ -5,7 +5,10 @@
 |---|---|---|---|
 | 0 | keynest-2-audit-baseline | 只读审计、基线、风险登记 | 无 |
 | 1 | keynest-2-vault-compatibility | schema、迁移、回滚、写入一致性 | 0 通过 |
-| 2 | keynest-2-security-core | 生成器、密码历史、回收站、安全检测 | 1 通过 |
+| 2a | keynest-2-password-generator | 本地密码生成器（CSPRNG、字符集选项、表单入口） | 1 通过 |
+| 2b | keynest-2-security-audit | 弱密码/重复/长期未更新/资料不完整本地检测 | 1 通过 |
+| 2c | keynest-2-password-history | 密码历史（每凭据最近 10 条、查看/复制/恢复） | 1 通过 |
+| 2d | keynest-2-trash | 回收站（软删除、恢复、永久删除、默认不自动清理） | 1 通过 |
 | 3 | keynest-2-backup-center | 自动备份、验证、恢复 | 1 通过 |
 | 4 | keynest-2-browser-bridge | Native Messaging、桌面服务协议 | 0/1 通过 |
 | 5 | keynest-2-browser-extension | Chrome/Edge 主动填充 | 4 通过 |
@@ -13,6 +16,10 @@
 | 7 | keynest-2-license | Free/Pro、验签、激活 | 安全/发行基线通过 |
 | 8 | keynest-2-windows-release | 签名、安装、更新、回滚 | 发布范围功能通过 |
 | 9 | keynest-2-macos-readiness | 平台抽象和 macOS 评估 | Windows 2.0 稳定 |
+
+> 阶段 2 拆分说明（2026-12-24 用户确认）：原 `keynest-2-security-core` 拆为 2a–2d 四个独立 change，逐个提案、逐个实现、逐个归档，符合「一次只做一个可独立验证的增量」。已确认的业务规则：回收站默认不自动清理；密码历史每凭据保留最近 10 条；安全检测弱密码判定为长度 <12 或纯数字/纯字母，长期未更新为 180 天；「资料不完整」不含网址（v0.2 规定网址可空合法）；银行卡 PIN 只做空值判定，不参与弱密码/重复/长期未更新；安全中心只列风险项与数量，不评分、不分高/中/低。
+
+> 进度：2a `keynest-2-password-generator` 已实现并归档（2026-12-24）；2b `keynest-2-security-audit` 已实现并归档（2026-12-24）；2c `keynest-2-password-history` 已实现并归档（2026-12-24，payload schema 升到 3）；2d `keynest-2-trash` 提案已就绪，待实现（payload schema 将升到 4）。
 
 ## 2. 每个 OpenSpec change 必须包含
 Proposal（问题/目标/非目标/用户价值）；Specs（能力和场景）；Design（架构/数据/安全/兼容）；Tasks（可执行任务和验收命令）；Test plan（单元/集成/E2E/人工）；Rollback；Security review。

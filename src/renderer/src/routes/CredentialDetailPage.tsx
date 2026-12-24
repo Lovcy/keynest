@@ -17,6 +17,7 @@ import {
 } from '@shared/credentials'
 import { CredentialFormDrawer } from '../components/credentials/CredentialFormDrawer'
 import { DeleteCredentialModal } from '../components/credentials/DeleteCredentialModal'
+import { PasswordHistoryPanel } from '../components/credentials/PasswordHistoryPanel'
 import { IconButton } from '../components/ui/IconButton'
 import { useCredentialActions } from '../hooks/use-credential-actions'
 import { formatRelativeTime } from '../lib/format'
@@ -320,6 +321,12 @@ export function CredentialDetailPage() {
                           </div>
                         ) : null}
                       </dl>
+
+                      <PasswordHistoryPanel
+                        credentialId={credential.id}
+                        item={item}
+                        itemName={itemName}
+                      />
                     </section>
                   )
                 })}

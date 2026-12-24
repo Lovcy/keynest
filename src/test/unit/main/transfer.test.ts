@@ -30,6 +30,7 @@ function credential(overrides: Partial<Credential> = {}): Credential {
     pinned: false,
     items: [
       {
+        passwordHistory: [],
         id: randomUUID(),
         name: '主号',
         username: 'user@example.test',
@@ -49,7 +50,7 @@ function credential(overrides: Partial<Credential> = {}): Credential {
 
 function payloadWithCredential(): VaultPayload {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     vault: {
       id: randomUUID(),
       name: '导入库',

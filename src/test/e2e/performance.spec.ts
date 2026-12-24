@@ -72,6 +72,7 @@ test('500 条凭据性能基准', async () => {
           const makeItem = (
             suffix: string
           ): (typeof payload.credentials)[number]['items'][number] => ({
+            passwordHistory: [],
             id: crypto.randomUUID(),
             name: suffix,
             username: `bench${serial}${suffix === '主账号' ? 'a' : 'b'}@example.test`,

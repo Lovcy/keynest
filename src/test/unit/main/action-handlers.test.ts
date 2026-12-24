@@ -130,3 +130,65 @@ describe('clipboard:clear handler', () => {
     expect(harness.getText()).toBe('')
   })
 })
+
+describe('password:generate handler', () => {
+  const defaultOptions = {
+    length: 20,
+    lowercase: true,
+    uppercase: true,
+    digits: true,
+    symbols: true,
+    excludeAmbiguous: false
+  }
+
+  it('锁定状态拒绝生成', async () => {
+    const harness = createHarness({ status: 'locked' })
+    await expect(harness.handlers.generate(defaultOptions)).rejects.toMatchObject({
+      code: 'E_LOCKED'
+    })
+  })
+
+  it('长度越界返回 E_INVALID_INPUT', async () => {
+    const harness = createHarness()
+    await expect(harness.handlers.generate({ ...defaultOptions, length: 7 })).rejects.toMatchObject(
+      {
+        code: 'E_INVALID_INPUT'
+      }
+    )
+    await expect(
+      harness.handlers.generate({ ...defaultOptions, length: 129 })
+    ).rejects.toMatchObject({ code: 'E_INVALID_INPUT' })
+    await expect(
+      harness.handlers.generate({ ...defaultOptions, length: '20' })
+    ).rejects.toMatchObject({ code: 'E_INVALID_INPUT' })
+  })
+
+  it('取消全部字符集返回 E_INVALID_INPUT', async () => {
+    const harness = createHarness()
+    await expect(
+      harness.handlers.generate({
+        ...defaultOptions,
+        lowercase: false,
+        uppercase: false,
+        digits: false,
+        symbols: false
+      })
+    ).rejects.toMatchObject({ code: 'E_INVALID_INPUT' })
+  })
+
+  it('成功生成指定长度且四类字符均有代表', async () => {
+    const harness = createHarness()
+    const result = await harness.handlers.generate({ ...defaultOptions, length: 24 })
+    expect(result.value).toHaveLength(24)
+    expect(result.value).toMatch(/[a-z]/)
+    expect(result.value).toMatch(/[A-Z]/)
+    expect(result.value).toMatch(/[0-9]/)
+    expect(result.value).toMatch(/[^A-Za-z0-9]/)
+  })
+
+  it('生成不写入剪贴板', async () => {
+    const harness = createHarness()
+    await harness.handlers.generate(defaultOptions)
+    expect(harness.getText()).toBe('')
+  })
+})

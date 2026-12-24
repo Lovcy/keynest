@@ -12,6 +12,7 @@ import { EntryRedirect } from './routes/EntryRedirect'
 import { HomePage } from './routes/HomePage'
 import { LockedScreen } from './routes/LockedScreen'
 import { OpenVaultPage } from './routes/OpenVaultPage'
+import { SecurityAuditPage } from './routes/SecurityAuditPage'
 import { SettingsPage } from './routes/SettingsPage'
 import { WelcomePage } from './routes/WelcomePage'
 import { useSettingsStore } from './stores/settings-store'
@@ -40,6 +41,7 @@ export function App() {
               <Route element={<VaultShell />}>
                 <Route path="/vault" element={<HomePage />} />
                 <Route path="/vault/credentials/:credentialId" element={<CredentialDetailPage />} />
+                <Route path="/vault/security" element={<SecurityAuditPage />} />
                 <Route path="/vault/settings" element={<SettingsPage />} />
               </Route>
               <Route path="/locked" element={<LockedScreen />} />

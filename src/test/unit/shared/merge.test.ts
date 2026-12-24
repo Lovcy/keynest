@@ -19,6 +19,7 @@ const NOW = '2026-12-19T00:00:00.000Z'
 
 function item(overrides: Partial<CredentialItem> = {}): CredentialItem {
   return {
+    passwordHistory: [],
     id: 'i1',
     name: '主号',
     username: 'User@Example.test',
@@ -73,7 +74,7 @@ function image(id: string): ImageAsset {
 
 function payload(overrides: Partial<VaultPayload> = {}): VaultPayload {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     vault: {
       id: 'vault-1',
       name: '当前密码库',
@@ -322,6 +323,108 @@ describe('mergePayload', () => {
     expect(merged.items[0].password).toBe('new-secret')
     expect(merged.items[0].isDefault).toBe(true)
     expect(result.stats.updatedCredentials).toBe(1)
+  })
+
+  it('使用导入策略覆盖密码时把旧密码记入历史', () => {
+    const siteKey = 'website:https://example.test/login'
+    const result = mergePayload(
+      payload({
+        credentials: [
+          credential({
+            id: 'current-id',
+            items: [item({ id: 'current-item', password: 'old-secret' })]
+          })
+        ]
+      }),
+      payload({
+        credentials: [
+          credential({
+            id: 'incoming',
+            items: [item({ id: 'incoming-item', password: 'new-secret', isDefault: false })]
+          })
+        ]
+      }),
+      {
+        strategy: 'merge',
+        siteResolutions: { [siteKey]: 'use-import' },
+        accountResolutions: { [`${siteKey}|user@example.test`]: 'use-import' }
+      },
+      counterIds()
+    )
+
+    const mergedItem = result.payload.credentials[0].items[0]
+    expect(mergedItem.password).toBe('new-secret')
+    expect(mergedItem.passwordHistory).toHaveLength(1)
+    expect(mergedItem.passwordHistory[0]?.value).toBe('old-secret')
+  })
+
+  it('银行卡 PIN 覆盖不记录历史', () => {
+    const siteKey = 'bank-card:https://example.test/login'
+    const result = mergePayload(
+      payload({
+        credentials: [
+          credential({
+            id: 'current-id',
+            type: 'bank-card',
+            items: [item({ id: 'current-item', password: '001234' })]
+          })
+        ]
+      }),
+      payload({
+        credentials: [
+          credential({
+            id: 'incoming',
+            type: 'bank-card',
+            items: [item({ id: 'incoming-item', password: '001235', isDefault: false })]
+          })
+        ]
+      }),
+      {
+        strategy: 'merge',
+        siteResolutions: { [siteKey]: 'use-import' },
+        accountResolutions: { [`${siteKey}|user@example.test`]: 'use-import' }
+      },
+      counterIds()
+    )
+
+    const mergedItem = result.payload.credentials[0].items[0]
+    expect(mergedItem.password).toBe('001235')
+    expect(mergedItem.passwordHistory).toEqual([])
+  })
+
+  it('导入新增账号项保留历史并裁剪到上限', () => {
+    const siteKey = 'website:https://example.test/login'
+    const history = Array.from({ length: 12 }, (_, index) => ({
+      id: `h${index}`,
+      value: `v${index}`,
+      changedAt: NOW
+    }))
+    const result = mergePayload(
+      payload(),
+      payload({
+        credentials: [
+          credential({
+            id: 'incoming',
+            items: [
+              item({
+                id: 'incoming-item',
+                username: 'new-user@example.test',
+                password: 'imported-secret',
+                passwordHistory: history
+              })
+            ]
+          })
+        ]
+      }),
+      { strategy: 'merge', siteResolutions: { [siteKey]: 'use-import' }, accountResolutions: {} },
+      counterIds()
+    )
+
+    const added = result.payload.credentials[0].items.find(
+      (entry) => entry.username === 'new-user@example.test'
+    )
+    expect(added?.passwordHistory).toHaveLength(10)
+    expect(added?.passwordHistory[0]?.id).toBe('h0')
   })
 
   it('账号两者都保留时追加导入账号', () => {

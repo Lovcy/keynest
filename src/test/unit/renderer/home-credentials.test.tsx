@@ -43,13 +43,14 @@ function item(id: string, name: string, username: string, password: string, isDe
     notes: '',
     isDefault,
     createdAt: NOW,
-    updatedAt: NOW
+    updatedAt: NOW,
+    passwordHistory: []
   }
 }
 
 function payload(credentials: Credential[]): VaultPayload {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     vault: {
       id: 'vault-1',
       name: '测试密码库',

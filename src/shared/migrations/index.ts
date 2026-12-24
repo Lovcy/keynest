@@ -11,9 +11,10 @@
 import type { ErrorCode } from '../error-codes'
 import { vaultPayloadSchema } from '../schemas/vault'
 import type { VaultPayload } from '../types/vault'
+import { BUILTIN_MIGRATIONS } from './builtin'
 
 /** 当前实现支持的目标 payload 版本。 */
-export const VAULT_TARGET_SCHEMA_VERSION = 2
+export const VAULT_TARGET_SCHEMA_VERSION = 3
 
 export interface MigrationMeta {
   /** 是否实际执行了迁移。 */
@@ -40,10 +41,19 @@ export function registerMigration(fromVersion: number, migrate: MigrationFunctio
   migrations.set(fromVersion, migrate)
 }
 
-/** 测试辅助：清空注册表，避免用例间相互污染。 */
+/** 测试辅助：清空注册表并重新登记内置迁移，避免用例间相互污染。 */
 export function resetMigrationsForTests(): void {
   migrations.clear()
+  registerBuiltinMigrations()
 }
+
+function registerBuiltinMigrations(): void {
+  for (const [fromVersion, migrate] of BUILTIN_MIGRATIONS) {
+    registerMigration(fromVersion, migrate)
+  }
+}
+
+registerBuiltinMigrations()
 
 function readSchemaVersion(raw: unknown): number | null {
   if (typeof raw !== 'object' || raw === null) return null

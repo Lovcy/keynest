@@ -72,6 +72,7 @@ function buildPayload(created: VaultPayload): VaultPayload {
         pinned: true,
         items: [
           {
+            passwordHistory: [],
             id: randomUUID(),
             name: '主卡',
             username: USERNAME,

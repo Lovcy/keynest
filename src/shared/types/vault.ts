@@ -1,6 +1,6 @@
 import type { IsoDateTime } from './common'
 
-export const VAULT_SCHEMA_VERSION = 2
+export const VAULT_SCHEMA_VERSION = 3
 
 export type AutoLockMinutes = 5 | 15 | 30 | 0
 export type ClipboardClearSeconds = 30 | 60 | 0
@@ -43,6 +43,13 @@ export interface ImageAsset {
   createdAt: IsoDateTime
 }
 
+/** 一条密码历史：被替换掉的旧密码与其替换时间。 */
+export interface PasswordHistoryEntry {
+  id: string
+  value: string
+  changedAt: IsoDateTime
+}
+
 export interface CredentialItem {
   id: string
   name: string
@@ -52,6 +59,8 @@ export interface CredentialItem {
   isDefault: boolean
   createdAt: IsoDateTime
   updatedAt: IsoDateTime
+  /** 最近 10 条旧密码，按替换时间倒序；银行卡 PIN 不记录。 */
+  passwordHistory: PasswordHistoryEntry[]
 }
 
 export interface Credential {
@@ -72,7 +81,7 @@ export interface Credential {
   lastUsedAt: IsoDateTime | null
 }
 
-/** v0.2 修订：sites/accounts 已被 credentials/items 取代，schemaVersion = 2。 */
+/** v0.2 修订：sites/accounts 已被 credentials/items 取代；v0.2.1 起 schemaVersion = 3（新增 passwordHistory）。 */
 export interface VaultPayload {
   schemaVersion: typeof VAULT_SCHEMA_VERSION
   vault: VaultMeta

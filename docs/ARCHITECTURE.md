@@ -62,8 +62,8 @@ src/
 │  ├─ index.html            CSP 与入口
 │  └─ src/
 │     ├─ main.tsx / App.tsx HashRouter 路由表
-│     ├─ routes/            欢迎、创建、打开、工作台、凭据详情、锁定、设置
-│     ├─ components/        SessionBridge、占位组件、credentials/ 凭据组件、
+│     ├─ routes/            欢迎、创建、打开、工作台、凭据详情、安全中心、锁定、设置
+│     ├─ components/        SessionBridge、占位组件、credentials/ 凭据组件（含密码生成器面板）、
 │     │                     transfer/ 导入导出对话框
 │     ├─ services/          image-assets 图片读取与哈希
 │     ├─ stores/            session / vault / ui / settings 状态
@@ -82,10 +82,14 @@ src/
 │  ├─ url.ts                可选网址规范化与摘要
 │  ├─ search.ts            搜索索引、关键词匹配、筛选与结果排序（纯函数）
 │  ├─ merge.ts             导入冲突判定、覆盖与合并（纯函数）
+│  ├─ password-generator.ts 密码生成器纯函数（字符集、长度、排除易混淆字符，随机源注入）
+│  ├─ security-audit.ts     本地安全检测纯函数（弱密码/重复/长期未更新/资料不完整）
+│  ├─ password-history.ts   密码历史纯函数（追加/恢复/上限/记录判定，随机 id 注入）
 │  ├─ schemas/vault.ts      入参与 payload zod schema（已实现）
 │  ├─ schemas/settings.ts   应用设置读取、局部更新与移除最近记录 schema
 │  ├─ schemas/transfer.ts   导出、解密导入与改密入参 zod schema
-│  └─ migrations/           版本迁移框架（注册表 + 逐级迁移 + 最终校验，纯函数）
+│  ├─ schemas/generator.ts  密码生成选项 zod schema
+│  └─ migrations/           版本迁移框架（注册表 + 逐级迁移 + 最终校验，纯函数；内置 2→3）
 ├─ test/
 │  ├─ unit/framework/       框架契约单元测试
 │  ├─ unit/shared/          序列化、schema 与迁移测试
@@ -128,6 +132,23 @@ SHA-256 与复制类型；到期、锁定、关闭或退出时重新读取剪贴
 用户已复制其他内容时保留。清除结果经 `clipboard:cleared { kind, cleared }` 广播并显示
 固定提示；复制、打开网站与快捷登录完整成功后才更新 `lastUsedAt`。
 
+**密码生成**：凭据表单密码/PIN 输入框的「生成」打开 `PasswordGeneratorPanel` → 面板调用
+`password.generate` → Main 校验解锁状态与生成选项 zod schema → `src/shared/password-generator.ts`
+纯函数用主进程注入的 `crypto.randomInt` 生成（先为每个选中字符集各取一个字符，再从合并字符池
+补齐长度，最后 Fisher–Yates 打乱）→ 返回明文结果。面板以明文展示、可重新生成、可复制（复用
+`clipboard:copy` 的自动清除链路）、可「填入」表单草稿；覆盖非空密码框前二次确认。生成器
+不写库、不自动保存、不落日志；面板关闭或会话锁定时卸载内容并清空结果。生成选项为会话内状态，
+不写入 `settings.json`。
+
+**安全检测**：侧边栏「安全中心」进入 `/vault/security` → `SecurityAuditPage` 用 `useMemo` 对当前
+payload 调 `src/shared/security-audit.ts` 的 `auditPayload(payload, Date.now())` 纯函数 → 返回
+`SecurityRisk[]` 与分类计数 → 页面按风险类型分组展示，行虚拟化后逐条渲染，点击跳转到对应
+凭据详情。四项规则：弱密码（长度 <12 或纯数字或纯字母）、重复密码（跨账号项分组计数）、
+长期未更新（`item.updatedAt` ≥ 180 天）、资料不完整（无账号项/缺用户名/空密码）。检测完全
+本地：不发起网络请求、不写日志、不持久化结果、不计算评分或风险等级；银行卡 PIN 只做空值
+判定，不参与弱密码/重复/长期未更新；空密码只计入资料不完整，避免重复计数；缺少网址不判为
+风险（v0.2 规定网址可空合法）。
+
 **导出**：Renderer 经 `dialog:pick-export-path` 取得授权目标 → `vault:export` → Main 校验
 解锁状态、路径授权、目标不等于当前文件、`passwordMode` 与密码长度 → 使用新随机 DEK 与
 salt 调 `createVaultContainer` 重新加密整个 payload → `writeFileAtomic` 写入，新 DEK 用后
@@ -154,6 +175,15 @@ Main 验证旧密码与会话 DEK（`timingSafeEqual`）→ 创建 `pre-rekey` �
 迁移结果以 `{ performed, fromVersion, toVersion }` 随 `UnlockResult` 返回；写回前先建
 `pre-migration` 加密备份，备份失败即中止，原文件不变。只读路径（改密验证、导出、导入解密）
 传 `migrate: false`，不产生写盘副作用。
+
+**密码历史**：`CredentialItem.passwordHistory` 内嵌在加密 payload 中，每项最多 10 条，
+按替换时间倒序，`[0]` 最新。规则集中在 `src/shared/password-history.ts` 纯函数
+（`appendPasswordHistory` / `restorePasswordHistory` / `shouldRecordPasswordHistory`），
+随机 id 由调用方注入，`src/shared/` 不依赖 Node。三条记录路径行为一致：表单保存
+（`vault-store.updateCredential` 对比旧 payload 同 id 账号项）、导入覆盖
+（`merge.ts` 的 `use-import` 分支）、历史恢复（`vault-store.restoreItemPassword`）。
+银行卡 PIN 不记录历史，空旧值与新旧相同也不记录。历史随账号项存储，删除账号项或凭据时
+随之消失；2d 回收站阶段会把含历史的凭据快照存入回收站。
 
 **跨进程写入锁**：`file-lock.ts` 以 `<vault>.lock` 独占创建（`wx`）实现跨进程互斥，锁内容含
 `{ pid, createdAt }`；PID 已不存在或锁文件超过 10 分钟未更新视为陈旧锁，删除后重试一次；
@@ -223,6 +253,9 @@ Portable 免安装包。asar 只打包 `out/**/*`、`resources/**/*` 与 `packag
 - 返回值：`Result<T>`；错误信息只使用固定文案，不含敏感字段。
 - 入参：主进程必须再次 zod 校验；文件路径只接受对话框、最近列表或当前会话来源。
 - 新增通道必须同时更新：`ipc-channels.ts`、`types/ipc.ts`、`preload/index.ts`、主进程 handler、契约测试。
+- 通道域：`app:` 启动与设置引导、`dialog:` 系统对话框、`vault:` 密码库生命周期与读写、
+  `clipboard:` 剪贴板、`password:` 密码生成、`shell:` 系统浏览器、`settings:` 应用设置、
+  `session:` 活动上报。
 
 ## 6. 测试与验证
 
@@ -243,6 +276,8 @@ npm run dist:portable # 仅构建 Windows 免安装包
 验证门禁细节见 `AGENTS.md`。当前测试覆盖框架契约、序列化与 schema、
 加密容器、原子文件、会话与自动锁定、payload 迁移（版本判定/幂等/非进展保护）、
 跨进程写入锁（获取/冲突/释放/陈旧判定/重入）、迁移写回集成（备份→迁移→写回→不重复迁移）、
+密码生成器（字符集/长度/排除易混淆字符/随机源确定性/不写库/不落日志）、
+安全检测（四项规则/PIN 口径/空密码不重复计数/不评分/不联网/不持久化）、
 IPC handler、preload 契约、导入导出与合并冲突、
 备份点、改密、页面交互、CSP/菜单/导航与权限加固、日志脱敏与轮转、完整生命周期集成，
 以及创建/解锁/CRUD/搜索/锁定/导入导出的 Electron E2E 与 500 条凭据性能基准。
@@ -287,13 +322,25 @@ IPC handler、preload 契约、导入导出与合并冲突、
   解锁时自动迁移 + 迁移前加密备份 + 原子写回、迁移元数据随 `UnlockResult` 返回。
 - 跨进程写入锁 `file-lock.ts`（`<vault>.lock` 独占创建、PID/过期判定、同进程可重入、
   退出释放）与 `E_FILE_LOCKED` 错误码，接入保存、改密、迁移写回与创建路径。
+- 本地密码生成器：`src/shared/password-generator.ts` 纯函数（固定字符集、长度 8–128、
+  排除易混淆字符、每字符集至少一个代表、Fisher–Yates 打乱）、`password:generate` IPC 通道
+  （主进程 `crypto.randomInt` 无偏采样、锁定态拒绝）与凭据表单生成器面板
+  （明文展示、重新生成、复制、填入前覆盖确认）。
+- 本地安全检测：`src/shared/security-audit.ts` 纯函数（弱密码/重复密码/长期未更新/资料不完整
+  四项规则）与 `/vault/security` 安全中心页面（分类计数、行虚拟化、点击跳转详情、不评分）。
+- 密码历史：`CredentialItem.passwordHistory`（每项最多 10 条、倒序）、payload `schemaVersion = 3`
+  与内置 2→3 迁移（只补空数组、幂等）、`src/shared/password-history.ts` 纯函数、
+  三条记录路径（表单保存 / 导入覆盖 / 历史恢复）与详情页历史面板（明文展示、复制、
+  恢复前二次确认、超过 5 条折叠）。
 
 仍为占位或后续增量：
 
 - 深色主题与密码强度提示尚未实现。
+- 生成器选项尚未持久化到 `settings.json`（会话内状态，重启回到默认）。
+- 安全检测阈值（12 位、180 天）为固定常量，尚未做成可配置项。
 
 安全约束不变：生产安全策略（CSP、导航拦截、权限拒绝）已落到框架层，后续业务不得放宽；
-数据模型按 v0.2：`VaultPayload.credentials`、`Credential.items`、`schemaVersion = 2`；
+数据模型按 v0.2：`VaultPayload.credentials`、`Credential.items`、`schemaVersion = 3`；
 旧的 `sites/accounts` 只允许通过显式迁移处理。
 
 ## 8. 增量实施顺序（对应设计 §16）

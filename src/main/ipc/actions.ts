@@ -1,5 +1,8 @@
+import { randomInt } from 'node:crypto'
+import { passwordGeneratorOptionsSchema } from '@shared/schemas/generator'
 import { openUrlInputSchema, clipboardCopyInputSchema } from '@shared/schemas/actions'
-import type { CopyResult } from '@shared/types/ipc'
+import { generatePassword } from '@shared/password-generator'
+import type { CopyResult, GeneratePasswordResult } from '@shared/types/ipc'
 import { normalizeOptionalUrl } from '@shared/url'
 import type { ClipboardService } from '../services/clipboard'
 import { VaultError } from '../services/errors'
@@ -20,6 +23,7 @@ export interface ActionHandlers {
   copy(input: unknown): Promise<CopyResult>
   clear(): Promise<void>
   openUrl(input: unknown): Promise<void>
+  generate(input: unknown): Promise<GeneratePasswordResult>
 }
 
 function assertUnlocked(session: SessionService): void {
@@ -51,6 +55,14 @@ export function createActionHandlers(deps: ActionHandlerDeps): ActionHandlers {
       } catch {
         throw new VaultError('E_OPEN_URL_FAILED')
       }
+    },
+
+    async generate(input) {
+      assertUnlocked(deps.session)
+      const parsed = parseInput(passwordGeneratorOptionsSchema, input)
+      const result = generatePassword(parsed, (min, max) => randomInt(min, max))
+      if (!result.ok) throw new VaultError(result.error.code)
+      return { value: result.data }
     }
   }
 }

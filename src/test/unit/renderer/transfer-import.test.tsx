@@ -23,6 +23,7 @@ function credential(overrides: Partial<Credential> = {}): Credential {
     pinned: false,
     items: [
       {
+        passwordHistory: [],
         id: 'item-current',
         name: '主号',
         username: 'user@example.test',
@@ -42,7 +43,7 @@ function credential(overrides: Partial<Credential> = {}): Credential {
 
 function payload(overrides: Partial<VaultPayload['vault']> = {}, credentials: Credential[] = []) {
   return {
-    schemaVersion: 2 as const,
+    schemaVersion: 3 as const,
     vault: {
       id: 'vault-current',
       name: '当前密码库',
@@ -153,6 +154,7 @@ describe('ImportPanel', () => {
         name: '示例站点（新）',
         items: [
           {
+            passwordHistory: [],
             id: 'item-import',
             name: '主号',
             username: 'USER@example.test',

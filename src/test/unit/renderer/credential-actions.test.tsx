@@ -16,6 +16,7 @@ type WorkbenchWindow = { workbench?: WorkbenchApi }
 
 function item(overrides: Partial<CredentialItem> = {}): CredentialItem {
   return {
+    passwordHistory: [],
     id: 'i1',
     name: '主号',
     username: 'user@example.test',
@@ -51,7 +52,7 @@ function credential(overrides: Partial<Credential> = {}): Credential {
 
 function payload(credentials: Credential[]): VaultPayload {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     vault: {
       id: 'vault-1',
       name: '测试密码库',

@@ -4,6 +4,11 @@ import { normalizeDefaultItems } from '@shared/credentials'
 import type { ErrorCode } from '@shared/error-codes'
 import { pruneUnusedImages } from '@shared/payload-integrity'
 import {
+  appendPasswordHistory,
+  restorePasswordHistory,
+  shouldRecordPasswordHistory
+} from '@shared/password-history'
+import {
   hasDuplicateTaxonomyName,
   isValidTaxonomyName,
   normalizeTaxonomyName,
@@ -30,6 +35,7 @@ interface VaultState {
   updatePayload: (updater: (payload: VaultPayload) => VaultPayload) => void
   addCredential: (credential: Credential, options?: CredentialSaveOptions) => boolean
   updateCredential: (credential: Credential, options?: CredentialSaveOptions) => boolean
+  restoreItemPassword: (credentialId: string, itemId: string, entryId: string) => boolean
   deleteCredential: (credentialId: string) => void
   toggleFavorite: (credentialId: string) => void
   togglePinned: (credentialId: string) => void
@@ -190,15 +196,31 @@ export const useVaultStore = create<VaultState>((set, get) => ({
   },
   updateCredential: (credential, options = {}) => {
     const payload = get().payload
-    if (!payload || !findCredential(payload, credential.id)) return false
+    const existing = payload ? findCredential(payload, credential.id) : undefined
+    if (!payload || !existing) return false
 
     const merged = mergeTagNames(payload, credential, options.newTagNames ?? [])
     if (!merged) return false
 
+    const now = nowIso()
+    const isBankCard = merged.credential.type === 'bank-card'
+    const items = normalizeDefaultItems(merged.credential.items).map((item) => {
+      const previous = existing.items.find((entry) => entry.id === item.id)
+      if (!previous || !shouldRecordPasswordHistory(previous.password, item.password, isBankCard)) {
+        return item
+      }
+      return {
+        ...item,
+        passwordHistory: appendPasswordHistory(item.passwordHistory, previous.password, now, () =>
+          crypto.randomUUID()
+        )
+      }
+    })
+
     const normalized = {
       ...merged.credential,
-      items: normalizeDefaultItems(merged.credential.items),
-      updatedAt: nowIso()
+      items,
+      updatedAt: now
     }
     let next: VaultPayload = {
       ...merged.payload,
@@ -208,6 +230,45 @@ export const useVaultStore = create<VaultState>((set, get) => ({
     }
     next = withImageAsset(next, options.imageAsset)
     get().updatePayload(() => pruneUnusedImages(next))
+    return true
+  },
+  restoreItemPassword: (credentialId, itemId, entryId) => {
+    const payload = get().payload
+    const credential = payload ? findCredential(payload, credentialId) : undefined
+    const item = credential?.items.find((entry) => entry.id === itemId)
+    if (!item) return false
+
+    const restored = restorePasswordHistory(
+      item.passwordHistory,
+      entryId,
+      item.password,
+      nowIso(),
+      () => crypto.randomUUID()
+    )
+    if (!restored) return false
+
+    const now = nowIso()
+    get().updatePayload((current) => ({
+      ...current,
+      credentials: current.credentials.map((entry) =>
+        entry.id !== credentialId
+          ? entry
+          : {
+              ...entry,
+              items: entry.items.map((entryItem) =>
+                entryItem.id !== itemId
+                  ? entryItem
+                  : {
+                      ...entryItem,
+                      password: restored.currentPassword,
+                      passwordHistory: restored.entries,
+                      updatedAt: now
+                    }
+              ),
+              updatedAt: now
+            }
+      )
+    }))
     return true
   },
   deleteCredential: (credentialId) => {

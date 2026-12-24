@@ -5,6 +5,7 @@ import {
   registerMigration,
   resetMigrationsForTests
 } from '../../../shared/migrations'
+import { migrateV2ToV3 } from '../../../shared/migrations/v2-to-v3'
 import type { VaultPayload } from '../../../shared/types/vault'
 
 const VAULT_ID = '11111111-1111-4111-8111-111111111111'
@@ -12,7 +13,7 @@ const VAULT_ID = '11111111-1111-4111-8111-111111111111'
 function makePayload(overrides: Partial<VaultPayload> = {}): VaultPayload {
   const now = '2026-12-24T00:00:00.000Z'
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     vault: {
       id: VAULT_ID,
       name: '测试密码库',
@@ -71,8 +72,12 @@ describe('迁移执行', () => {
     const result = migrateAndValidatePayload({ ...makePayload(), schemaVersion: 1 })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.payload.schemaVersion).toBe(2)
-    expect(result.migration).toEqual({ performed: true, fromVersion: 1, toVersion: 2 })
+    expect(result.payload.schemaVersion).toBe(VAULT_TARGET_SCHEMA_VERSION)
+    expect(result.migration).toEqual({
+      performed: true,
+      fromVersion: 1,
+      toVersion: VAULT_TARGET_SCHEMA_VERSION
+    })
   })
 
   it('迁移幂等：同一输入执行两次结果一致', () => {
@@ -99,5 +104,92 @@ describe('迁移执行', () => {
     registerMigration(1, () => ({ schemaVersion: 2, vault: {} }))
     const result = migrateAndValidatePayload({ ...makePayload(), schemaVersion: 1 })
     expect(result).toEqual({ ok: false, code: 'E_FILE_CORRUPT' })
+  })
+})
+
+describe('v2 → v3 迁移', () => {
+  type MigratedPayload = {
+    schemaVersion: number
+    credentials: Array<{ items: Array<Record<string, unknown>> }>
+  }
+
+  const v2Item = {
+    id: '22222222-2222-4222-8222-222222222222',
+    name: '主号',
+    username: 'user@example.test',
+    password: 'secret',
+    notes: '',
+    isDefault: true,
+    createdAt: '2026-12-24T00:00:00.000Z',
+    updatedAt: '2026-12-24T00:00:00.000Z'
+  }
+
+  const v2Payload = {
+    ...makePayload(),
+    schemaVersion: 2,
+    credentials: [
+      {
+        id: '33333333-3333-4333-8333-333333333333',
+        name: '示例凭据',
+        type: 'website',
+        url: 'https://example.test',
+        typeFields: {},
+        imageId: null,
+        categoryId: null,
+        tagIds: [],
+        notes: '',
+        favorite: false,
+        pinned: false,
+        items: [v2Item],
+        createdAt: '2026-12-24T00:00:00.000Z',
+        updatedAt: '2026-12-24T00:00:00.000Z',
+        lastUsedAt: null
+      }
+    ]
+  }
+
+  it('为缺少 passwordHistory 的账号项补空数组', () => {
+    const migrated = migrateV2ToV3(v2Payload) as MigratedPayload
+    expect(migrated.schemaVersion).toBe(3)
+    expect(migrated.credentials[0]?.items[0]?.passwordHistory).toEqual([])
+  })
+
+  it('已有 passwordHistory 的账号项原样保留', () => {
+    const entry = {
+      id: '44444444-4444-4444-8444-444444444444',
+      value: 'old-secret',
+      changedAt: '2026-12-24T00:00:00.000Z'
+    }
+    const input = {
+      ...v2Payload,
+      credentials: [
+        {
+          ...v2Payload.credentials[0],
+          items: [{ ...v2Item, passwordHistory: [entry] }]
+        }
+      ]
+    }
+    const migrated = migrateV2ToV3(input) as MigratedPayload
+    expect(migrated.credentials[0]?.items[0]?.passwordHistory).toEqual([entry])
+  })
+
+  it('迁移幂等：同一输入执行两次结果一致', () => {
+    const first = migrateV2ToV3(v2Payload)
+    const second = migrateV2ToV3(first)
+    expect(second).toEqual(first)
+  })
+
+  it('缺少 credentials 时原样返回', () => {
+    const input = { schemaVersion: 2, vault: {} }
+    expect(migrateV2ToV3(input)).toEqual(input)
+  })
+
+  it('迁移后通过目标版本 schema 并标记 performed', () => {
+    const result = migrateAndValidatePayload(v2Payload)
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.payload.schemaVersion).toBe(3)
+    expect(result.payload.credentials[0]?.items[0]?.passwordHistory).toEqual([])
+    expect(result.migration).toEqual({ performed: true, fromVersion: 2, toVersion: 3 })
   })
 })

@@ -1,4 +1,9 @@
 import { normalizeTaxonomyName } from './taxonomy'
+import {
+  PASSWORD_HISTORY_LIMIT,
+  appendPasswordHistory,
+  shouldRecordPasswordHistory
+} from './password-history'
 import type {
   Category,
   Credential,
@@ -7,6 +12,7 @@ import type {
   Tag,
   VaultPayload
 } from './types/vault'
+import { VAULT_SCHEMA_VERSION } from './types/vault'
 import { canonicalUrlKey, getUrlHost } from './url'
 
 /** 账号冲突键：优先规范化用户名，为空时退化为账号项名称。 */
@@ -139,7 +145,7 @@ export function applyOverwrite(
   const now = new Date().toISOString()
   const lastExportedAt = laterTimestamp(current.vault.lastExportedAt, incoming.vault.lastExportedAt)
   return {
-    schemaVersion: 2,
+    schemaVersion: VAULT_SCHEMA_VERSION,
     vault: {
       ...current.vault,
       name: options.keepCurrentName ? current.vault.name : incoming.vault.name,
@@ -243,7 +249,7 @@ export function mergePayload(
 
   return {
     payload: {
-      schemaVersion: 2,
+      schemaVersion: VAULT_SCHEMA_VERSION,
       vault: {
         ...current.vault,
         updatedAt: now,
@@ -282,7 +288,11 @@ function mergeCredential(
     )
 
     if (existingItemIndex === -1) {
-      const added = { ...incomingItem, id: newId() }
+      const added = {
+        ...incomingItem,
+        id: newId(),
+        passwordHistory: incomingItem.passwordHistory.slice(0, PASSWORD_HISTORY_LIMIT)
+      }
       added.name = uniqueImportedName(added.name, usedNames)
       items.push(added)
       usedNames.add(added.name)
@@ -294,18 +304,30 @@ function mergeCredential(
 
     if (resolution === 'use-import') {
       const current = items[existingItemIndex]
+      const passwordHistory = shouldRecordPasswordHistory(
+        current.password,
+        incomingItem.password,
+        existing.type === 'bank-card'
+      )
+        ? appendPasswordHistory(current.passwordHistory, current.password, now, newId)
+        : current.passwordHistory
       items[existingItemIndex] = {
         ...current,
         username: incomingItem.username,
         password: incomingItem.password,
         notes: incomingItem.notes,
         isDefault: incomingItem.isDefault,
+        passwordHistory,
         updatedAt: now
       }
       continue
     }
 
-    const added = { ...incomingItem, id: newId() }
+    const added = {
+      ...incomingItem,
+      id: newId(),
+      passwordHistory: incomingItem.passwordHistory.slice(0, PASSWORD_HISTORY_LIMIT)
+    }
     added.name = uniqueImportedName(added.name, usedNames)
     items.push(added)
     usedNames.add(added.name)

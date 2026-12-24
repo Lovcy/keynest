@@ -17,6 +17,7 @@ export const IPC_CHANNELS = {
   vaultClose: 'vault:close',
   clipboardCopy: 'clipboard:copy',
   clipboardClear: 'clipboard:clear',
+  passwordGenerate: 'password:generate',
   shellOpenUrl: 'shell:open-url',
   settingsGet: 'settings:get',
   settingsUpdate: 'settings:update',

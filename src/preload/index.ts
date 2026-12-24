@@ -38,6 +38,9 @@ export const workbenchApi: WorkbenchApi = {
     copy: (input) => ipcRenderer.invoke(IPC_CHANNELS.clipboardCopy, input),
     clear: () => ipcRenderer.invoke(IPC_CHANNELS.clipboardClear)
   },
+  password: {
+    generate: (options) => ipcRenderer.invoke(IPC_CHANNELS.passwordGenerate, options)
+  },
   shell: {
     openUrl: (url) => ipcRenderer.invoke(IPC_CHANNELS.shellOpenUrl, { url })
   },

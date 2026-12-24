@@ -95,8 +95,8 @@ describe('旧版本密码库迁移', () => {
     registerMigration(1, (input) => ({ ...(input as object), schemaVersion: 2 }))
 
     const first = await unlockVaultFile(vaultPath, PASSWORD)
-    expect(first.migration).toEqual({ performed: true, fromVersion: 1, toVersion: 2 })
-    expect(first.payload.schemaVersion).toBe(2)
+    expect(first.migration).toEqual({ performed: true, fromVersion: 1, toVersion: 3 })
+    expect(first.payload.schemaVersion).toBe(3)
     expect(first.payload.vault.name).toBe(NAME)
     first.dek.fill(0)
 
@@ -116,7 +116,7 @@ describe('旧版本密码库迁移', () => {
     // 写回后文件已是目标版本，再次解锁不再迁移。
     const second = await unlockVaultFile(vaultPath, PASSWORD)
     expect(second.migration.performed).toBe(false)
-    expect(second.payload.schemaVersion).toBe(2)
+    expect(second.payload.schemaVersion).toBe(3)
     second.dek.fill(0)
   })
 

@@ -15,7 +15,7 @@ import { useVaultStore } from '../../../renderer/src/stores/vault-store'
 function makePayload(overrides: Partial<VaultPayload['vault']> = {}): VaultPayload {
   const now = '2026-12-17T00:00:00.000Z'
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     vault: {
       id: '0f6c2c3e-8a1b-4c9e-9f7a-2b1d3e4f5a6b',
       name: '我的密码库',

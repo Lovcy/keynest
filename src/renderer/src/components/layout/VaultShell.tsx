@@ -3,6 +3,7 @@ import {
   LockOutlined,
   PlusOutlined,
   PoweroffOutlined,
+  SafetyCertificateOutlined,
   SettingOutlined,
   SwapOutlined,
   TagsOutlined
@@ -155,6 +156,10 @@ export function VaultShell() {
           >
             导入 / 导出
           </RailAction>
+          <NavLink to="/vault/security" className={({ isActive }) => railLinkClass(isActive)}>
+            <SafetyCertificateOutlined aria-hidden />
+            <span className="vault-rail-label">安全中心</span>
+          </NavLink>
         </nav>
 
         <div className="vault-rail-footer">

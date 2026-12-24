@@ -12,6 +12,7 @@ const NOW = '2026-12-18T00:00:00.000Z'
 
 function item(overrides: Partial<CredentialItem> = {}): CredentialItem {
   return {
+    passwordHistory: [],
     id: 'i1',
     name: '',
     username: '',
@@ -47,7 +48,7 @@ function credential(overrides: Partial<Credential> = {}): Credential {
 
 function payload(credentials: Credential[]): VaultPayload {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     vault: {
       id: 'vault-1',
       name: '测试密码库',

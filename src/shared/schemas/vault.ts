@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PASSWORD_HISTORY_LIMIT } from '../password-history'
 
 export const autoLockMinutesSchema = z.union([
   z.literal(5),
@@ -52,6 +53,12 @@ export const imageAssetSchema = z.object({
   createdAt: timestampSchema
 })
 
+export const passwordHistoryEntrySchema = z.object({
+  id: uuidSchema,
+  value: z.string().max(1024),
+  changedAt: timestampSchema
+})
+
 export const credentialItemSchema = z.object({
   id: uuidSchema,
   name: z.string().max(64),
@@ -60,7 +67,8 @@ export const credentialItemSchema = z.object({
   notes: z.string().max(5000),
   isDefault: z.boolean(),
   createdAt: timestampSchema,
-  updatedAt: timestampSchema
+  updatedAt: timestampSchema,
+  passwordHistory: z.array(passwordHistoryEntrySchema).max(PASSWORD_HISTORY_LIMIT)
 })
 
 export const credentialSchema = z.object({
@@ -82,7 +90,7 @@ export const credentialSchema = z.object({
 })
 
 export const vaultPayloadSchema = z.object({
-  schemaVersion: z.literal(2),
+  schemaVersion: z.literal(3),
   vault: vaultMetaSchema,
   categories: z.array(categorySchema),
   tags: z.array(tagSchema),

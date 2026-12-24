@@ -33,6 +33,7 @@ import type {
 import { normalizeOptionalUrl } from '@shared/url'
 import { useVaultStore } from '../../stores/vault-store'
 import { CredentialImagePicker } from './CredentialImagePicker'
+import { PasswordGeneratorPanel } from './PasswordGeneratorPanel'
 
 export interface CredentialFormDrawerProps {
   open: boolean
@@ -79,7 +80,8 @@ function createItem(): CredentialItem {
     notes: '',
     isDefault: false,
     createdAt: now,
-    updatedAt: now
+    updatedAt: now,
+    passwordHistory: []
   }
 }
 
@@ -135,6 +137,8 @@ export function CredentialFormDrawer({ open, initial, onClose }: CredentialFormD
   const [pendingType, setPendingType] = useState<CredentialType | null>(null)
   const [pendingRemoveItemId, setPendingRemoveItemId] = useState<string | null>(null)
   const [pendingClose, setPendingClose] = useState(false)
+  const [generatorItemId, setGeneratorItemId] = useState<string | null>(null)
+  const [confirmModal, confirmContextHolder] = Modal.useModal()
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const initialSnapshotRef = useRef('')
@@ -148,6 +152,7 @@ export function CredentialFormDrawer({ open, initial, onClose }: CredentialFormD
       setPendingType(null)
       setPendingRemoveItemId(null)
       setPendingClose(false)
+      setGeneratorItemId(null)
       setError(null)
       setFieldErrors({})
       initialSnapshotRef.current = ''
@@ -165,6 +170,7 @@ export function CredentialFormDrawer({ open, initial, onClose }: CredentialFormD
     setPendingType(null)
     setPendingRemoveItemId(null)
     setPendingClose(false)
+    setGeneratorItemId(null)
     setError(null)
     setFieldErrors({})
     initialSnapshotRef.current = snapshotOf(base, tagNameList, null)
@@ -237,6 +243,23 @@ export function CredentialFormDrawer({ open, initial, onClose }: CredentialFormD
         ? current
         : { ...current, items: [...current.items, createItem()] }
     )
+  }
+
+  /** 填入生成结果：只改表单草稿，不触发保存；覆盖非空密码前先确认。 */
+  const applyGeneratedPassword = (itemId: string, value: string): void => {
+    const item = draft?.items.find((entry) => entry.id === itemId)
+    if (!item) return
+    if (item.password === '') {
+      updateItem(itemId, { password: value })
+      return
+    }
+    confirmModal.confirm({
+      title: '覆盖已填写的密码？',
+      content: '当前账号项已有密码，填入后会被生成结果替换。',
+      okText: '覆盖',
+      cancelText: '取消',
+      onOk: () => updateItem(itemId, { password: value })
+    })
   }
 
   const removeItem = (): void => {
@@ -575,6 +598,13 @@ export function CredentialFormDrawer({ open, initial, onClose }: CredentialFormD
                             >
                               {hidden ? '显示' : '隐藏'}
                             </Button>
+                            <Button
+                              type="text"
+                              size="small"
+                              onClick={() => setGeneratorItemId(item.id)}
+                            >
+                              生成
+                            </Button>
                           </Space.Compact>
                         </Form.Item>
 
@@ -677,6 +707,16 @@ export function CredentialFormDrawer({ open, initial, onClose }: CredentialFormD
       >
         当前修改尚未保存，关闭后将丢失。
       </Modal>
+
+      {confirmContextHolder}
+
+      <PasswordGeneratorPanel
+        open={generatorItemId !== null}
+        onClose={() => setGeneratorItemId(null)}
+        onApply={(value) => {
+          if (generatorItemId) applyGeneratedPassword(generatorItemId, value)
+        }}
+      />
     </Drawer>
   )
 }

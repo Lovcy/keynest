@@ -239,6 +239,7 @@ function makeCredential(overrides: Partial<Credential> = {}): Credential {
     pinned: false,
     items: [
       {
+        passwordHistory: [],
         id: itemId,
         name: '主号',
         username: 'user@example.test',

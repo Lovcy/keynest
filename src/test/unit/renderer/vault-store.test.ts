@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Credential, ImageAsset, VaultPayload } from '@shared/types/vault'
+import type { Credential, CredentialItem, ImageAsset, VaultPayload } from '@shared/types/vault'
 import { useVaultStore } from '../../../renderer/src/stores/vault-store'
 
 const NOW = '2026-12-17T00:00:00.000Z'
@@ -41,7 +41,7 @@ function credential(overrides: Partial<Credential> = {}): Credential {
 
 function payload(): VaultPayload {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     vault: {
       id: 'vault-1',
       name: '测试密码库',
@@ -148,6 +148,7 @@ describe('凭据 action', () => {
         id: 'c1',
         items: [
           {
+            passwordHistory: [],
             id: 'i1',
             name: '主号',
             username: '',
@@ -158,6 +159,7 @@ describe('凭据 action', () => {
             updatedAt: NOW
           },
           {
+            passwordHistory: [],
             id: 'i2',
             name: '备用',
             username: '',
@@ -174,6 +176,125 @@ describe('凭据 action', () => {
     expect(
       useVaultStore.getState().payload?.credentials[0].items.map((item) => item.isDefault)
     ).toEqual([false, true])
+  })
+})
+
+function item(overrides: Partial<CredentialItem> = {}): CredentialItem {
+  return {
+    passwordHistory: [],
+    id: 'i1',
+    name: '主号',
+    username: 'user@example.test',
+    password: 'old-secret',
+    notes: '',
+    isDefault: true,
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...overrides
+  }
+}
+
+function payloadWithItem(
+  itemOverrides: Partial<CredentialItem> = {},
+  credentialOverrides: Partial<Credential> = {}
+): VaultPayload {
+  const base = payload()
+  return {
+    ...base,
+    credentials: [credential({ id: 'c1', items: [item(itemOverrides)], ...credentialOverrides })]
+  }
+}
+
+describe('密码历史', () => {
+  it('改密时把旧密码追加进历史', () => {
+    useVaultStore.getState().setPayload(payloadWithItem())
+    const current = useVaultStore.getState().payload?.credentials[0]
+    if (!current) throw new Error('fixture missing')
+
+    const result = useVaultStore.getState().updateCredential({
+      ...current,
+      items: [{ ...current.items[0], password: 'new-secret' }]
+    })
+
+    expect(result).toBe(true)
+    const saved = useVaultStore.getState().payload?.credentials[0].items[0]
+    expect(saved?.password).toBe('new-secret')
+    expect(saved?.passwordHistory).toHaveLength(1)
+    expect(saved?.passwordHistory[0]?.value).toBe('old-secret')
+  })
+
+  it('银行卡 PIN 不记录历史', () => {
+    useVaultStore.getState().setPayload(payloadWithItem({}, { type: 'bank-card' }))
+    const current = useVaultStore.getState().payload?.credentials[0]
+    if (!current) throw new Error('fixture missing')
+
+    useVaultStore.getState().updateCredential({
+      ...current,
+      items: [{ ...current.items[0], password: '001235' }]
+    })
+
+    const saved = useVaultStore.getState().payload?.credentials[0].items[0]
+    expect(saved?.password).toBe('001235')
+    expect(saved?.passwordHistory).toEqual([])
+  })
+
+  it('新旧密码相同不记录历史', () => {
+    useVaultStore.getState().setPayload(payloadWithItem())
+    const current = useVaultStore.getState().payload?.credentials[0]
+    if (!current) throw new Error('fixture missing')
+
+    useVaultStore.getState().updateCredential({
+      ...current,
+      items: [{ ...current.items[0], notes: '改了备注' }]
+    })
+
+    expect(useVaultStore.getState().payload?.credentials[0].items[0]?.passwordHistory).toEqual([])
+  })
+
+  it('空旧密码不记录历史', () => {
+    useVaultStore.getState().setPayload(payloadWithItem({ password: '' }))
+    const current = useVaultStore.getState().payload?.credentials[0]
+    if (!current) throw new Error('fixture missing')
+
+    useVaultStore.getState().updateCredential({
+      ...current,
+      items: [{ ...current.items[0], password: 'new-secret' }]
+    })
+
+    expect(useVaultStore.getState().payload?.credentials[0].items[0]?.passwordHistory).toEqual([])
+  })
+
+  it('恢复历史密码：该条移出历史，原当前密码进入历史', () => {
+    useVaultStore.getState().setPayload(
+      payloadWithItem({
+        password: 'current-secret',
+        passwordHistory: [
+          { id: 'e1', value: 'newest-old', changedAt: NOW },
+          { id: 'e2', value: 'target-old', changedAt: NOW }
+        ]
+      })
+    )
+
+    const result = useVaultStore.getState().restoreItemPassword('c1', 'i1', 'e2')
+
+    expect(result).toBe(true)
+    const saved = useVaultStore.getState().payload?.credentials[0].items[0]
+    expect(saved?.password).toBe('target-old')
+    expect(saved?.passwordHistory.map((entry) => entry.value)).toEqual([
+      'current-secret',
+      'newest-old'
+    ])
+  })
+
+  it('恢复不存在的条目返回 false 且不改数据', () => {
+    useVaultStore
+      .getState()
+      .setPayload(
+        payloadWithItem({ passwordHistory: [{ id: 'e1', value: 'old', changedAt: NOW }] })
+      )
+
+    expect(useVaultStore.getState().restoreItemPassword('c1', 'i1', 'missing')).toBe(false)
+    expect(useVaultStore.getState().payload?.credentials[0].items[0]?.password).toBe('old-secret')
   })
 })
 

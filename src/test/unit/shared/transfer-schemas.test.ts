@@ -8,7 +8,7 @@ import {
 
 function validPayload() {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     vault: {
       id: randomUUID(),
       name: '测试密码库',

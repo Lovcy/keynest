@@ -23,7 +23,7 @@ const PASSWORD = 'correct horse battery staple'
 function makePayload(vaultId: string, name = '测试密码库'): VaultPayload {
   const now = '2026-12-17T00:00:00.000Z'
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     vault: {
       id: vaultId,
       name,
@@ -171,8 +171,8 @@ describe('payload 迁移', () => {
     registerMigration(1, (input) => ({ ...(input as object), schemaVersion: 2 }))
     try {
       const unlocked = await unlockVaultContainer(bytes, PASSWORD)
-      expect(unlocked.migration).toEqual({ performed: true, fromVersion: 1, toVersion: 2 })
-      expect(unlocked.payload.schemaVersion).toBe(2)
+      expect(unlocked.migration).toEqual({ performed: true, fromVersion: 1, toVersion: 3 })
+      expect(unlocked.payload.schemaVersion).toBe(3)
       expect(unlocked.payload.vault.id).toBe(created.header.vaultId)
     } finally {
       resetMigrationsForTests()
@@ -185,7 +185,7 @@ describe('payload 迁移', () => {
     try {
       const unlocked = await unlockVaultContainer(created.bytes, PASSWORD)
       expect(unlocked.migration.performed).toBe(false)
-      expect(unlocked.migration.fromVersion).toBe(2)
+      expect(unlocked.migration.fromVersion).toBe(3)
     } finally {
       created.dek.fill(0)
     }
