@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { PASSWORD_HISTORY_LIMIT } from '../password-history'
+import { TRASH_LIMIT } from '../types/vault'
 
 export const autoLockMinutesSchema = z.union([
   z.literal(5),
@@ -89,13 +90,20 @@ export const credentialSchema = z.object({
   lastUsedAt: timestampSchema.nullable()
 })
 
+export const trashEntrySchema = z.object({
+  id: uuidSchema,
+  credential: credentialSchema,
+  deletedAt: timestampSchema
+})
+
 export const vaultPayloadSchema = z.object({
-  schemaVersion: z.literal(3),
+  schemaVersion: z.literal(4),
   vault: vaultMetaSchema,
   categories: z.array(categorySchema),
   tags: z.array(tagSchema),
   images: z.record(imageAssetSchema),
-  credentials: z.array(credentialSchema).max(5000)
+  credentials: z.array(credentialSchema).max(5000),
+  trash: z.array(trashEntrySchema).max(TRASH_LIMIT)
 })
 
 export const createVaultInputSchema = z.object({

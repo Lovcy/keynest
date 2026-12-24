@@ -10,7 +10,8 @@ const NOW = '2026-12-19T00:00:00.000Z'
 
 function makePayload(): VaultPayload {
   return {
-    schemaVersion: 3,
+    trash: [],
+    schemaVersion: 4,
     vault: {
       id: '0f6c2c3e-8a1b-4c9e-9f7a-2b1d3e4f5a6b',
       name: '导出测试库',
@@ -81,7 +82,7 @@ describe('ExportPanel', () => {
         targetPath: 'C:/backup/x.vault',
         exportPassword: 'export-pass-123',
         passwordMode: 'custom',
-        payload: expect.objectContaining({ schemaVersion: 3 })
+        payload: expect.objectContaining({ schemaVersion: 4 })
       })
     )
     expect(useVaultStore.getState().payload?.vault.lastExportedAt).toBe('2026-12-19T01:02:03.000Z')

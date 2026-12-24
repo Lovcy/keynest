@@ -1,6 +1,9 @@
 import type { IsoDateTime } from './common'
 
-export const VAULT_SCHEMA_VERSION = 3
+export const VAULT_SCHEMA_VERSION = 4
+
+/** 回收站最多保留的凭据条数；满时删除返回失败，提示用户先清理。 */
+export const TRASH_LIMIT = 5000
 
 export type AutoLockMinutes = 5 | 15 | 30 | 0
 export type ClipboardClearSeconds = 30 | 60 | 0
@@ -81,7 +84,14 @@ export interface Credential {
   lastUsedAt: IsoDateTime | null
 }
 
-/** v0.2 修订：sites/accounts 已被 credentials/items 取代；v0.2.1 起 schemaVersion = 3（新增 passwordHistory）。 */
+/** 回收站条目：被软删除的凭据与其删除时间。 */
+export interface TrashEntry {
+  id: string
+  credential: Credential
+  deletedAt: IsoDateTime
+}
+
+/** v0.2 修订：sites/accounts 已被 credentials/items 取代；v0.2.1 起 schemaVersion = 4（新增 passwordHistory 与 trash）。 */
 export interface VaultPayload {
   schemaVersion: typeof VAULT_SCHEMA_VERSION
   vault: VaultMeta
@@ -89,4 +99,6 @@ export interface VaultPayload {
   tags: Tag[]
   images: Record<string, ImageAsset>
   credentials: Credential[]
+  /** 回收站，按删除时间倒序；默认不自动清理。 */
+  trash: TrashEntry[]
 }

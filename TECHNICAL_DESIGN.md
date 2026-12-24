@@ -1672,7 +1672,7 @@ interface Credential {
 
 ### 5. schema 版本策略与迁移框架（v0.2.1 增量）
 
-- 目标版本常量 `VAULT_TARGET_SCHEMA_VERSION = 3`，当前所有新建与写入的 payload 均为 3。
+- 目标版本常量 `VAULT_TARGET_SCHEMA_VERSION = 4`，当前所有新建与写入的 payload 均为 4。
 - payload 内的 `schemaVersion` 是唯一迁移判据；容器头不携带 payload 版本，避免头与载荷版本不一致。
 - 迁移实现为 `src/shared/migrations/` 下的**纯函数**，通过注册表按 `fromVersion → toVersion` 逐级执行；
   迁移函数只做数据变换，不读文件、不加解密、不访问 Electron/Node API，可在 `src/shared/` 单测覆盖。
@@ -1686,10 +1686,11 @@ interface Credential {
   只读路径（改密验证、导出、导入解密）传 `migrate: false`，不产生写盘副作用。
 - 迁移写回：解锁时若发生迁移，先创建 `pre-migration` 加密备份，再以当前 DEK 原子写回新格式；
   备份失败即中止迁移，原文件保持不变。迁移失败不写盘。
-- 本次增量不改变 KDF、AEAD、密钥层级、AAD、nonce 规则与容器字节布局；`schemaVersion` 保持 3。
+- 本次增量不改变 KDF、AEAD、密钥层级、AAD、nonce 规则与容器字节布局；`schemaVersion` 保持 4。
 - 内置迁移：`src/shared/migrations/builtin.ts` 登记 `2 → 3`（`migrateV2ToV3`，只为缺少
-  `passwordHistory` 的账号项补空数组，幂等），`index.ts` 在模块加载时注册，
-  `resetMigrationsForTests()` 清空后重新登记内置迁移，避免测试顺序影响产品迁移。
+  `passwordHistory` 的账号项补空数组）与 `3 → 4`（`migrateV3ToV4`，只为缺少 `trash` 的
+  payload 补空数组），两者都幂等；`index.ts` 在模块加载时注册，`resetMigrationsForTests()`
+  清空后重新登记内置迁移，避免测试顺序影响产品迁移。
 
 ### 6. 跨进程写入一致性（文件锁）
 
@@ -1784,6 +1785,40 @@ interface Credential {
 - 删除语义：历史随账号项存储，删除账号项或凭据时随之消失，不需要额外清理；2d 回收站阶段
   会把含历史的凭据快照存入回收站，本增量不预留特殊字段。
 - 安全：历史值明文只存在于加密 payload 与解锁后的内存中，随锁定/关闭清空；不写日志、
+  不进设置文件、不发起网络请求、不持久化到 `localStorage`/`indexedDB`。
+- 本增量不改变 KDF、AEAD、密钥层级、AAD、nonce 规则与容器格式，不新增 IPC 通道。
+
+### 10. 回收站（v0.2.1 增量）
+
+- 数据结构：payload 顶层 `trash: TrashEntry[]`，条目为 `{ id, credential, deletedAt }`。
+  `id` 是回收站条目 id（与 `credential.id` 分开，恢复换 id 时条目 id 不变），
+  `credential` 是完整凭据快照（含账号项、密码历史、备注、图片引用），`deletedAt` 是删除时间。
+- payload `schemaVersion` 3 → 4：`vaultPayloadSchema` 增加 `trash`（上限 5000），
+  `schemaVersion` 改为 `z.literal(4)`；`VAULT_SCHEMA_VERSION` 与 `VAULT_TARGET_SCHEMA_VERSION`
+  同步为 4。
+- 迁移 3→4 只做补字段：`migrateV3ToV4` 为缺少 `trash` 的 payload 补 `[]`，已有数组原样保留，
+  非对象输入原样返回交给目标 schema 判定；幂等。旧文件解锁时走既有 `pre-migration` 备份 +
+  原子写回；回滚后 4 版本文件会被 3 版本代码判为 `E_UNSUPPORTED_VERSION`。
+- 删除语义：`vault-store.deleteCredential` 把凭据从 `credentials` 搬到 `trash` 头部
+  （`deletedAt = nowIso()`），而不是移除；回收站满 5000 条时返回 `false` 且不改数据，
+  详情页提示「回收站已满，请先清理回收站再删除」。
+- 恢复语义：`restoreTrashEntry` 取出条目后——同 id 已存在则给凭据生成新 id；原分类已删除
+  置 `categoryId = null`；原标签已删除则过滤掉；然后从 `trash` 移除并追加到 `credentials`。
+- 永久删除：`purgeTrashEntry` 移除单条，`emptyTrash` 清空；两者都走 `pruneUnusedImages`，
+  因此只有永久删除后，凭据的图片引用才重新参与「未引用即清理」。
+- 图片引用：`pruneUnusedImages` 的引用扫描同时纳入 `payload.trash[].credential`，
+  否则删除凭据会立刻清掉它的图片，恢复时图片已丢失。
+- 隔离：回收站中的凭据不出现在首页、搜索结果、最近使用与安全检测中（它们已不在
+  `credentials` 数组内）；回收站页面只展示凭据名称、删除时间与账号项数量，不展示密码、
+  PIN、卡号或备注全文，也不引用 `passwordHistory`。
+- 导出/导入：导出前剥离 `trash`（`transfer.ts` 用 `{ ...payload, trash: [] }`）；导入返回前
+  剥离 `trash`；`merge.ts` 的 `mergePayload` 与 `applyOverwrite` 保留当前 `trash`、忽略传入
+  payload 的 `trash`，避免已删除数据随导入扩散。
+- 清理策略：完全不自动清理，只能由用户手动恢复或永久删除；上限 5000 条是防止 payload
+  无界增长的安全边界，不是业务规则。
+- 界面：`TrashPage` 走 `/vault/trash`，侧边栏加入口；列表按 `deletedAt` 倒序，恢复直接执行，
+  永久删除与清空回收站走 `Modal.confirm` 二次确认；空回收站展示空状态与返回工作台入口。
+- 安全：回收站内容明文只存在于加密 payload 与解锁后的内存中，随锁定/关闭清空；不写日志、
   不进设置文件、不发起网络请求、不持久化到 `localStorage`/`indexedDB`。
 - 本增量不改变 KDF、AEAD、密钥层级、AAD、nonce 规则与容器格式，不新增 IPC 通道。
 

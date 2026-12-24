@@ -15,6 +15,7 @@ import {
   sanitizeTaxonomyName
 } from '@shared/taxonomy'
 import type { Category, Credential, ImageAsset, Tag, VaultPayload } from '@shared/types/vault'
+import { TRASH_LIMIT } from '@shared/types/vault'
 
 export type TaxonomyFailureReason = 'invalid' | 'duplicate' | 'builtin' | 'not-found'
 
@@ -36,7 +37,10 @@ interface VaultState {
   addCredential: (credential: Credential, options?: CredentialSaveOptions) => boolean
   updateCredential: (credential: Credential, options?: CredentialSaveOptions) => boolean
   restoreItemPassword: (credentialId: string, itemId: string, entryId: string) => boolean
-  deleteCredential: (credentialId: string) => void
+  deleteCredential: (credentialId: string) => boolean
+  restoreTrashEntry: (entryId: string) => boolean
+  purgeTrashEntry: (entryId: string) => void
+  emptyTrash: () => void
   toggleFavorite: (credentialId: string) => void
   togglePinned: (credentialId: string) => void
   markCredentialUsed: (credentialId: string) => void
@@ -273,13 +277,66 @@ export const useVaultStore = create<VaultState>((set, get) => ({
   },
   deleteCredential: (credentialId) => {
     const payload = get().payload
-    if (!payload || !findCredential(payload, credentialId)) return
+    const credential = payload ? findCredential(payload, credentialId) : undefined
+    if (!payload || !credential) return false
+    if (payload.trash.length >= TRASH_LIMIT) return false
+
+    const deletedAt = nowIso()
+    get().updatePayload((current) => ({
+      ...current,
+      credentials: current.credentials.filter((entry) => entry.id !== credentialId),
+      trash: [{ id: crypto.randomUUID(), credential, deletedAt }, ...current.trash]
+    }))
+    return true
+  },
+  restoreTrashEntry: (entryId) => {
+    const payload = get().payload
+    const entry = payload?.trash.find((item) => item.id === entryId)
+    if (!payload || !entry) return false
+
+    const now = nowIso()
+    get().updatePayload((current) => {
+      const restored = current.trash.find((item) => item.id === entryId)
+      if (!restored) return current
+
+      const credential: Credential = {
+        ...restored.credential,
+        // 同 id 已存在时换新 id，保证恢复一定成功。
+        id: current.credentials.some((item) => item.id === restored.credential.id)
+          ? crypto.randomUUID()
+          : restored.credential.id,
+        // 分类/标签可能已被删除，恢复时降级为未分类/忽略缺失标签。
+        categoryId: current.categories.some((item) => item.id === restored.credential.categoryId)
+          ? restored.credential.categoryId
+          : null,
+        tagIds: restored.credential.tagIds.filter((tagId) =>
+          current.tags.some((tag) => tag.id === tagId)
+        ),
+        updatedAt: now
+      }
+
+      return {
+        ...current,
+        credentials: [...current.credentials, credential],
+        trash: current.trash.filter((item) => item.id !== entryId)
+      }
+    })
+    return true
+  },
+  purgeTrashEntry: (entryId) => {
+    const payload = get().payload
+    if (!payload?.trash.some((entry) => entry.id === entryId)) return
     get().updatePayload((current) =>
       pruneUnusedImages({
         ...current,
-        credentials: current.credentials.filter((entry) => entry.id !== credentialId)
+        trash: current.trash.filter((entry) => entry.id !== entryId)
       })
     )
+  },
+  emptyTrash: () => {
+    const payload = get().payload
+    if (!payload || payload.trash.length === 0) return
+    get().updatePayload((current) => pruneUnusedImages({ ...current, trash: [] }))
   },
   toggleFavorite: (credentialId) => {
     const payload = get().payload

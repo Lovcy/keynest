@@ -18,7 +18,8 @@ const NOW = '2026-12-19T00:00:00.000Z'
 
 function makePayload(overrides: Partial<VaultPayload['vault']> = {}): VaultPayload {
   return {
-    schemaVersion: 3,
+    trash: [],
+    schemaVersion: 4,
     vault: {
       id: 'vault-current',
       name: '当前密码库',

@@ -14,7 +14,7 @@ import type { VaultPayload } from '../types/vault'
 import { BUILTIN_MIGRATIONS } from './builtin'
 
 /** 当前实现支持的目标 payload 版本。 */
-export const VAULT_TARGET_SCHEMA_VERSION = 3
+export const VAULT_TARGET_SCHEMA_VERSION = 4
 
 export interface MigrationMeta {
   /** 是否实际执行了迁移。 */

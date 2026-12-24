@@ -50,7 +50,8 @@ function credential(overrides: Partial<Credential> = {}): Credential {
 
 function payloadWithCredential(): VaultPayload {
   return {
-    schemaVersion: 3,
+    trash: [],
+    schemaVersion: 4,
     vault: {
       id: randomUUID(),
       name: '导入库',
@@ -143,6 +144,31 @@ describe('exportVaultFile', () => {
     await expect(unlockVaultFile(targetPath, PASSWORD)).rejects.toMatchObject({
       code: 'E_BAD_PASSWORD_OR_CORRUPT'
     })
+  })
+
+  it('导出文件不含回收站内容', async () => {
+    const targetPath = join(directory, 'backup-trash.vault')
+    grantVaultPath(targetPath)
+
+    await exportVaultFile({
+      session,
+      payload: {
+        ...currentPayload,
+        trash: [{ id: randomUUID(), credential: credential({ id: randomUUID() }), deletedAt: NOW }]
+      },
+      targetPath,
+      exportPassword: 'export-pass-123',
+      passwordMode: 'custom',
+      appVersion: '0.1.0-test'
+    })
+
+    const unlocked = await unlockVaultFile(targetPath, 'export-pass-123')
+    try {
+      expect(unlocked.payload.trash).toEqual([])
+      expect(unlocked.payload.credentials).toHaveLength(currentPayload.credentials.length)
+    } finally {
+      unlocked.dek.fill(0)
+    }
   })
 
   it('主密码模式需要重新输入正确主密码', async () => {
@@ -253,6 +279,28 @@ describe('decryptImportFile', () => {
       password: 'import-pass-123'
     })
     expect(result.payload.vault.name).toBe('导入库')
+    expect(result.stats).toEqual({ credentials: 1, items: 1, images: 0 })
+  })
+
+  it('导入忽略文件中的回收站内容', async () => {
+    const importPath = join(directory, 'import-trash.vault')
+    const incoming = payloadWithCredential()
+    await writeContainer(
+      importPath,
+      {
+        ...incoming,
+        trash: [{ id: randomUUID(), credential: credential({ id: randomUUID() }), deletedAt: NOW }]
+      },
+      'import-pass-123'
+    )
+    grantVaultPath(importPath)
+
+    const result = await decryptImportFile({
+      session,
+      path: importPath,
+      password: 'import-pass-123'
+    })
+    expect(result.payload.trash).toEqual([])
     expect(result.stats).toEqual({ credentials: 1, items: 1, images: 0 })
   })
 

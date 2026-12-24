@@ -62,7 +62,7 @@ src/
 │  ├─ index.html            CSP 与入口
 │  └─ src/
 │     ├─ main.tsx / App.tsx HashRouter 路由表
-│     ├─ routes/            欢迎、创建、打开、工作台、凭据详情、安全中心、锁定、设置
+│     ├─ routes/            欢迎、创建、打开、工作台、凭据详情、安全中心、回收站、锁定、设置
 │     ├─ components/        SessionBridge、占位组件、credentials/ 凭据组件（含密码生成器面板）、
 │     │                     transfer/ 导入导出对话框
 │     ├─ services/          image-assets 图片读取与哈希
@@ -89,7 +89,7 @@ src/
 │  ├─ schemas/settings.ts   应用设置读取、局部更新与移除最近记录 schema
 │  ├─ schemas/transfer.ts   导出、解密导入与改密入参 zod schema
 │  ├─ schemas/generator.ts  密码生成选项 zod schema
-│  └─ migrations/           版本迁移框架（注册表 + 逐级迁移 + 最终校验，纯函数；内置 2→3）
+│  └─ migrations/           版本迁移框架（注册表 + 逐级迁移 + 最终校验，纯函数；内置 2→3、3→4）
 ├─ test/
 │  ├─ unit/framework/       框架契约单元测试
 │  ├─ unit/shared/          序列化、schema 与迁移测试
@@ -149,13 +149,21 @@ payload 调 `src/shared/security-audit.ts` 的 `auditPayload(payload, Date.now()
 判定，不参与弱密码/重复/长期未更新；空密码只计入资料不完整，避免重复计数；缺少网址不判为
 风险（v0.2 规定网址可空合法）。
 
+**回收站**：侧边栏「回收站」进入 `/vault/trash` → `TrashPage` 读取 `payload.trash`，按
+`deletedAt` 倒序展示凭据名称、删除时间与账号项数量。删除凭据（`vault-store.deleteCredential`）
+把整条凭据搬到 `trash` 头部而不是移除；`restoreTrashEntry` 恢复时同 id 已存在则生成新 id、
+原分类已删除置未分类、原标签已删除忽略；`purgeTrashEntry` / `emptyTrash` 永久删除。
+`pruneUnusedImages` 的图片引用扫描同时纳入 `trash[].credential`，因此回收站中的图片不会被
+提前清理，只有永久删除后才参与清理。回收站最多 5000 条，满时删除返回 `false` 并提示先清理；
+默认不自动清理。回收站内容不进入首页、搜索、最近使用、安全检测、导出与导入。
+
 **导出**：Renderer 经 `dialog:pick-export-path` 取得授权目标 → `vault:export` → Main 校验
-解锁状态、路径授权、目标不等于当前文件、`passwordMode` 与密码长度 → 使用新随机 DEK 与
-salt 调 `createVaultContainer` 重新加密整个 payload → `writeFileAtomic` 写入，新 DEK 用后
+解锁状态、路径授权、目标不等于当前文件、`passwordMode` 与密码长度 → 剥离 `trash` 后使用新随机
+DEK 与 salt 调 `createVaultContainer` 重新加密 payload → `writeFileAtomic` 写入，新 DEK 用后
 清零；成功后 Renderer 更新 `lastExportedAt` 并走既有防抖保存。失败不写文件、不改状态。
 
 **导入**：`dialog:pick-import-file` 授权路径 → `vault:decrypt-import` → Main 解密容器、
-校验 payload 完整性与版本、返回非敏感统计并清零导入 DEK。Renderer 用 `merge.ts` 纯函数
+校验 payload 完整性与版本、剥离 `trash` 后返回非敏感统计并清零导入 DEK。Renderer 用 `merge.ts` 纯函数
 判定网站/账号冲突并在内存中生成覆盖或合并后的 payload；确认后先调
 `vault:create-safety-backup` 创建 `pre-import` 备份，备份失败即中止，再由 `vault:save`
 原子写入。覆盖保留当前 `vault.id`、`createdAt`、`settings` 与主密码；合并按规范化 URL、
@@ -182,8 +190,8 @@ Main 验证旧密码与会话 DEK（`timingSafeEqual`）→ 创建 `pre-rekey` �
 随机 id 由调用方注入，`src/shared/` 不依赖 Node。三条记录路径行为一致：表单保存
 （`vault-store.updateCredential` 对比旧 payload 同 id 账号项）、导入覆盖
 （`merge.ts` 的 `use-import` 分支）、历史恢复（`vault-store.restoreItemPassword`）。
-银行卡 PIN 不记录历史，空旧值与新旧相同也不记录。历史随账号项存储，删除账号项或凭据时
-随之消失；2d 回收站阶段会把含历史的凭据快照存入回收站。
+银行卡 PIN 不记录历史，空旧值与新旧相同也不记录。历史随账号项存储：删除账号项时随之消失；
+删除凭据时整条凭据（含历史）进入回收站，恢复后历史仍在，只有从回收站永久删除才真正消失。
 
 **跨进程写入锁**：`file-lock.ts` 以 `<vault>.lock` 独占创建（`wx`）实现跨进程互斥，锁内容含
 `{ pid, createdAt }`；PID 已不存在或锁文件超过 10 分钟未更新视为陈旧锁，删除后重试一次；
@@ -332,6 +340,10 @@ IPC handler、preload 契约、导入导出与合并冲突、
   与内置 2→3 迁移（只补空数组、幂等）、`src/shared/password-history.ts` 纯函数、
   三条记录路径（表单保存 / 导入覆盖 / 历史恢复）与详情页历史面板（明文展示、复制、
   恢复前二次确认、超过 5 条折叠）。
+- 回收站：`VaultPayload.trash`（`TrashEntry = { id, credential, deletedAt }`，上限 5000）、
+  payload `schemaVersion = 4` 与内置 3→4 迁移、删除改软删除、恢复（同 id 换新 id、
+  分类/标签缺失降级）、永久删除与清空、`/vault/trash` 页面、图片引用扫描纳入回收站、
+  导出与导入剥离回收站。
 
 仍为占位或后续增量：
 
@@ -340,7 +352,7 @@ IPC handler、preload 契约、导入导出与合并冲突、
 - 安全检测阈值（12 位、180 天）为固定常量，尚未做成可配置项。
 
 安全约束不变：生产安全策略（CSP、导航拦截、权限拒绝）已落到框架层，后续业务不得放宽；
-数据模型按 v0.2：`VaultPayload.credentials`、`Credential.items`、`schemaVersion = 3`；
+数据模型按 v0.2：`VaultPayload.credentials`、`Credential.items`、`schemaVersion = 4`；
 旧的 `sites/accounts` 只允许通过显式迁移处理。
 
 ## 8. 增量实施顺序（对应设计 §16）

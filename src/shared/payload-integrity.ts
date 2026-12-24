@@ -79,8 +79,10 @@ export function validatePayloadConsistency(payload: VaultPayload): boolean {
 }
 
 export function pruneUnusedImages(payload: VaultPayload): VaultPayload {
+  // 回收站中的凭据仍可能恢复，其图片引用必须保留，否则恢复时图片已丢失。
+  const referenced = [...payload.credentials, ...payload.trash.map((entry) => entry.credential)]
   const usedImageIds = new Set(
-    payload.credentials
+    referenced
       .map((credential) => credential.imageId)
       .filter((imageId): imageId is string => imageId !== null)
   )

@@ -6,7 +6,7 @@ import {
   GlobalOutlined,
   PlusOutlined
 } from '@ant-design/icons'
-import { Alert, Button, Empty, Space, Tag, Typography } from 'antd'
+import { Alert, App, Button, Empty, Space, Tag, Typography } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getCopyFields, getOpenableUrl } from '@shared/credential-actions'
@@ -31,6 +31,7 @@ export function CredentialDetailPage() {
   const payload = useVaultStore((state) => state.payload)
   const saveError = useVaultStore((state) => state.saveError)
   const deleteCredential = useVaultStore((state) => state.deleteCredential)
+  const { message } = App.useApp()
   const actions = useCredentialActions()
 
   const credential = payload?.credentials.find((entry) => entry.id === credentialId) ?? null
@@ -346,9 +347,13 @@ export function CredentialDetailPage() {
         open={deleteOpen}
         onCancel={() => setDeleteOpen(false)}
         onConfirm={() => {
-          deleteCredential(credential.id)
+          if (deleteCredential(credential.id)) {
+            setDeleteOpen(false)
+            navigate('/vault')
+            return
+          }
           setDeleteOpen(false)
-          navigate('/vault')
+          message.error('回收站已满，请先清理回收站再删除')
         }}
       />
     </main>

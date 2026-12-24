@@ -27,8 +27,8 @@ export function DeleteCredentialModal({
     >
       {credential ? (
         <Typography.Paragraph>
-          确定删除“{credential.name}”吗？将同时删除 {credential.items.length}{' '}
-          个账号项，此操作不可撤销。
+          确定删除“{credential.name}”吗？将同时移入回收站 {credential.items.length}{' '}
+          个账号项，可在回收站中恢复。
         </Typography.Paragraph>
       ) : null}
     </Modal>

@@ -14,6 +14,7 @@ import { LockedScreen } from './routes/LockedScreen'
 import { OpenVaultPage } from './routes/OpenVaultPage'
 import { SecurityAuditPage } from './routes/SecurityAuditPage'
 import { SettingsPage } from './routes/SettingsPage'
+import { TrashPage } from './routes/TrashPage'
 import { WelcomePage } from './routes/WelcomePage'
 import { useSettingsStore } from './stores/settings-store'
 import { workbenchTheme } from './theme/tokens'
@@ -42,6 +43,7 @@ export function App() {
                 <Route path="/vault" element={<HomePage />} />
                 <Route path="/vault/credentials/:credentialId" element={<CredentialDetailPage />} />
                 <Route path="/vault/security" element={<SecurityAuditPage />} />
+                <Route path="/vault/trash" element={<TrashPage />} />
                 <Route path="/vault/settings" element={<SettingsPage />} />
               </Route>
               <Route path="/locked" element={<LockedScreen />} />

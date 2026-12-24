@@ -156,7 +156,9 @@ export function applyOverwrite(
     categories: incoming.categories,
     tags: incoming.tags,
     images: incoming.images,
-    credentials: incoming.credentials
+    credentials: incoming.credentials,
+    // 回收站不随导入扩散：覆盖导入保留当前密码库的回收站。
+    trash: current.trash
   }
 }
 
@@ -259,7 +261,9 @@ export function mergePayload(
       categories,
       tags,
       images,
-      credentials
+      credentials,
+      // 回收站不随导入扩散：合并导入保留当前密码库的回收站。
+      trash: current.trash
     },
     stats
   }

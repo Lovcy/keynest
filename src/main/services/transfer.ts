@@ -67,12 +67,15 @@ export async function exportVaultFile(options: ExportVaultOptions): Promise<Expo
 
   assertPayloadIntegrity(options.payload)
 
+  // 回收站不随导出扩散：导出文件只含有效凭据。
+  const exportPayload: VaultPayload = { ...options.payload, trash: [] }
+
   let created: Awaited<ReturnType<typeof createVaultContainer>>
   try {
     created = await createVaultContainer({
-      payload: options.payload,
+      payload: exportPayload,
       password: options.exportPassword,
-      vaultId: options.payload.vault.id,
+      vaultId: exportPayload.vault.id,
       appVersion: options.appVersion
     })
   } catch {
@@ -103,9 +106,11 @@ export async function decryptImportFile(options: {
   })
   try {
     assertPayloadIntegrity(unlocked.payload)
+    // 回收站不随导入进入当前密码库。
+    const payload: VaultPayload = { ...unlocked.payload, trash: [] }
     return {
-      payload: unlocked.payload,
-      stats: countImportStats(unlocked.payload)
+      payload,
+      stats: countImportStats(payload)
     }
   } finally {
     unlocked.dek.fill(0)

@@ -50,7 +50,8 @@ function credential(overrides: Partial<Credential> = {}): Credential {
 
 function payload(credentialOverrides: Partial<Credential> = {}): VaultPayload {
   return {
-    schemaVersion: 3,
+    trash: [],
+    schemaVersion: 4,
     vault: {
       id: 'vault-1',
       name: '测试密码库',

@@ -6,6 +6,7 @@ import {
   resetMigrationsForTests
 } from '../../../shared/migrations'
 import { migrateV2ToV3 } from '../../../shared/migrations/v2-to-v3'
+import { migrateV3ToV4 } from '../../../shared/migrations/v3-to-v4'
 import type { VaultPayload } from '../../../shared/types/vault'
 
 const VAULT_ID = '11111111-1111-4111-8111-111111111111'
@@ -13,7 +14,7 @@ const VAULT_ID = '11111111-1111-4111-8111-111111111111'
 function makePayload(overrides: Partial<VaultPayload> = {}): VaultPayload {
   const now = '2026-12-24T00:00:00.000Z'
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     vault: {
       id: VAULT_ID,
       name: '测试密码库',
@@ -27,6 +28,7 @@ function makePayload(overrides: Partial<VaultPayload> = {}): VaultPayload {
     tags: [],
     images: {},
     credentials: [],
+    trash: [],
     ...overrides
   }
 }
@@ -188,8 +190,81 @@ describe('v2 → v3 迁移', () => {
     const result = migrateAndValidatePayload(v2Payload)
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.payload.schemaVersion).toBe(3)
+    expect(result.payload.schemaVersion).toBe(VAULT_TARGET_SCHEMA_VERSION)
     expect(result.payload.credentials[0]?.items[0]?.passwordHistory).toEqual([])
-    expect(result.migration).toEqual({ performed: true, fromVersion: 2, toVersion: 3 })
+    expect(result.payload.trash).toEqual([])
+    expect(result.migration).toEqual({
+      performed: true,
+      fromVersion: 2,
+      toVersion: VAULT_TARGET_SCHEMA_VERSION
+    })
+  })
+})
+
+describe('v3 → v4 迁移', () => {
+  type MigratedPayload = {
+    schemaVersion: number
+    trash: unknown
+  }
+
+  const v3Payload = {
+    ...makePayload(),
+    schemaVersion: 3
+  }
+
+  it('为缺少 trash 的 payload 补空数组', () => {
+    const withoutTrash: Record<string, unknown> = { ...v3Payload }
+    delete withoutTrash.trash
+    const migrated = migrateV3ToV4(withoutTrash) as MigratedPayload
+    expect(migrated.schemaVersion).toBe(4)
+    expect(migrated.trash).toEqual([])
+  })
+
+  it('已有 trash 数组原样保留', () => {
+    const entry = {
+      id: '55555555-5555-4555-8555-555555555555',
+      credential: {
+        id: '66666666-6666-4666-8666-666666666666',
+        name: '已删除凭据',
+        type: 'website',
+        url: '',
+        typeFields: {},
+        imageId: null,
+        categoryId: null,
+        tagIds: [],
+        notes: '',
+        favorite: false,
+        pinned: false,
+        items: [],
+        createdAt: '2026-12-24T00:00:00.000Z',
+        updatedAt: '2026-12-24T00:00:00.000Z',
+        lastUsedAt: null
+      },
+      deletedAt: '2026-12-24T00:00:00.000Z'
+    }
+    const migrated = migrateV3ToV4({ ...v3Payload, trash: [entry] }) as MigratedPayload
+    expect(migrated.trash).toEqual([entry])
+  })
+
+  it('迁移幂等：同一输入执行两次结果一致', () => {
+    const first = migrateV3ToV4(v3Payload)
+    const second = migrateV3ToV4(first)
+    expect(second).toEqual(first)
+  })
+
+  it('非对象输入原样返回', () => {
+    expect(migrateV3ToV4(null)).toBeNull()
+    expect(migrateV3ToV4('nope')).toBe('nope')
+  })
+
+  it('迁移后通过目标版本 schema 并标记 performed', () => {
+    const withoutTrash: Record<string, unknown> = { ...v3Payload }
+    delete withoutTrash.trash
+    const result = migrateAndValidatePayload(withoutTrash)
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.payload.schemaVersion).toBe(4)
+    expect(result.payload.trash).toEqual([])
+    expect(result.migration).toEqual({ performed: true, fromVersion: 3, toVersion: 4 })
   })
 })

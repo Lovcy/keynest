@@ -43,7 +43,7 @@ function credential(overrides: Partial<Credential> = {}): Credential {
 
 function payload(overrides: Partial<VaultPayload['vault']> = {}, credentials: Credential[] = []) {
   return {
-    schemaVersion: 3 as const,
+    schemaVersion: 4 as const,
     vault: {
       id: 'vault-current',
       name: '当前密码库',
@@ -57,7 +57,8 @@ function payload(overrides: Partial<VaultPayload['vault']> = {}, credentials: Cr
     categories: [],
     tags: [],
     images: {},
-    credentials
+    credentials,
+    trash: []
   } satisfies VaultPayload
 }
 

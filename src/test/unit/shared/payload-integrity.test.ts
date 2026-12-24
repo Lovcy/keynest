@@ -11,7 +11,8 @@ const ITEM_ID = '44444444-4444-4444-8444-444444444444'
 
 function validPayload(): VaultPayload {
   return {
-    schemaVersion: 3,
+    trash: [],
+    schemaVersion: 4,
     vault: {
       id: '55555555-5555-4555-8555-555555555555',
       name: '测试密码库',
@@ -159,5 +160,25 @@ describe('payload 一致性校验', () => {
   it('没有未引用图片时返回原对象', () => {
     const payload = validPayload()
     expect(pruneUnusedImages(payload)).toBe(payload)
+  })
+
+  it('回收站中的凭据仍保留其图片引用', () => {
+    const payload = clone(validPayload())
+    const credential = payload.credentials[0]
+    payload.credentials = []
+    payload.trash = [{ id: '77777777-7777-4777-8777-777777777777', credential, deletedAt: NOW }]
+
+    const pruned = pruneUnusedImages(payload)
+    expect(Object.keys(pruned.images)).toEqual([IMAGE_ID])
+    expect(pruned.trash).toHaveLength(1)
+  })
+
+  it('永久删除回收站条目后图片被清理', () => {
+    const payload = clone(validPayload())
+    payload.credentials = []
+    payload.trash = []
+
+    const pruned = pruneUnusedImages(payload)
+    expect(Object.keys(pruned.images)).toEqual([])
   })
 })

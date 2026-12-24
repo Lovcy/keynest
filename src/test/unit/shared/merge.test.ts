@@ -74,7 +74,8 @@ function image(id: string): ImageAsset {
 
 function payload(overrides: Partial<VaultPayload> = {}): VaultPayload {
   return {
-    schemaVersion: 3,
+    trash: [],
+    schemaVersion: 4,
     vault: {
       id: 'vault-1',
       name: '当前密码库',
@@ -217,6 +218,18 @@ describe('applyOverwrite', () => {
     expect(applyOverwrite(payload(), incoming, { keepCurrentName: true }).vault.name).toBe(
       '当前密码库'
     )
+  })
+
+  it('覆盖导入保留当前回收站并忽略导入的回收站', () => {
+    const current = payload({
+      trash: [{ id: 't-current', credential: credential({ id: 'c-current' }), deletedAt: NOW }]
+    })
+    const incoming = payload({
+      trash: [{ id: 't-incoming', credential: credential({ id: 'c-incoming' }), deletedAt: NOW }]
+    })
+
+    const merged = applyOverwrite(current, incoming, { keepCurrentName: false })
+    expect(merged.trash.map((entry) => entry.id)).toEqual(['t-current'])
   })
 })
 
@@ -489,5 +502,23 @@ describe('mergePayload', () => {
 
     expect(result.payload.credentials[0].items[0].isDefault).toBe(true)
     expect(result.payload.credentials[0].items[0].password).toBe('new-secret')
+  })
+
+  it('合并导入保留当前回收站并忽略导入的回收站', () => {
+    const current = payload({
+      trash: [{ id: 't-current', credential: credential({ id: 'c-current' }), deletedAt: NOW }]
+    })
+    const incoming = payload({
+      trash: [{ id: 't-incoming', credential: credential({ id: 'c-incoming' }), deletedAt: NOW }],
+      credentials: [credential({ id: 'incoming', name: '导入网站' })]
+    })
+
+    const result = mergePayload(
+      current,
+      incoming,
+      { strategy: 'merge', siteResolutions: {}, accountResolutions: {} },
+      counterIds()
+    )
+    expect(result.payload.trash.map((entry) => entry.id)).toEqual(['t-current'])
   })
 })

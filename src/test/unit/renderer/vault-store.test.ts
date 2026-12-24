@@ -41,7 +41,8 @@ function credential(overrides: Partial<Credential> = {}): Credential {
 
 function payload(): VaultPayload {
   return {
-    schemaVersion: 3,
+    trash: [],
+    schemaVersion: 4,
     vault: {
       id: 'vault-1',
       name: '测试密码库',
@@ -102,7 +103,7 @@ describe('凭据 action', () => {
     expect(state.payload?.images[IMAGE_B]).toBeTruthy()
   })
 
-  it('删除凭据保留其他数据并清理未引用图片', () => {
+  it('删除凭据移入回收站并保留其图片', () => {
     useVaultStore.getState().addCredential(credential({ id: 'c2', imageId: IMAGE_B }), {
       imageAsset: imageAsset(IMAGE_B)
     })
@@ -111,7 +112,9 @@ describe('凭据 action', () => {
     const state = useVaultStore.getState()
     expect(state.payload?.credentials.map((entry) => entry.id)).toEqual(['c1'])
     expect(state.payload?.images[IMAGE_A]).toBeTruthy()
-    expect(state.payload?.images[IMAGE_B]).toBeUndefined()
+    // 回收站中的凭据仍可能恢复，图片引用必须保留。
+    expect(state.payload?.images[IMAGE_B]).toBeTruthy()
+    expect(state.payload?.trash).toHaveLength(1)
     expect(state.payload?.vault.revision).toBe(3)
   })
 
@@ -295,6 +298,161 @@ describe('密码历史', () => {
 
     expect(useVaultStore.getState().restoreItemPassword('c1', 'i1', 'missing')).toBe(false)
     expect(useVaultStore.getState().payload?.credentials[0].items[0]?.password).toBe('old-secret')
+  })
+})
+
+describe('回收站 action', () => {
+  it('删除凭据移入回收站并保留账号项与历史', () => {
+    useVaultStore.getState().setPayload(
+      payloadWithItem({
+        passwordHistory: [{ id: 'e1', value: 'old-secret', changedAt: NOW }]
+      })
+    )
+
+    expect(useVaultStore.getState().deleteCredential('c1')).toBe(true)
+
+    const state = useVaultStore.getState()
+    expect(state.payload?.credentials).toEqual([])
+    expect(state.payload?.trash).toHaveLength(1)
+    expect(state.payload?.trash[0]?.credential.id).toBe('c1')
+    expect(state.payload?.trash[0]?.credential.items[0]?.passwordHistory).toHaveLength(1)
+  })
+
+  it('回收站满 5000 条时拒绝删除', () => {
+    const base = payload()
+    const trash = Array.from({ length: 5000 }, (_, index) => ({
+      id: `t${index}`,
+      credential: credential({ id: `c${index}` }),
+      deletedAt: NOW
+    }))
+    useVaultStore.getState().setPayload({ ...base, trash })
+
+    expect(useVaultStore.getState().deleteCredential('c1')).toBe(false)
+    expect(useVaultStore.getState().payload?.credentials).toHaveLength(1)
+    expect(useVaultStore.getState().payload?.trash).toHaveLength(5000)
+  })
+
+  it('恢复回收站凭据', () => {
+    const base = payload()
+    const deleted = credential({ id: 'c9', name: '已删除', items: [item()] })
+    useVaultStore.getState().setPayload({
+      ...base,
+      credentials: [],
+      trash: [{ id: 't1', credential: deleted, deletedAt: NOW }]
+    })
+
+    expect(useVaultStore.getState().restoreTrashEntry('t1')).toBe(true)
+
+    const state = useVaultStore.getState()
+    expect(state.payload?.trash).toEqual([])
+    expect(state.payload?.credentials).toHaveLength(1)
+    expect(state.payload?.credentials[0]?.name).toBe('已删除')
+    expect(state.payload?.credentials[0]?.items[0]?.password).toBe('old-secret')
+  })
+
+  it('恢复时同 id 已存在则生成新 id', () => {
+    const base = payload()
+    useVaultStore.getState().setPayload({
+      ...base,
+      trash: [{ id: 't1', credential: credential({ id: 'c1' }), deletedAt: NOW }]
+    })
+
+    expect(useVaultStore.getState().restoreTrashEntry('t1')).toBe(true)
+
+    const credentials = useVaultStore.getState().payload?.credentials ?? []
+    expect(credentials).toHaveLength(2)
+    expect(credentials[0]?.id).toBe('c1')
+    expect(credentials[1]?.id).not.toBe('c1')
+  })
+
+  it('恢复时原分类已删除则置为未分类', () => {
+    const base = payload()
+    useVaultStore.getState().setPayload({
+      ...base,
+      credentials: [],
+      trash: [
+        {
+          id: 't1',
+          credential: credential({ id: 'c9', categoryId: 'removed-category' }),
+          deletedAt: NOW
+        }
+      ]
+    })
+
+    expect(useVaultStore.getState().restoreTrashEntry('t1')).toBe(true)
+    expect(useVaultStore.getState().payload?.credentials[0]?.categoryId).toBeNull()
+  })
+
+  it('恢复时忽略已删除的标签', () => {
+    const base = payload()
+    useVaultStore.getState().setPayload({
+      ...base,
+      credentials: [],
+      tags: [],
+      trash: [
+        {
+          id: 't1',
+          credential: credential({ id: 'c9', tagIds: ['tag-1', 'tag-2'] }),
+          deletedAt: NOW
+        }
+      ]
+    })
+
+    expect(useVaultStore.getState().restoreTrashEntry('t1')).toBe(true)
+    expect(useVaultStore.getState().payload?.credentials[0]?.tagIds).toEqual([])
+  })
+
+  it('永久删除回收站条目', () => {
+    const base = payload()
+    useVaultStore.getState().setPayload({
+      ...base,
+      credentials: [],
+      trash: [
+        { id: 't1', credential: credential({ id: 'c9' }), deletedAt: NOW },
+        { id: 't2', credential: credential({ id: 'c10' }), deletedAt: NOW }
+      ]
+    })
+
+    useVaultStore.getState().purgeTrashEntry('t1')
+
+    const trash = useVaultStore.getState().payload?.trash ?? []
+    expect(trash.map((entry) => entry.id)).toEqual(['t2'])
+  })
+
+  it('永久删除回收站条目后清理其图片', () => {
+    const base = payload()
+    useVaultStore.getState().setPayload({
+      ...base,
+      images: { ...base.images, [IMAGE_B]: imageAsset(IMAGE_B) },
+      credentials: [],
+      trash: [{ id: 't1', credential: credential({ id: 'c9', imageId: IMAGE_B }), deletedAt: NOW }]
+    })
+
+    useVaultStore.getState().purgeTrashEntry('t1')
+
+    expect(useVaultStore.getState().payload?.images[IMAGE_B]).toBeUndefined()
+  })
+
+  it('清空回收站', () => {
+    const base = payload()
+    useVaultStore.getState().setPayload({
+      ...base,
+      credentials: [],
+      trash: [
+        { id: 't1', credential: credential({ id: 'c9' }), deletedAt: NOW },
+        { id: 't2', credential: credential({ id: 'c10' }), deletedAt: NOW }
+      ]
+    })
+
+    useVaultStore.getState().emptyTrash()
+
+    expect(useVaultStore.getState().payload?.trash).toEqual([])
+    expect(useVaultStore.getState().payload?.credentials).toEqual([])
+  })
+
+  it('恢复不存在的条目返回 false', () => {
+    expect(useVaultStore.getState().restoreTrashEntry('missing')).toBe(false)
+    expect(useVaultStore.getState().payload?.credentials).toHaveLength(1)
   })
 })
 

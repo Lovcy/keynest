@@ -19,7 +19,7 @@
 
 > 阶段 2 拆分说明（2026-12-24 用户确认）：原 `keynest-2-security-core` 拆为 2a–2d 四个独立 change，逐个提案、逐个实现、逐个归档，符合「一次只做一个可独立验证的增量」。已确认的业务规则：回收站默认不自动清理；密码历史每凭据保留最近 10 条；安全检测弱密码判定为长度 <12 或纯数字/纯字母，长期未更新为 180 天；「资料不完整」不含网址（v0.2 规定网址可空合法）；银行卡 PIN 只做空值判定，不参与弱密码/重复/长期未更新；安全中心只列风险项与数量，不评分、不分高/中/低。
 
-> 进度：2a `keynest-2-password-generator` 已实现并归档（2026-12-24）；2b `keynest-2-security-audit` 已实现并归档（2026-12-24）；2c `keynest-2-password-history` 已实现并归档（2026-12-24，payload schema 升到 3）；2d `keynest-2-trash` 提案已就绪，待实现（payload schema 将升到 4）。
+> 进度：2a `keynest-2-password-generator` 已实现并归档（2026-12-24）；2b `keynest-2-security-audit` 已实现并归档（2026-12-24）；2c `keynest-2-password-history` 已实现并归档（2026-12-24，payload schema 升到 3）；2d `keynest-2-trash` 已实现并归档（2026-12-24，payload schema 升到 4）。阶段 2 完成，下一步为阶段 3 `keynest-2-backup-center`。
 
 ## 2. 每个 OpenSpec change 必须包含
 Proposal（问题/目标/非目标/用户价值）；Specs（能力和场景）；Design（架构/数据/安全/兼容）；Tasks（可执行任务和验收命令）；Test plan（单元/集成/E2E/人工）；Rollback；Security review。

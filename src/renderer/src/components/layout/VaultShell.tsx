@@ -1,5 +1,6 @@
 import {
   AppstoreOutlined,
+  DeleteOutlined,
   LockOutlined,
   PlusOutlined,
   PoweroffOutlined,
@@ -159,6 +160,10 @@ export function VaultShell() {
           <NavLink to="/vault/security" className={({ isActive }) => railLinkClass(isActive)}>
             <SafetyCertificateOutlined aria-hidden />
             <span className="vault-rail-label">安全中心</span>
+          </NavLink>
+          <NavLink to="/vault/trash" className={({ isActive }) => railLinkClass(isActive)}>
+            <DeleteOutlined aria-hidden />
+            <span className="vault-rail-label">回收站</span>
           </NavLink>
         </nav>
 

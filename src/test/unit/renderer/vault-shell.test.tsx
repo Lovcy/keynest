@@ -16,7 +16,8 @@ const NOW = '2026-12-21T00:00:00.000Z'
 
 function makePayload(): VaultPayload {
   return {
-    schemaVersion: 3,
+    trash: [],
+    schemaVersion: 4,
     vault: {
       id: 'vault-shell',
       name: '我的密码库',

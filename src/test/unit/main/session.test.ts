@@ -113,8 +113,8 @@ describe('会话生命周期', () => {
     const unlocked = await session.unlock(PASSWORD)
     expect(unlocked.migration).toEqual({
       performed: false,
-      fromVersion: 3,
-      toVersion: 3
+      fromVersion: 4,
+      toVersion: 4
     })
   })
 

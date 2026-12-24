@@ -120,7 +120,8 @@ export function createEmptyPayload(
     })),
     tags: [],
     images: {},
-    credentials: []
+    credentials: [],
+    trash: []
   }
 }
 

@@ -9,7 +9,7 @@ import {
 
 function validPayload() {
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     vault: {
       id: randomUUID(),
       name: '测试密码库',
@@ -22,7 +22,8 @@ function validPayload() {
     categories: [],
     tags: [],
     images: {},
-    credentials: []
+    credentials: [],
+    trash: []
   }
 }
 
