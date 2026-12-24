@@ -1,5 +1,17 @@
 import { FileSearchOutlined, InboxOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Checkbox, Input, Radio, Select, Space, Steps, Typography } from 'antd'
+import {
+  Alert,
+  Button,
+  Card,
+  Checkbox,
+  Input,
+  Radio,
+  Select,
+  Space,
+  Steps,
+  Table,
+  Typography
+} from 'antd'
 import { useState } from 'react'
 import { ERROR_MESSAGES } from '@shared/error-codes'
 import { applyOverwrite, detectImportConflicts, mergePayload } from '@shared/merge'
@@ -9,16 +21,22 @@ import type {
   ImportConflictReport,
   ImportSiteConflict
 } from '@shared/merge'
-import type { DecryptImportResult } from '@shared/types/ipc'
+import type { DecryptImportResult, ExternalImportResult } from '@shared/types/ipc'
 import type { VaultPayload } from '@shared/types/vault'
 import { useVaultStore } from '../../stores/vault-store'
 
 type ImportStrategy = 'overwrite' | 'merge'
+type ImportSource = 'vault' | 'external'
 
 const RESOLUTION_OPTIONS: Array<{ value: ConflictResolution; label: string }> = [
   { value: 'keep-current', label: '保留当前' },
   { value: 'use-import', label: '使用导入' },
   { value: 'keep-both', label: '两者都保留' }
+]
+
+const SOURCE_OPTIONS: Array<{ value: ImportSource; label: string }> = [
+  { value: 'vault', label: '本应用导出的 .vault' },
+  { value: 'external', label: 'Chrome/Edge/Firefox 导出的 CSV' }
 ]
 
 function initialResolutions(report: ImportConflictReport): {
@@ -49,9 +67,11 @@ function overwriteStats(decrypted: DecryptImportResult): ImportApplyStats {
 export function ImportPanel() {
   const currentPayload = useVaultStore((state) => state.payload)
   const applyImportedPayload = useVaultStore((state) => state.applyImportedPayload)
+  const [source, setSource] = useState<ImportSource>('vault')
   const [filePath, setFilePath] = useState<string | null>(null)
   const [password, setPassword] = useState('')
   const [decrypted, setDecrypted] = useState<DecryptImportResult | null>(null)
+  const [external, setExternal] = useState<ExternalImportResult | null>(null)
   const [strategy, setStrategy] = useState<ImportStrategy>('overwrite')
   const [keepCurrentName, setKeepCurrentName] = useState(false)
   const [report, setReport] = useState<ImportConflictReport | null>(null)
@@ -61,22 +81,44 @@ export function ImportPanel() {
   )
   const [sameVaultConfirmed, setSameVaultConfirmed] = useState(false)
   const [resultStats, setResultStats] = useState<ImportApplyStats | null>(null)
+  const [resultFailures, setResultFailures] = useState<ExternalImportResult['failures']>([])
   const [busy, setBusy] = useState(false)
   const [stage, setStage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const incomingPayload =
+    source === 'vault' ? (decrypted?.payload ?? null) : (external?.payload ?? null)
+  const incomingStats = source === 'vault' ? decrypted?.stats : external?.stats
+  const failures = external?.failures ?? []
+  /** 第三方导入只允许合并，覆盖入口只在 .vault 来源出现。 */
+  const effectiveStrategy: ImportStrategy = source === 'external' ? 'merge' : strategy
+  const showPreview =
+    source === 'external' ? (external?.payload.credentials.length ?? 0) > 0 : decrypted !== null
+
   const sameVault =
-    Boolean(currentPayload && decrypted) && currentPayload?.vault.id === decrypted?.payload.vault.id
-  const currentStep = resultStats ? 3 : decrypted ? 2 : filePath ? 1 : 0
+    source === 'vault' &&
+    Boolean(currentPayload && incomingPayload) &&
+    currentPayload?.vault.id === incomingPayload?.vault.id
+  const currentStep = resultStats ? 3 : incomingPayload ? 2 : filePath ? 1 : 0
 
   const resetPreview = (): void => {
     setDecrypted(null)
+    setExternal(null)
     setReport(null)
     setSiteResolutions({})
     setAccountResolutions({})
     setSameVaultConfirmed(false)
     setResultStats(null)
+    setResultFailures([])
     setError(null)
+  }
+
+  const switchSource = (next: ImportSource): void => {
+    setSource(next)
+    setFilePath(null)
+    setPassword('')
+    setStrategy('overwrite')
+    resetPreview()
   }
 
   const chooseFile = async (): Promise<void> => {
@@ -85,13 +127,16 @@ export function ImportPanel() {
       return
     }
     setError(null)
-    const result = await window.workbench.dialog.pickImportFile()
-    if (!result.ok) {
-      setError(result.error.message)
+    const picked =
+      source === 'vault'
+        ? await window.workbench.dialog.pickImportFile()
+        : await window.workbench.dialog.pickExternalImportFile()
+    if (!picked.ok) {
+      setError(picked.error.message)
       return
     }
-    if (!result.data) return
-    setFilePath(result.data.path)
+    if (!picked.data) return
+    setFilePath(picked.data.path)
     setPassword('')
     resetPreview()
   }
@@ -99,6 +144,10 @@ export function ImportPanel() {
   const decryptPreview = async (): Promise<void> => {
     if (!filePath) {
       setError('请先选择导入文件')
+      return
+    }
+    if (source === 'external') {
+      await parseExternalPreview()
       return
     }
     if (password === '') {
@@ -138,6 +187,44 @@ export function ImportPanel() {
     }
   }
 
+  const parseExternalPreview = async (): Promise<void> => {
+    if (!currentPayload) {
+      setError('当前密码库未解锁')
+      return
+    }
+    if (typeof window === 'undefined' || !window.workbench) {
+      setError('应用接口不可用')
+      return
+    }
+
+    setError(null)
+    setResultStats(null)
+    setResultFailures([])
+    setBusy(true)
+    setStage('正在解析导入文件…')
+    try {
+      const result = await window.workbench.vault.parseExternalImport({ path: filePath as string })
+      if (!result.ok) {
+        setError(result.error.message)
+        return
+      }
+      setExternal(result.data)
+      if (result.data.payload.credentials.length === 0) {
+        setError(ERROR_MESSAGES.E_IMPORT_EMPTY)
+        setReport(null)
+        return
+      }
+      const next = detectImportConflicts(currentPayload, result.data.payload)
+      setReport(next)
+      const resolutions = initialResolutions(next)
+      setSiteResolutions(resolutions.sites)
+      setAccountResolutions(resolutions.accounts)
+    } finally {
+      setBusy(false)
+      setStage(null)
+    }
+  }
+
   const applyBatch = (resolution: ConflictResolution): void => {
     if (!report) return
     setSiteResolutions(
@@ -156,15 +243,15 @@ export function ImportPanel() {
   }
 
   const handleApply = async (): Promise<void> => {
-    if (!currentPayload || !decrypted) {
-      setError('请先解密导入文件')
+    if (!currentPayload || !incomingPayload) {
+      setError('请先解析导入文件')
       return
     }
-    if (sameVault && strategy === 'merge') {
+    if (sameVault && effectiveStrategy === 'merge') {
       setError(ERROR_MESSAGES.E_IMPORT_SAME_VAULT)
       return
     }
-    if (sameVault && strategy === 'overwrite' && !sameVaultConfirmed) {
+    if (sameVault && effectiveStrategy === 'overwrite' && !sameVaultConfirmed) {
       setError('这是当前密码库自身的备份，请确认后再覆盖')
       return
     }
@@ -187,13 +274,13 @@ export function ImportPanel() {
       setStage('正在保存导入结果…')
       let finalPayload: VaultPayload
       let stats: ImportApplyStats
-      if (strategy === 'overwrite') {
-        finalPayload = applyOverwrite(currentPayload, decrypted.payload, { keepCurrentName })
-        stats = overwriteStats(decrypted)
+      if (effectiveStrategy === 'overwrite') {
+        finalPayload = applyOverwrite(currentPayload, incomingPayload, { keepCurrentName })
+        stats = overwriteStats(decrypted as DecryptImportResult)
       } else {
         const merged = mergePayload(
           currentPayload,
-          decrypted.payload,
+          incomingPayload,
           {
             strategy: 'merge',
             siteResolutions,
@@ -212,6 +299,7 @@ export function ImportPanel() {
       }
       applyImportedPayload(finalPayload, saved.data.savedAt)
       setResultStats(stats)
+      setResultFailures(failures)
     } finally {
       setBusy(false)
       setStage(null)
@@ -262,17 +350,45 @@ export function ImportPanel() {
     </Card>
   )
 
+  const failureColumns = [
+    { title: '行号', dataIndex: 'line', key: 'line', width: 96 },
+    {
+      title: '原因',
+      dataIndex: 'reason',
+      key: 'reason',
+      render: (reason: keyof typeof ERROR_MESSAGES) => ERROR_MESSAGES[reason]
+    }
+  ]
+
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }} className="transfer-panel">
       <Alert
         type="warning"
         showIcon
-        message="只导入来自可信来源的文件"
-        description="导入过程不会发起任何网络请求，也不会自动上传文件。请确认文件来源可靠。"
+        message={source === 'external' ? 'CSV 是明文文件' : '只导入来自可信来源的文件'}
+        description={
+          source === 'external'
+            ? '导入过程不会发起任何网络请求，也不会写入临时文件。文件含明文密码，导入后立即随密码库加密落盘。'
+            : '导入过程不会发起任何网络请求，也不会自动上传文件。请确认文件来源可靠。'
+        }
       />
 
+      <Radio.Group
+        name="import-source"
+        value={source}
+        onChange={(event) => switchSource(event.target.value as ImportSource)}
+      >
+        {SOURCE_OPTIONS.map((option) => (
+          <Radio key={option.value} value={option.value}>
+            {option.label}
+          </Radio>
+        ))}
+      </Radio.Group>
+
       <Typography.Text className="transfer-format-note">
-        支持本应用导出的加密 .vault 文件；导入前会校验格式、版本与密码，并自动创建当前密码库备份。
+        {source === 'external'
+          ? '支持 Chrome、Edge、Firefox 导出的 CSV；导入前会校验列名，解析失败的行会逐条列出。'
+          : '支持本应用导出的加密 .vault 文件；导入前会校验格式、版本与密码，并自动创建当前密码库备份。'}
       </Typography.Text>
 
       <Steps
@@ -281,7 +397,7 @@ export function ImportPanel() {
         current={currentStep}
         items={[
           { title: '选择文件' },
-          { title: '解密预览' },
+          { title: source === 'external' ? '解析预览' : '解密预览' },
           { title: '确认导入' },
           { title: '完成' }
         ]}
@@ -289,7 +405,7 @@ export function ImportPanel() {
 
       <Space wrap>
         <Button icon={<InboxOutlined />} onClick={() => void chooseFile()}>
-          选择导入文件
+          {source === 'external' ? '选择 CSV 文件' : '选择导入文件'}
         </Button>
         {filePath ? (
           <Typography.Text code>{filePath}</Typography.Text>
@@ -299,42 +415,69 @@ export function ImportPanel() {
       </Space>
 
       <Space wrap>
-        <Input.Password
-          aria-label="导入文件密码"
-          placeholder="输入导入文件密码"
-          style={{ width: 280 }}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
+        {source === 'vault' ? (
+          <Input.Password
+            aria-label="导入文件密码"
+            placeholder="输入导入文件密码"
+            style={{ width: 280 }}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        ) : null}
         <Button icon={<FileSearchOutlined />} loading={busy} onClick={() => void decryptPreview()}>
-          解密并预览
+          {source === 'external' ? '解析并预览' : '解密并预览'}
         </Button>
       </Space>
 
       {stage ? <Typography.Text className="transfer-stage">{stage}</Typography.Text> : null}
 
-      {decrypted ? (
+      {showPreview && incomingPayload && incomingStats ? (
         <Alert
           type="info"
           showIcon
-          message="导入文件摘要"
-          description={`凭据 ${decrypted.stats.credentials} 条 · 账号项 ${decrypted.stats.items} 个 · 图片 ${decrypted.stats.images} 张`}
+          message={source === 'external' ? '解析结果' : '导入文件摘要'}
+          description={
+            source === 'external'
+              ? `凭据 ${incomingStats.credentials} 条 · 账号项 ${incomingStats.items} 个 · 分类 ${incomingPayload.categories.length} 个 · 失败 ${failures.length} 行`
+              : `凭据 ${incomingStats.credentials} 条 · 账号项 ${incomingStats.items} 个 · 图片 ${incomingStats.images} 张`
+          }
         />
       ) : null}
 
-      <Radio.Group
-        name="import-strategy"
-        value={strategy}
-        onChange={(event) => {
-          setStrategy(event.target.value as ImportStrategy)
-          setError(null)
-        }}
-      >
-        <Radio value="overwrite">覆盖当前密码库</Radio>
-        <Radio value="merge">合并到当前密码库</Radio>
-      </Radio.Group>
+      {source === 'external' && failures.length > 0 ? (
+        <Table
+          data-testid="import-failures"
+          size="small"
+          rowKey="line"
+          pagination={false}
+          dataSource={failures}
+          columns={failureColumns}
+          title={() => `解析失败 ${failures.length} 行`}
+        />
+      ) : null}
 
-      {strategy === 'overwrite' ? (
+      {source === 'vault' ? (
+        <Radio.Group
+          name="import-strategy"
+          value={strategy}
+          onChange={(event) => {
+            setStrategy(event.target.value as ImportStrategy)
+            setError(null)
+          }}
+        >
+          <Radio value="overwrite">覆盖当前密码库</Radio>
+          <Radio value="merge">合并到当前密码库</Radio>
+        </Radio.Group>
+      ) : (
+        <Alert
+          type="info"
+          showIcon
+          message="第三方导入只合并到当前密码库"
+          description="重复的凭据默认保留当前版本，可在下方逐项或批量改为使用导入或两者都保留。"
+        />
+      )}
+
+      {source === 'vault' && strategy === 'overwrite' ? (
         <Space direction="vertical" size="small" style={{ width: '100%' }}>
           <Checkbox
             checked={keepCurrentName}
@@ -361,7 +504,7 @@ export function ImportPanel() {
         </Space>
       ) : null}
 
-      {strategy === 'merge' && sameVault ? (
+      {source === 'vault' && strategy === 'merge' && sameVault ? (
         <Alert
           data-testid="import-same-vault"
           type="error"
@@ -370,7 +513,7 @@ export function ImportPanel() {
         />
       ) : null}
 
-      {strategy === 'merge' && report && report.sites.length > 0 ? (
+      {effectiveStrategy === 'merge' && report && report.sites.length > 0 ? (
         <Space
           direction="vertical"
           size="small"
@@ -402,14 +545,18 @@ export function ImportPanel() {
           type="success"
           showIcon
           message="导入完成"
-          description={`新增 ${resultStats.addedCredentials} 条 · 覆盖 ${resultStats.updatedCredentials} 条 · 跳过 ${resultStats.skippedCredentials} 条 · 新增账号项 ${resultStats.addedItems} 个 · 新增图片 ${resultStats.addedImages} 张`}
+          description={`新增 ${resultStats.addedCredentials} 条 · 覆盖 ${resultStats.updatedCredentials} 条 · 跳过 ${resultStats.skippedCredentials} 条 · 失败 ${resultFailures.length} 行 · 新增账号项 ${resultStats.addedItems} 个 · 新增图片 ${resultStats.addedImages} 张`}
         />
       ) : null}
 
       <Button
         type="primary"
         loading={busy}
-        disabled={!decrypted || (sameVault && strategy === 'merge')}
+        disabled={
+          !incomingPayload ||
+          incomingPayload.credentials.length === 0 ||
+          (sameVault && effectiveStrategy === 'merge')
+        }
         onClick={() => void handleApply()}
       >
         应用导入

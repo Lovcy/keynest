@@ -68,3 +68,48 @@ test('加密导出、错误密码导入与正确导入恢复凭据', async () =>
     await app.close()
   }
 })
+
+test('第三方 CSV 导入先预览再合并，失败行可见', async () => {
+  const app = await launchApp()
+  const csvPath = app.pathFor('chrome-export.csv')
+  const csv = [
+    'name,url,username,password,note',
+    'CSV 示例站点,https://csv.example.test/login,csv-user,csv-secret,CSV 备注',
+    '坏行,只有,三列'
+  ].join('\n')
+
+  try {
+    await createVault(app, {
+      path: app.pathFor('csv-target.vault'),
+      name: 'E2E CSV 导入目标',
+      password: fakePassword()
+    })
+    await expect(app.page.getByText('还没有凭据')).toBeVisible()
+    await fs.writeFile(csvPath, csv)
+
+    await stubDialogs(app, { open: [csvPath] })
+    await app.page.getByRole('button', { name: /导入 \/ 导出/ }).click()
+    await app.page.getByRole('tab', { name: '导入' }).click()
+    await app.page.getByRole('radio', { name: /Chrome\/Edge\/Firefox 导出的 CSV/ }).click()
+    await app.page.getByRole('button', { name: '选择 CSV 文件' }).click()
+    await expect(app.page.getByText(csvPath)).toBeVisible()
+
+    await app.page.getByRole('button', { name: '解析并预览' }).click()
+    await expect(app.page.getByText('解析结果')).toBeVisible()
+    await expect(
+      app.page.getByText(/凭据 1 条 · 账号项 1 个 · 分类 0 个 · 失败 1 行/)
+    ).toBeVisible()
+    await expect(app.page.getByTestId('import-failures')).toContainText('字段数量与表头不一致')
+    await expect(app.page.getByText('第三方导入只合并到当前密码库')).toBeVisible()
+
+    await app.page.getByRole('button', { name: '应用导入' }).click()
+    await expect(app.page.getByText('导入完成')).toBeVisible()
+    await expect(app.page.getByTestId('import-result')).toContainText('失败 1 行')
+
+    await app.page.keyboard.press('Escape')
+    await expect(app.page.getByText('CSV 示例站点').first()).toBeVisible()
+    await expect(app.page.getByText('csv-secret')).toHaveCount(0)
+  } finally {
+    await app.close()
+  }
+})

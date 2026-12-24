@@ -7,7 +7,11 @@ import type { Credential, VaultPayload } from '@shared/types/vault'
 import { createVaultContainer } from '../../../main/services/crypto'
 import { grantVaultPath, resetVaultPathGrants } from '../../../main/services/paths'
 import { SessionService } from '../../../main/services/session'
-import { decryptImportFile, exportVaultFile } from '../../../main/services/transfer'
+import {
+  decryptImportFile,
+  exportVaultFile,
+  parseExternalImportFile
+} from '../../../main/services/transfer'
 import { unlockVaultFile } from '../../../main/services/vault-file'
 
 const FAST_KDF = { n: 16384, r: 8, p: 1 }
@@ -365,5 +369,117 @@ describe('decryptImportFile', () => {
     await expect(
       decryptImportFile({ session, path: importPath, password: 'import-pass-123' })
     ).rejects.toMatchObject({ code: 'E_LOCKED' })
+  })
+})
+
+describe('parseExternalImportFile', () => {
+  const CHROME_CSV =
+    'name,url,username,password,note\n示例站点,https://example.com,alice,secret,工作账号'
+
+  async function writeCsv(name: string, content: string): Promise<string> {
+    const path = join(directory, name)
+    await fs.writeFile(path, content)
+    grantVaultPath(path)
+    return path
+  }
+
+  it('解析 CSV 并返回规范化凭据与统计', async () => {
+    const path = await writeCsv('chrome.csv', CHROME_CSV)
+
+    const result = await parseExternalImportFile({ session, path })
+
+    expect(result.payload.credentials).toHaveLength(1)
+    expect(result.payload.credentials[0]).toMatchObject({
+      name: '示例站点',
+      type: 'website',
+      url: 'https://example.com',
+      notes: '工作账号'
+    })
+    expect(result.payload.credentials[0]?.items[0]).toMatchObject({
+      username: 'alice',
+      password: 'secret',
+      isDefault: true
+    })
+    expect(result.stats).toEqual({ credentials: 1, items: 1, images: 0 })
+    expect(result.failures).toEqual([])
+    expect(result.failedRows).toBe(0)
+  })
+
+  it('部分行失败时返回成功行与失败清单', async () => {
+    const path = await writeCsv('mixed.csv', `${CHROME_CSV}\n坏行,只有,三列`)
+
+    const result = await parseExternalImportFile({ session, path })
+
+    expect(result.payload.credentials).toHaveLength(1)
+    expect(result.failedRows).toBe(1)
+    expect(result.failures).toEqual([{ line: 3, reason: 'E_IMPORT_ROW_FIELDS' }])
+  })
+
+  it('全部行失败时返回空 payload 并保留失败清单', async () => {
+    const header = CHROME_CSV.split('\n')[0]
+    const path = await writeCsv('all-bad.csv', `${header}\n坏行,只有,三列\n也坏,只有,三列`)
+
+    const result = await parseExternalImportFile({ session, path })
+
+    expect(result.payload.credentials).toEqual([])
+    expect(result.failedRows).toBe(2)
+    expect(result.failures).toEqual([
+      { line: 2, reason: 'E_IMPORT_ROW_FIELDS' },
+      { line: 3, reason: 'E_IMPORT_ROW_FIELDS' }
+    ])
+  })
+
+  it('缺少必填列返回不支持的格式', async () => {
+    const path = await writeCsv('wrong.csv', 'foo,bar\n1,2')
+    await expect(parseExternalImportFile({ session, path })).rejects.toMatchObject({
+      code: 'E_IMPORT_UNSUPPORTED_FORMAT'
+    })
+  })
+
+  it('空文件返回空 payload，由渲染进程提示没有可导入数据', async () => {
+    const path = await writeCsv('empty.csv', '')
+
+    const result = await parseExternalImportFile({ session, path })
+
+    expect(result.payload.credentials).toEqual([])
+    expect(result.failedRows).toBe(0)
+  })
+
+  it('文件不存在返回读取失败', async () => {
+    const path = join(directory, 'missing.csv')
+    grantVaultPath(path)
+    await expect(parseExternalImportFile({ session, path })).rejects.toMatchObject({
+      code: 'E_IMPORT_READ_FAILED'
+    })
+  })
+
+  it('拒绝未授权路径', async () => {
+    const path = join(directory, 'rogue.csv')
+    await fs.writeFile(path, CHROME_CSV)
+    await expect(parseExternalImportFile({ session, path })).rejects.toMatchObject({
+      code: 'E_INVALID_INPUT'
+    })
+  })
+
+  it('拒绝非 .csv 扩展名', async () => {
+    await expect(parseExternalImportFile({ session, path: vaultPath })).rejects.toMatchObject({
+      code: 'E_INVALID_INPUT'
+    })
+  })
+
+  it('锁定状态拒绝解析', async () => {
+    const path = await writeCsv('locked.csv', CHROME_CSV)
+    await session.lock('manual')
+    await expect(parseExternalImportFile({ session, path })).rejects.toMatchObject({
+      code: 'E_LOCKED'
+    })
+  })
+
+  it('解析不产生临时文件', async () => {
+    const before = (await fs.readdir(directory)).sort()
+    const path = await writeCsv('chrome.csv', CHROME_CSV)
+    await parseExternalImportFile({ session, path })
+    const after = (await fs.readdir(directory)).sort()
+    expect(after).toEqual([...before, 'chrome.csv'].sort())
   })
 })

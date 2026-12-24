@@ -1,6 +1,14 @@
-import { resolve } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { promises as fs } from 'node:fs'
+import { extname, resolve } from 'node:path'
+import { EXTERNAL_IMPORT_EXTENSION, EXTERNAL_IMPORT_MAX_BYTES } from '@shared/constants'
+import { buildExternalImportPayload, parseExternalImport } from '@shared/import/external-import'
 import { countImportStats } from '@shared/merge'
-import type { DecryptImportResult, ExportVaultResult } from '@shared/types/ipc'
+import type {
+  DecryptImportResult,
+  ExportVaultResult,
+  ExternalImportResult
+} from '@shared/types/ipc'
 import type { VaultPayload } from '@shared/types/vault'
 import { createVaultContainer } from './crypto'
 import { VaultError } from './errors'
@@ -114,5 +122,63 @@ export async function decryptImportFile(options: {
     }
   } finally {
     unlocked.dek.fill(0)
+  }
+}
+
+/**
+ * 解析第三方明文 CSV。
+ *
+ * 只做读取与解析，不写盘、不修改当前密码库；解析结果随预览返回渲染进程。
+ * 文件路径必须来自系统对话框授权，且扩展名为 `.csv`。
+ */
+export async function parseExternalImportFile(options: {
+  session: SessionService
+  path: string
+}): Promise<ExternalImportResult> {
+  assertUnlocked(options.session)
+
+  const normalized = normalizeVaultPath(options.path)
+  if (
+    extname(normalized).toLowerCase() !== EXTERNAL_IMPORT_EXTENSION ||
+    !isVaultPathGranted(normalized)
+  ) {
+    throw new VaultError('E_INVALID_INPUT')
+  }
+
+  let size: number
+  try {
+    const stats = await fs.stat(normalized)
+    if (!stats.isFile()) throw new VaultError('E_IMPORT_READ_FAILED')
+    size = stats.size
+  } catch (error) {
+    if (error instanceof VaultError) throw error
+    throw new VaultError('E_IMPORT_READ_FAILED')
+  }
+  if (size > EXTERNAL_IMPORT_MAX_BYTES) throw new VaultError('E_IMPORT_FILE_TOO_LARGE')
+
+  let text: string
+  try {
+    text = await fs.readFile(normalized, 'utf8')
+  } catch {
+    throw new VaultError('E_IMPORT_READ_FAILED')
+  }
+
+  const outcome = parseExternalImport({ text, byteLength: Buffer.byteLength(text, 'utf8') })
+  // 「没有可导入数据」不算硬错误：失败行清单要留给用户查看，由渲染进程显示固定文案。
+  if (outcome.status === 'error' && outcome.code !== 'E_IMPORT_EMPTY') {
+    throw new VaultError(outcome.code)
+  }
+
+  const payload = buildExternalImportPayload(outcome.rows, {
+    newId: () => randomUUID(),
+    now: new Date().toISOString(),
+    vaultName: options.session.getSession().vaultName ?? '导入'
+  })
+
+  return {
+    payload,
+    stats: countImportStats(payload),
+    failures: outcome.failures,
+    failedRows: outcome.failures.length
   }
 }

@@ -90,6 +90,8 @@ src/
 │  ├─ password-history.ts   密码历史纯函数（追加/恢复/上限/记录判定，随机 id 注入）
 │  ├─ site-matching.ts      站点来源解析与凭据网址精确匹配（scheme/host/port、IDN）
 │  ├─ bridge-protocol.ts    桥接帧编解码（4 字节小端长度 + UTF-8 JSON，纯 Uint8Array）
+│  ├─ import/csv.ts         CSV 词法解析（RFC 4180 子集，纯函数）
+│  ├─ import/external-import.ts 第三方 CSV 列名映射、逐行规范化、失败报告与 payload 构建（纯函数）
 │  ├─ schemas/vault.ts      入参与 payload zod schema（已实现）
 │  ├─ schemas/settings.ts   应用设置读取、局部更新与移除最近记录 schema
 │  ├─ schemas/transfer.ts   导出、解密导入与改密入参 zod schema
@@ -175,6 +177,13 @@ DEK 与 salt 调 `createVaultContainer` 重新加密 payload → `writeFileAtomi
 `vault:create-safety-backup` 创建 `pre-import` 备份，备份失败即中止，再由 `vault:save`
 原子写入。覆盖保留当前 `vault.id`、`createdAt`、`settings` 与主密码；合并按规范化 URL、
 账号名、分类/标签名称与图片哈希复用或新建，`vaultId` 相同仅允许覆盖。
+
+**第三方 CSV 导入**：`dialog:pick-external-import-file` 授权 `.csv` 路径 → `vault:parse-external-import`
+→ Main 用 `fs.stat` 先校验大小上限（16 MiB）、读文件、调用 `src/shared/import/` 纯函数解析，
+返回规范化凭据、统计与失败行清单。解析层按列名映射（`url`/`username`/`password` 必填，未知列忽略），
+逐行失败只记录行号与固定原因，不中止其余行。Renderer 用同一套 `merge.ts` 判定冲突并合并，
+但只提供合并策略、冲突默认「保留当前」；失败行仅在导入对话框内展示，关闭即丢弃。
+解析过程不写临时文件、不联网、不落日志。详见 `docs/IMPORT_CENTER.md`。
 
 **备份与改密**：`backups.ts` 生成 `pre-import`/`pre-rekey`/`pre-migration`/`pre-restore` 备份并各保留
 最近 3 份；解锁或创建成功后每会话最多刷新一次 `<vault>.bak`，失败不阻止解锁。`vault:change-password`

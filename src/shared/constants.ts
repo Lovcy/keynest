@@ -14,6 +14,13 @@ export const SETTINGS_FILE_NAME = 'settings.json'
 export const SETTINGS_MAX_BYTES = 64 * 1024
 export const BACKUP_REMINDER_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000
 
+/** 第三方明文导入的文件大小上限（字节）。 */
+export const EXTERNAL_IMPORT_MAX_BYTES = 16 * 1024 * 1024
+/** 第三方明文导入的数据行上限。 */
+export const EXTERNAL_IMPORT_MAX_ROWS = 20_000
+/** 第三方导入接受的文件扩展名。 */
+export const EXTERNAL_IMPORT_EXTENSION = '.csv'
+
 /** 浏览器桥接协议版本；host 与扩展必须一致。 */
 export const BRIDGE_PROTOCOL_VERSION = 1
 /** Native Messaging host 名称，同时用作 manifest 文件名与注册表项名。 */

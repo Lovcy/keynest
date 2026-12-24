@@ -106,6 +106,25 @@ export interface DecryptImportResult {
   stats: ImportStats
 }
 
+export interface ParseExternalImportInput {
+  path: string
+}
+
+export interface ExternalImportFailureInfo {
+  /** 原始文件中的行号，从 1 开始且包含表头行。 */
+  line: number
+  reason: ErrorCode
+}
+
+export interface ExternalImportResult {
+  payload: VaultPayload
+  stats: ImportStats
+  /** 解析失败的行；不含任何字段值，仅本次导入会话使用。 */
+  failures: ExternalImportFailureInfo[]
+  /** 解析成功但未通过行级校验的行数。 */
+  failedRows: number
+}
+
 export interface SafetyBackupResult {
   path: string | null
 }
@@ -162,6 +181,7 @@ export interface WorkbenchApi {
     pickVault(): Promise<Result<PathSelection | null>>
     pickNewVaultPath(input: { defaultName: string }): Promise<Result<PathSelection | null>>
     pickImportFile(): Promise<Result<PathSelection | null>>
+    pickExternalImportFile(): Promise<Result<PathSelection | null>>
     pickExportPath(input: { defaultName: string }): Promise<Result<PathSelection | null>>
   }
   vault: {
@@ -174,6 +194,7 @@ export interface WorkbenchApi {
     changePassword(input: ChangePasswordInput): Promise<Result<ChangePasswordResult>>
     exportVault(input: ExportVaultInput): Promise<Result<ExportVaultResult>>
     decryptImport(input: DecryptImportInput): Promise<Result<DecryptImportResult>>
+    parseExternalImport(input: ParseExternalImportInput): Promise<Result<ExternalImportResult>>
     createSafetyBackup(): Promise<Result<SafetyBackupResult>>
     close(): Promise<Result<void>>
   }

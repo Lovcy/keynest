@@ -19,6 +19,7 @@ export const workbenchApi: WorkbenchApi = {
     pickVault: () => ipcRenderer.invoke(IPC_CHANNELS.dialogPickVault),
     pickNewVaultPath: (input) => ipcRenderer.invoke(IPC_CHANNELS.dialogPickNewVaultPath, input),
     pickImportFile: () => ipcRenderer.invoke(IPC_CHANNELS.dialogPickImportFile),
+    pickExternalImportFile: () => ipcRenderer.invoke(IPC_CHANNELS.dialogPickExternalImportFile),
     pickExportPath: (input) => ipcRenderer.invoke(IPC_CHANNELS.dialogPickExportPath, input)
   },
   vault: {
@@ -31,6 +32,8 @@ export const workbenchApi: WorkbenchApi = {
     changePassword: (input) => ipcRenderer.invoke(IPC_CHANNELS.vaultChangePassword, input),
     exportVault: (input) => ipcRenderer.invoke(IPC_CHANNELS.vaultExport, input),
     decryptImport: (input) => ipcRenderer.invoke(IPC_CHANNELS.vaultDecryptImport, input),
+    parseExternalImport: (input) =>
+      ipcRenderer.invoke(IPC_CHANNELS.vaultParseExternalImport, input),
     createSafetyBackup: () => ipcRenderer.invoke(IPC_CHANNELS.vaultCreateSafetyBackup),
     close: () => ipcRenderer.invoke(IPC_CHANNELS.vaultClose)
   },

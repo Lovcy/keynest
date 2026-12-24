@@ -121,6 +121,76 @@ describe('vault:create-safety-backup', () => {
   })
 })
 
+describe('vault:parse-external-import handler', () => {
+  const CHROME_CSV =
+    'name,url,username,password,note\n示例站点,https://example.com,alice,secret,备注'
+
+  it('拒绝缺失 path 的入参', async () => {
+    const handlers = handlersFor(session)
+    await expect(handlers.parseExternalImport({})).rejects.toMatchObject({
+      code: 'E_INVALID_INPUT'
+    })
+  })
+
+  it('拒绝未授权路径', async () => {
+    const handlers = handlersFor(session)
+    const roguePath = join(directory, 'rogue.csv')
+    await fs.writeFile(roguePath, CHROME_CSV)
+    await expect(handlers.parseExternalImport({ path: roguePath })).rejects.toMatchObject({
+      code: 'E_INVALID_INPUT'
+    })
+  })
+
+  it('拒绝非 .csv 扩展名', async () => {
+    const handlers = handlersFor(session)
+    await expect(handlers.parseExternalImport({ path: vaultPath })).rejects.toMatchObject({
+      code: 'E_INVALID_INPUT'
+    })
+  })
+
+  it('解析成功返回 payload、统计与失败清单', async () => {
+    const handlers = handlersFor(session)
+    const csvPath = join(directory, 'chrome.csv')
+    grantVaultPath(csvPath)
+    await fs.writeFile(csvPath, `${CHROME_CSV}\n坏行,只有,三列`)
+
+    const result = await handlers.parseExternalImport({ path: csvPath })
+
+    expect(result.payload.credentials).toHaveLength(1)
+    expect(result.payload.credentials[0]).toMatchObject({
+      name: '示例站点',
+      url: 'https://example.com'
+    })
+    expect(result.stats).toEqual({ credentials: 1, items: 1, images: 0 })
+    expect(result.failedRows).toBe(1)
+    expect(result.failures).toEqual([{ line: 3, reason: 'E_IMPORT_ROW_FIELDS' }])
+  })
+
+  it('不支持的格式返回固定错误', async () => {
+    const handlers = handlersFor(session)
+    const csvPath = join(directory, 'wrong.csv')
+    grantVaultPath(csvPath)
+    await fs.writeFile(csvPath, 'foo,bar\n1,2')
+
+    await expect(handlers.parseExternalImport({ path: csvPath })).rejects.toMatchObject({
+      code: 'E_IMPORT_UNSUPPORTED_FORMAT'
+    })
+  })
+
+  it('未解锁时返回 E_LOCKED', async () => {
+    const locked = new SessionService({ appVersion: '0.1.0-test', kdf: FAST_KDF })
+    locked.bootstrap()
+    const handlers = handlersFor(locked)
+    const csvPath = join(directory, 'locked.csv')
+    grantVaultPath(csvPath)
+    await fs.writeFile(csvPath, CHROME_CSV)
+
+    await expect(handlers.parseExternalImport({ path: csvPath })).rejects.toMatchObject({
+      code: 'E_LOCKED'
+    })
+  })
+})
+
 describe('vault:change-password handler', () => {
   it('改密成功后保持解锁并返回时间戳', async () => {
     const handlers = handlersFor(session)

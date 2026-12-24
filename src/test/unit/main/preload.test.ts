@@ -51,6 +51,14 @@ describe('preload 窄接口', () => {
     await workbenchApi.dialog.pickImportFile()
     expect(mocks.invoke).toHaveBeenCalledWith('dialog:pick-import-file')
 
+    await workbenchApi.dialog.pickExternalImportFile()
+    expect(mocks.invoke).toHaveBeenCalledWith('dialog:pick-external-import-file')
+
+    await workbenchApi.vault.parseExternalImport({ path: 'C:/vault/export.csv' })
+    expect(mocks.invoke).toHaveBeenCalledWith('vault:parse-external-import', {
+      path: 'C:/vault/export.csv'
+    })
+
     await workbenchApi.dialog.pickExportPath({ defaultName: 'mine' })
     expect(mocks.invoke).toHaveBeenCalledWith('dialog:pick-export-path', { defaultName: 'mine' })
 

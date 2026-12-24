@@ -2,7 +2,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Credential, VaultPayload } from '@shared/types/vault'
-import type { WorkbenchApi } from '@shared/types/ipc'
+import type { ExternalImportResult, WorkbenchApi } from '@shared/types/ipc'
 import { ImportPanel } from '../../../renderer/src/components/transfer/ImportPanel'
 import { useVaultStore } from '../../../renderer/src/stores/vault-store'
 
@@ -70,18 +70,37 @@ function statsFor(value: VaultPayload) {
   }
 }
 
-function installApi(decrypted: VaultPayload, overrides: Record<string, unknown> = {}) {
+function installApi(
+  decrypted: VaultPayload,
+  overrides: Record<string, unknown> = {},
+  external?: ExternalImportResult
+) {
   const api = {
     dialog: {
       pickImportFile: vi.fn(async () => ({
         ok: true as const,
         data: { path: 'C:/backup/x.vault' }
+      })),
+      pickExternalImportFile: vi.fn(async () => ({
+        ok: true as const,
+        data: { path: 'C:/backup/x.csv' }
       }))
     },
     vault: {
       decryptImport: vi.fn(async () => ({
         ok: true as const,
         data: { payload: decrypted, stats: statsFor(decrypted) }
+      })),
+      parseExternalImport: vi.fn(async () => ({
+        ok: true as const,
+        data:
+          external ??
+          ({
+            payload: payload({}, []),
+            stats: { credentials: 0, items: 0, images: 0 },
+            failures: [],
+            failedRows: 0
+          } satisfies ExternalImportResult)
       })),
       createSafetyBackup: vi.fn(async () => ({
         ok: true as const,
@@ -101,6 +120,31 @@ function installApi(decrypted: VaultPayload, overrides: Record<string, unknown> 
     value: api as unknown as WorkbenchApi
   })
   return api
+}
+
+function externalResult(
+  credentials: Credential[],
+  failures: ExternalImportResult['failures'] = [],
+  categories: VaultPayload['categories'] = []
+): ExternalImportResult {
+  const incoming = { ...payload({ id: 'vault-external' }, credentials), categories }
+  return {
+    payload: incoming,
+    stats: statsFor(incoming),
+    failures,
+    failedRows: failures.length
+  }
+}
+
+async function selectCsvSource(): Promise<void> {
+  fireEvent.click(screen.getByRole('radio', { name: /Chrome\/Edge\/Firefox 导出的 CSV/ }))
+}
+
+async function parseCsv(): Promise<void> {
+  await selectCsvSource()
+  fireEvent.click(screen.getByRole('button', { name: /选择 CSV 文件/ }))
+  await screen.findByText('C:/backup/x.csv')
+  fireEvent.click(screen.getByRole('button', { name: /解析并预览/ }))
 }
 
 async function decryptFile(): Promise<void> {
@@ -248,5 +292,151 @@ describe('ImportPanel', () => {
     await screen.findByText('导入前备份失败，已取消导入：保存失败')
     expect(api.vault.save).not.toHaveBeenCalled()
     expect(useVaultStore.getState().payload?.vault.id).toBe('vault-current')
+  })
+
+  it('CSV 来源只提供合并策略，不提供覆盖', async () => {
+    const incoming = externalResult([credential({ id: 'cred-csv', name: 'CSV 站点' })])
+    installApi(payload({}, [credential()]), {}, incoming)
+    render(<ImportPanel />)
+
+    await parseCsv()
+    await screen.findByText('解析结果')
+
+    expect(screen.queryByRole('radio', { name: '覆盖当前密码库' })).not.toBeInTheDocument()
+    expect(screen.getByText('第三方导入只合并到当前密码库')).toBeInTheDocument()
+  })
+
+  it('CSV 预览展示凭据、账号项、分类与失败行数', async () => {
+    const incoming = externalResult(
+      [credential({ id: 'cred-csv', categoryId: 'cat-1' })],
+      [{ line: 4, reason: 'E_IMPORT_ROW_FIELDS' }],
+      [{ id: 'cat-1', name: '工作', builtin: false, order: 0 }]
+    )
+    installApi(payload({}, [credential()]), {}, incoming)
+    render(<ImportPanel />)
+
+    await parseCsv()
+
+    expect(await screen.findByText('解析结果')).toBeInTheDocument()
+    expect(screen.getByText(/凭据 1 条 · 账号项 1 个 · 分类 1 个 · 失败 1 行/)).toBeInTheDocument()
+    expect(screen.getByTestId('import-failures')).toHaveTextContent('字段数量与表头不一致')
+    expect(screen.getByTestId('import-failures')).toHaveTextContent('4')
+  })
+
+  it('CSV 预览与失败清单不含秘密', async () => {
+    const incoming = externalResult(
+      [
+        credential({
+          id: 'cred-csv',
+          name: 'CSV 站点',
+          url: 'https://csv.example.test/',
+          notes: 'csv-note-plaintext',
+          items: [
+            {
+              passwordHistory: [],
+              id: 'item-csv',
+              name: '主号',
+              username: 'csv-user@example.test',
+              password: 'csv-secret',
+              notes: '',
+              isDefault: true,
+              createdAt: NOW,
+              updatedAt: NOW
+            }
+          ]
+        })
+      ],
+      [{ line: 4, reason: 'E_IMPORT_ROW_FIELDS' }]
+    )
+    installApi(payload({}, [credential()]), {}, incoming)
+    render(<ImportPanel />)
+
+    await parseCsv()
+    await screen.findByText('解析结果')
+
+    expect(document.body.textContent).not.toContain('csv-secret')
+    expect(document.body.textContent).not.toContain('current-secret')
+    expect(document.body.textContent).not.toContain('csv-note-plaintext')
+  })
+
+  it('CSV 导入默认保留当前，冲突未修改时按跳过处理并展示失败行数', async () => {
+    const incoming = externalResult(
+      [
+        credential({
+          id: 'cred-csv',
+          name: '示例站点（CSV）',
+          items: [
+            {
+              passwordHistory: [],
+              id: 'item-csv',
+              name: '主号',
+              username: 'user@example.test',
+              password: 'csv-secret',
+              notes: '',
+              isDefault: true,
+              createdAt: NOW,
+              updatedAt: NOW
+            }
+          ]
+        })
+      ],
+      [{ line: 5, reason: 'E_IMPORT_ROW_FIELDS' }]
+    )
+    const api = installApi(payload({}, [credential()]), {}, incoming)
+    render(<ImportPanel />)
+
+    await parseCsv()
+    await screen.findByTestId('import-conflicts')
+    fireEvent.click(screen.getByText('应用导入'))
+
+    const result = await screen.findByTestId('import-result')
+    expect(result.textContent).toContain('跳过 1 条')
+    expect(result.textContent).toContain('失败 1 行')
+
+    const saved = vi.mocked(api.vault.save).mock.calls[0][0] as { payload: VaultPayload }
+    expect(saved.payload.credentials[0].items[0].password).toBe('current-secret')
+    expect(document.body.textContent).not.toContain('csv-secret')
+  })
+
+  it('CSV 全部行失败时提示没有可导入数据且不进入预览', async () => {
+    installApi(
+      payload({}, [credential()]),
+      {},
+      {
+        payload: payload({}, []),
+        stats: { credentials: 0, items: 0, images: 0 },
+        failures: [{ line: 2, reason: 'E_IMPORT_ROW_FIELDS' }],
+        failedRows: 1
+      }
+    )
+    render(<ImportPanel />)
+
+    await parseCsv()
+
+    expect(await screen.findByText('没有可导入的数据')).toBeInTheDocument()
+    expect(screen.queryByText('解析结果')).not.toBeInTheDocument()
+    expect(screen.getByTestId('import-failures')).toHaveTextContent('字段数量与表头不一致')
+  })
+
+  it('CSV 不支持的格式显示固定错误且不进入预览', async () => {
+    installApi(payload({}, [credential()]), {
+      vault: {
+        parseExternalImport: vi.fn(async () => ({
+          ok: false as const,
+          error: {
+            code: 'E_IMPORT_UNSUPPORTED_FORMAT',
+            message: '不支持的导入格式，请使用 Chrome、Edge 或 Firefox 导出的 CSV'
+          }
+        }))
+      }
+    })
+    render(<ImportPanel />)
+
+    await parseCsv()
+
+    expect(
+      await screen.findByText('不支持的导入格式，请使用 Chrome、Edge 或 Firefox 导出的 CSV')
+    ).toBeInTheDocument()
+    expect(screen.queryByText('解析结果')).not.toBeInTheDocument()
   })
 })

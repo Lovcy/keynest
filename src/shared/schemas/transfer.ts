@@ -13,6 +13,10 @@ export const decryptImportInputSchema = z.object({
   password: z.string().min(1)
 })
 
+export const parseExternalImportInputSchema = z.object({
+  path: z.string().min(1).max(4096)
+})
+
 export const changePasswordInputSchema = z.object({
   oldPassword: z.string().min(1),
   newPassword: z.string().min(8)

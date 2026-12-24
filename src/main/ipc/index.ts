@@ -1,5 +1,7 @@
 import type { IpcMainInvokeEvent } from 'electron'
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { extname } from 'node:path'
+import { EXTERNAL_IMPORT_EXTENSION } from '@shared/constants'
 import { ERROR_MESSAGES } from '@shared/error-codes'
 import type { ErrorCode } from '@shared/error-codes'
 import { IPC_CHANNELS, IPC_EVENTS } from '@shared/ipc-channels'
@@ -161,6 +163,22 @@ export function registerIpcHandlers(deps: {
     return { path }
   })
 
+  handle<unknown, PathSelection | null>(IPC_CHANNELS.dialogPickExternalImportFile, async () => {
+    const result = await dialog.showOpenDialog({
+      title: '选择第三方导入文件',
+      properties: ['openFile'],
+      filters: [{ name: 'CSV', extensions: ['csv'] }]
+    })
+    if (result.canceled || result.filePaths.length === 0) return null
+
+    const path = result.filePaths[0]
+    if (extname(path).toLowerCase() !== EXTERNAL_IMPORT_EXTENSION) {
+      throw new VaultError('E_INVALID_INPUT')
+    }
+    grantVaultPath(path)
+    return { path }
+  })
+
   handle<unknown, PathSelection | null>(IPC_CHANNELS.dialogPickExportPath, async (input) => {
     const parsed = parseInput(pickNewVaultPathInputSchema, input)
     const result = await dialog.showSaveDialog({
@@ -195,6 +213,9 @@ export function registerIpcHandlers(deps: {
   handle(IPC_CHANNELS.settingsForgetRecent, (input) => settingsHandlers.forgetRecent(input))
   handle(IPC_CHANNELS.vaultExport, (input) => transferHandlers.exportVault(input))
   handle(IPC_CHANNELS.vaultDecryptImport, (input) => transferHandlers.decryptImport(input))
+  handle(IPC_CHANNELS.vaultParseExternalImport, (input) =>
+    transferHandlers.parseExternalImport(input)
+  )
   handle(IPC_CHANNELS.vaultCreateSafetyBackup, () => transferHandlers.createSafetyBackup())
   handle(IPC_CHANNELS.vaultChangePassword, (input) => transferHandlers.changePassword(input))
   handle(IPC_CHANNELS.backupList, () => backupHandlers.list())
