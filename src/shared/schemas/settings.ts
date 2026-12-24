@@ -25,7 +25,8 @@ export const appSettingsSchema = z
     lastVaultPath: settingsVaultPathSchema.nullable(),
     recentVaults: recentVaultsSchema,
     windowBounds: windowBoundsSchema.optional(),
-    backupReminderEnabled: z.boolean()
+    backupReminderEnabled: z.boolean(),
+    autoBackupEnabled: z.boolean()
   })
   .strict()
 
@@ -36,7 +37,8 @@ export const appSettingsFieldSchemas = {
   lastVaultPath: settingsVaultPathSchema.nullable(),
   recentVaults: recentVaultsSchema,
   windowBounds: windowBoundsSchema.optional(),
-  backupReminderEnabled: z.boolean()
+  backupReminderEnabled: z.boolean(),
+  autoBackupEnabled: z.boolean()
 } as const
 
 /** 渲染进程可编辑字段；最近密码库与窗口尺寸只能由主进程维护。 */
@@ -44,7 +46,8 @@ export const settingsPatchSchema = z
   .object({
     theme: themeModeSchema.optional(),
     openLastVaultOnStart: z.boolean().optional(),
-    backupReminderEnabled: z.boolean().optional()
+    backupReminderEnabled: z.boolean().optional(),
+    autoBackupEnabled: z.boolean().optional()
   })
   .strict()
 

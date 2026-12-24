@@ -15,4 +15,6 @@ export interface AppSettings {
   recentVaults: string[]
   windowBounds?: WindowBounds
   backupReminderEnabled: boolean
+  /** 保存后延迟生成自动备份；只存开关，不含备份路径或密码。 */
+  autoBackupEnabled: boolean
 }

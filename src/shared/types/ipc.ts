@@ -1,6 +1,7 @@
 import type { ErrorCode } from '../error-codes'
 import type { MigrationMeta } from '../migrations'
 import type { PasswordGeneratorOptions } from '../password-generator'
+import type { BackupInfo, BackupPathInput, BackupRestoreResult, BackupVerifyResult } from './backup'
 import type { Result } from './common'
 import type { AppSettings } from './settings'
 import type { AutoLockMinutes, VaultMeta, VaultPayload } from './vault'
@@ -182,6 +183,12 @@ export interface WorkbenchApi {
   }
   password: {
     generate(options: PasswordGeneratorOptions): Promise<Result<GeneratePasswordResult>>
+  }
+  backup: {
+    list(): Promise<Result<BackupInfo[]>>
+    create(): Promise<Result<BackupInfo>>
+    verify(input: BackupPathInput): Promise<Result<BackupVerifyResult>>
+    restore(input: BackupPathInput): Promise<Result<BackupRestoreResult>>
   }
   shell: {
     openUrl(url: string): Promise<Result<void>>

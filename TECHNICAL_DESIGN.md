@@ -1570,6 +1570,7 @@ interface AppSettings {
   recentVaults: string[];
   windowBounds?: { width: number; height: number; x?: number; y?: number };
   backupReminderEnabled: boolean;
+  autoBackupEnabled: boolean;
 }
 ```
 
@@ -1821,5 +1822,40 @@ interface Credential {
 - 安全：回收站内容明文只存在于加密 payload 与解锁后的内存中，随锁定/关闭清空；不写日志、
   不进设置文件、不发起网络请求、不持久化到 `localStorage`/`indexedDB`。
 - 本增量不改变 KDF、AEAD、密钥层级、AAD、nonce 规则与容器格式，不新增 IPC 通道。
+
+### 11. 备份中心（v0.2.1 增量）
+
+- 备份定义：备份中心备份是**当前 `.vault` 文件的原始加密字节副本**，由 `fs.copyFile` 生成，
+  不解密、不改写、不写回 payload，因此不会触发保存链路或再次触发自动备份。
+  安全备份（`pre-import`/`pre-rekey`/`pre-migration`/`pre-restore`）与 `.bak` 兜底机制保持不变。
+- 命名与位置：备份与密码库同目录，文件名为 `<库名>.backup-<yyyyMMddHHmmssSSS>.vault`，
+  时间戳取本地时间；`assertBackupPath` 要求路径与当前会话密码库同目录且文件名匹配该模式，
+  否则返回 `E_INVALID_INPUT`，渲染进程无法读取任意路径。
+- 保留策略：每个密码库最多保留 5 份（`VAULT_BACKUP_KEEP`），`createBackup` 生成后按文件名
+  排序删除最旧的超出部分；单份大小受 `VAULT_MAX_BYTES`（512 MiB）约束。
+- 自动备份：主进程 `AutoBackupScheduler` 在 `vault:save` 成功后以 5 分钟防抖调度，
+  触发时若 `autoBackupEnabled` 开启、会话仍为 `unlocked` 且路径未变则生成一份备份；
+  锁定、关闭或退出时 `cancel`/`dispose` 清除定时器。调度器放在主进程，渲染进程刷新不会丢计时。
+- 验证：`verifyBackup` 先做路径校验，再 `unlockVaultFile(path, password, undefined, { migrate: false })`
+  复用容器解析、AEAD 认证与 `vaultPayloadSchema` 校验，返回 `{ createdAt, stats }` 并清零 DEK；
+  只读路径不写盘。失败原样返回 `E_BAD_PASSWORD_OR_CORRUPT` / `E_UNSUPPORTED_VERSION` /
+  `E_FILE_CORRUPT`。
+- 恢复：`restoreBackup` 分五步——验证备份 → `createSafetyBackup(vaultPath, 'pre-restore')`
+  → 读取备份字节 → `writeFileAtomic` 原子替换当前密码库 → `session.reloadAfterRestore(password)`
+  重新解锁并 `applyUnlocked`。重新解锁失败时把 `pre-restore` 备份原子写回，保证原库可用；
+  恢复结果额外返回恢复后的 payload，渲染层用 `applyImportedPayload` 刷新界面。
+- 设置项：`AppSettings.autoBackupEnabled` 默认 `true`，写入 `settings.json`；
+  `appSettingsSchema`、`appSettingsFieldSchemas`、`settingsPatchSchema` 与
+  `SETTINGS_FIELDS` 同步，读取时字段缺失或损坏回退默认值，不提升 `SETTINGS_VERSION`。
+  该设置不含备份路径、密码或任何凭据内容。
+- IPC：新增 `backup:list`（锁定态返回空数组）、`backup:create`、`backup:verify`、
+  `backup:restore` 四个通道，全部返回 `Result<T>`，主进程用 `backupPathInputSchema` 二次校验。
+  类型定义在 `src/shared/types/backup.ts`，避免 `src/shared` 反向依赖 `src/main`。
+- 界面：`BackupPage` 走 `/vault/backup`，侧边栏加入口；列表按时间倒序展示备份时间、
+  文件大小与校验状态（未校验/已通过/校验失败），每行提供「验证」与「恢复」；
+  验证弹窗输入主密码后展示内容统计，恢复弹窗先验证再二次确认，成功后刷新列表与 payload。
+  页面只展示时间、大小与统计，不展示凭据内容、密码、PIN、卡号或备注。
+- 边界：首页备份提醒仍按「最近加密导出」计算，不因本地备份而改变语义；
+  永久删除凭据不会清理历史备份；本增量不改变 KDF、AEAD、密钥层级、AAD、nonce 规则与容器格式。
 
 **文档结束**

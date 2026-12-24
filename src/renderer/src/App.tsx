@@ -6,6 +6,7 @@ import { ClipboardNotifier } from './components/ClipboardNotifier'
 import { VaultShell } from './components/layout/VaultShell'
 import { PagePlaceholder } from './components/PagePlaceholder'
 import { SessionBridge } from './components/SessionBridge'
+import { BackupPage } from './routes/BackupPage'
 import { CreateVaultPage } from './routes/CreateVaultPage'
 import { CredentialDetailPage } from './routes/CredentialDetailPage'
 import { EntryRedirect } from './routes/EntryRedirect'
@@ -43,6 +44,7 @@ export function App() {
                 <Route path="/vault" element={<HomePage />} />
                 <Route path="/vault/credentials/:credentialId" element={<CredentialDetailPage />} />
                 <Route path="/vault/security" element={<SecurityAuditPage />} />
+                <Route path="/vault/backup" element={<BackupPage />} />
                 <Route path="/vault/trash" element={<TrashPage />} />
                 <Route path="/vault/settings" element={<SettingsPage />} />
               </Route>

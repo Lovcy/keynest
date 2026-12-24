@@ -236,6 +236,26 @@ function AppSettingsCard() {
           <Typography.Text>在首页显示备份提醒</Typography.Text>
         </Space>
 
+        <Space size="middle" wrap>
+          <Switch
+            aria-label="自动备份"
+            checked={settings.autoBackupEnabled}
+            disabled={busy}
+            onChange={(checked) => void apply({ autoBackupEnabled: checked })}
+          />
+          <Typography.Text>保存后自动在密码库目录生成加密备份</Typography.Text>
+        </Space>
+
+        {settings.autoBackupEnabled ? (
+          <Typography.Text type="secondary">
+            自动备份在保存后延迟 5 分钟触发，每个密码库最多保留 5 份，可在备份中心查看与恢复。
+          </Typography.Text>
+        ) : (
+          <Typography.Text type="secondary">
+            自动备份已关闭，仍可在备份中心手动生成备份。
+          </Typography.Text>
+        )}
+
         {error ? <Alert type="error" showIcon message={error} /> : null}
         {saved ? <Typography.Text className="settings-saved">设置已保存</Typography.Text> : null}
       </Space>

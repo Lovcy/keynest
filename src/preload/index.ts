@@ -41,6 +41,12 @@ export const workbenchApi: WorkbenchApi = {
   password: {
     generate: (options) => ipcRenderer.invoke(IPC_CHANNELS.passwordGenerate, options)
   },
+  backup: {
+    list: () => ipcRenderer.invoke(IPC_CHANNELS.backupList),
+    create: () => ipcRenderer.invoke(IPC_CHANNELS.backupCreate),
+    verify: (input) => ipcRenderer.invoke(IPC_CHANNELS.backupVerify, input),
+    restore: (input) => ipcRenderer.invoke(IPC_CHANNELS.backupRestore, input)
+  },
   shell: {
     openUrl: (url) => ipcRenderer.invoke(IPC_CHANNELS.shellOpenUrl, { url })
   },

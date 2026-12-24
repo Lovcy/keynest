@@ -28,4 +28,11 @@ describe('IPC 契约', () => {
   it('包含密码生成通道', () => {
     expect(IPC_CHANNELS.passwordGenerate).toBe('password:generate')
   })
+
+  it('包含备份中心四个通道', () => {
+    expect(IPC_CHANNELS.backupList).toBe('backup:list')
+    expect(IPC_CHANNELS.backupCreate).toBe('backup:create')
+    expect(IPC_CHANNELS.backupVerify).toBe('backup:verify')
+    expect(IPC_CHANNELS.backupRestore).toBe('backup:restore')
+  })
 })

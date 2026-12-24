@@ -1,5 +1,6 @@
 import {
   AppstoreOutlined,
+  CloudUploadOutlined,
   DeleteOutlined,
   LockOutlined,
   PlusOutlined,
@@ -164,6 +165,10 @@ export function VaultShell() {
           <NavLink to="/vault/trash" className={({ isActive }) => railLinkClass(isActive)}>
             <DeleteOutlined aria-hidden />
             <span className="vault-rail-label">回收站</span>
+          </NavLink>
+          <NavLink to="/vault/backup" className={({ isActive }) => railLinkClass(isActive)}>
+            <CloudUploadOutlined aria-hidden />
+            <span className="vault-rail-label">备份中心</span>
           </NavLink>
         </nav>
 

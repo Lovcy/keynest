@@ -52,8 +52,9 @@ src/
 │  ├─ ipc/handlers.ts       zod 校验、路径授权与会话 handler
 │  ├─ ipc/settings-handlers.ts 应用设置读取、更新与最近密码库移除
 │  ├─ ipc/transfer-handlers.ts 导出、解密导入、导入前备份与改密 handler
-│  └─ services/             crypto / vault-file / session / transfer / backups / paths /
-│                           power-monitor / payload-integrity / settings / clipboard / logger /
+│  ├─ ipc/backup-handlers.ts 备份列表、生成、验证与恢复 handler
+│  └─ services/             crypto / vault-file / session / transfer / backups / auto-backup /
+│                           paths / power-monitor / payload-integrity / settings / clipboard / logger /
 │                           file-lock（跨进程写入锁）
 ├─ preload/
 │  ├─ index.ts              contextBridge 暴露 window.workbench
@@ -62,14 +63,14 @@ src/
 │  ├─ index.html            CSP 与入口
 │  └─ src/
 │     ├─ main.tsx / App.tsx HashRouter 路由表
-│     ├─ routes/            欢迎、创建、打开、工作台、凭据详情、安全中心、回收站、锁定、设置
+│     ├─ routes/            欢迎、创建、打开、工作台、凭据详情、安全中心、回收站、备份中心、锁定、设置
 │     ├─ components/        SessionBridge、占位组件、credentials/ 凭据组件（含密码生成器面板）、
 │     │                     transfer/ 导入导出对话框
 │     ├─ services/          image-assets 图片读取与哈希
 │     ├─ stores/            session / vault / ui / settings 状态
 │     └─ styles/
 ├─ shared/
-│  ├─ types/                领域类型、IPC 契约、设置
+│  ├─ types/                领域类型、IPC 契约、设置、备份中心类型
 │  ├─ error-codes.ts        错误码与固定用户文案
 │  ├─ ipc-channels.ts       通道常量
 │  ├─ constants.ts          非敏感默认常量
@@ -89,6 +90,7 @@ src/
 │  ├─ schemas/settings.ts   应用设置读取、局部更新与移除最近记录 schema
 │  ├─ schemas/transfer.ts   导出、解密导入与改密入参 zod schema
 │  ├─ schemas/generator.ts  密码生成选项 zod schema
+│  ├─ schemas/backup.ts     备份验证/恢复入参 zod schema
 │  └─ migrations/           版本迁移框架（注册表 + 逐级迁移 + 最终校验，纯函数；内置 2→3、3→4）
 ├─ test/
 │  ├─ unit/framework/       框架契约单元测试
@@ -169,11 +171,28 @@ DEK 与 salt 调 `createVaultContainer` 重新加密 payload → `writeFileAtomi
 原子写入。覆盖保留当前 `vault.id`、`createdAt`、`settings` 与主密码；合并按规范化 URL、
 账号名、分类/标签名称与图片哈希复用或新建，`vaultId` 相同仅允许覆盖。
 
-**备份与改密**：`backups.ts` 生成 `pre-import`/`pre-rekey`/`pre-migration` 备份并各保留最近 3 份；
-解锁或创建成功后每会话最多刷新一次 `<vault>.bak`，失败不阻止解锁。`vault:change-password` 由
-Main 验证旧密码与会话 DEK（`timingSafeEqual`）→ 创建 `pre-rekey` 备份 → 复用当前 DEK 以
+**备份与改密**：`backups.ts` 生成 `pre-import`/`pre-rekey`/`pre-migration`/`pre-restore` 备份并各保留
+最近 3 份；解锁或创建成功后每会话最多刷新一次 `<vault>.bak`，失败不阻止解锁。`vault:change-password`
+由 Main 验证旧密码与会话 DEK（`timingSafeEqual`）→ 创建 `pre-rekey` 备份 → 复用当前 DEK 以
 新 salt/KEK 重写容器并原子写入（改密验证走 `migrate: false` 只读路径，不产生迁移写盘）；
 成功后当前会话保持解锁，旧密码立即失效。
+
+**备份中心**：侧边栏「备份中心」进入 `/vault/backup` → `BackupPage` 调 `backup:list` 读取当前
+密码库同目录的 `<库名>.backup-<yyyyMMddHHmmssSSS>.vault` 列表（按时间倒序，最多保留 5 份，
+`createBackup` 生成后按文件名排序删除最旧的超出部分）。「立即备份」调 `backup:create`，
+复制当前 `.vault` 原始加密字节，不解密、不改写、不写回 payload，因此不会触发保存或自动备份。
+「验证」弹窗输入主密码 → `backup:verify` → `assertBackupPath` 校验路径属于当前会话密码库目录且
+匹配备份命名 → `unlockVaultFile(path, password, undefined, { migrate: false })` 复用容器解析、
+AEAD 认证与 `vaultPayloadSchema` 校验，返回 `{ createdAt, stats }` 并清零 DEK；失败原样返回
+`E_BAD_PASSWORD_OR_CORRUPT` / `E_UNSUPPORTED_VERSION` / `E_FILE_CORRUPT`。「恢复」分两步：
+先验证（同 `backup:verify`）展示目标密码库、备份时间与内容统计，二次确认后调 `backup:restore`
+→ 再次验证 → 创建 `pre-restore` 安全备份 → 读取备份字节 → `writeFileAtomic` 原子替换当前密码库
+→ `session.reloadAfterRestore(password)` 重新解锁并 `applyUnlocked`；重新解锁失败时把 `pre-restore`
+备份原子写回，保证原库可用。恢复成功后 Renderer 用返回的 payload 调 `applyImportedPayload` 刷新
+界面，避免用旧数据覆盖已恢复的文件。自动备份由主进程 `AutoBackupScheduler` 承担：`vault:save`
+成功后以 5 分钟防抖调度，触发时若 `autoBackupEnabled` 开启、会话仍解锁且路径未变则生成一份备份；
+锁定、关闭或退出时取消定时器。备份中心不展示凭据内容，只展示时间、大小与校验状态；
+备份文件本身仍是加密容器，永久删除凭据不会清理历史备份。
 
 **迁移框架与版本策略**：payload 内的 `schemaVersion` 是唯一迁移判据（目标版本常量
 `VAULT_TARGET_SCHEMA_VERSION`），容器头不携带 payload 版本。`src/shared/migrations/` 提供迁移注册表与
@@ -262,8 +281,8 @@ Portable 免安装包。asar 只打包 `out/**/*`、`resources/**/*` 与 `packag
 - 入参：主进程必须再次 zod 校验；文件路径只接受对话框、最近列表或当前会话来源。
 - 新增通道必须同时更新：`ipc-channels.ts`、`types/ipc.ts`、`preload/index.ts`、主进程 handler、契约测试。
 - 通道域：`app:` 启动与设置引导、`dialog:` 系统对话框、`vault:` 密码库生命周期与读写、
-  `clipboard:` 剪贴板、`password:` 密码生成、`shell:` 系统浏览器、`settings:` 应用设置、
-  `session:` 活动上报。
+  `clipboard:` 剪贴板、`password:` 密码生成、`backup:` 备份中心（列表/生成/验证/恢复）、
+  `shell:` 系统浏览器、`settings:` 应用设置、`session:` 活动上报。
 
 ## 6. 测试与验证
 

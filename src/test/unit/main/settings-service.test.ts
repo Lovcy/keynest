@@ -47,6 +47,7 @@ describe('设置加载', () => {
           'C:/vaults/f.vault'
         ],
         backupReminderEnabled: 'yes',
+        autoBackupEnabled: 'yes',
         unknown: 'ignored'
       })
     )
@@ -57,6 +58,7 @@ describe('设置加载', () => {
     expect(settings.openLastVaultOnStart).toBe(true)
     expect(settings.lastVaultPath).toBeNull()
     expect(settings.backupReminderEnabled).toBe(true)
+    expect(settings.autoBackupEnabled).toBe(true)
     expect(settings.recentVaults).toHaveLength(5)
     expect(settings.recentVaults.slice(0, 2)).toEqual(['C:/vaults/a.vault', 'C:/vaults/b.vault'])
     expect(settings).not.toHaveProperty('unknown')
@@ -130,16 +132,18 @@ describe('设置更新', () => {
   it('成功写入后重新加载保持一致', async () => {
     const service = createService()
     await service.load()
-    await service.update({ theme: 'light', backupReminderEnabled: false })
+    await service.update({ theme: 'light', backupReminderEnabled: false, autoBackupEnabled: false })
 
     const reloaded = createService()
     const settings = await reloaded.load()
     expect(settings.theme).toBe('light')
     expect(settings.backupReminderEnabled).toBe(false)
+    expect(settings.autoBackupEnabled).toBe(false)
     expect(settings.openLastVaultOnStart).toBe(DEFAULT_APP_SETTINGS.openLastVaultOnStart)
 
     const raw = JSON.parse(await fs.readFile(filePath, 'utf8'))
     expect(Object.keys(raw).sort()).toEqual([
+      'autoBackupEnabled',
       'backupReminderEnabled',
       'lastVaultPath',
       'openLastVaultOnStart',

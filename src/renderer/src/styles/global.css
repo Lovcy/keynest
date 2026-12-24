@@ -371,6 +371,50 @@ body {
   white-space: nowrap;
 }
 
+/* ---------- 备份中心 ---------- */
+
+.backup-auto-hint {
+  display: block;
+}
+
+.backup-list {
+  max-height: 560px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.backup-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.backup-row:last-child {
+  border-bottom: 0;
+}
+
+.backup-row-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.backup-row-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.backup-row-actions {
+  flex-shrink: 0;
+}
+
 /* ---------- 回收站 ---------- */
 
 .trash-list {

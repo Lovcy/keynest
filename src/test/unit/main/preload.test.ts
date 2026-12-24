@@ -22,6 +22,7 @@ describe('preload 窄接口', () => {
   it('暴露唯一窄 API 且不暴露 ipcRenderer', () => {
     expect(Object.keys(workbenchApi).sort()).toEqual([
       'app',
+      'backup',
       'clipboard',
       'dialog',
       'events',
@@ -92,6 +93,21 @@ describe('preload 窄接口', () => {
     }
     await workbenchApi.password.generate(options)
     expect(mocks.invoke).toHaveBeenCalledWith('password:generate', options)
+  })
+
+  it('备份通道透传到固定 IPC 通道', async () => {
+    await workbenchApi.backup.list()
+    expect(mocks.invoke).toHaveBeenCalledWith('backup:list')
+
+    await workbenchApi.backup.create()
+    expect(mocks.invoke).toHaveBeenCalledWith('backup:create')
+
+    const input = { path: 'C:/vaults/.backup-20261224100000000.vault', password: 'secret' }
+    await workbenchApi.backup.verify(input)
+    expect(mocks.invoke).toHaveBeenCalledWith('backup:verify', input)
+
+    await workbenchApi.backup.restore(input)
+    expect(mocks.invoke).toHaveBeenCalledWith('backup:restore', input)
   })
 
   it('设置通道透传补丁与移除最近库入参', async () => {

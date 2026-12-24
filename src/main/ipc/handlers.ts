@@ -33,6 +33,8 @@ function assertGrantedVaultPath(path: string): void {
 export interface VaultHandlerOptions {
   isRecentPath?: (path: string) => boolean
   recordRecentVault?: (path: string) => Promise<void> | void
+  /** 保存成功后回调，用于调度自动备份。 */
+  onSaved?: (vaultPath: string) => void
 }
 
 export interface VaultHandlers {
@@ -89,7 +91,10 @@ export function createVaultHandlers(
 
     async save(input) {
       const parsed = parseInput(saveVaultInputSchema, input)
-      return session.save(parsed.payload)
+      const result = await session.save(parsed.payload)
+      const filePath = session.getSession().filePath
+      if (filePath) options.onSaved?.(filePath)
+      return result
     },
 
     async lock(input) {

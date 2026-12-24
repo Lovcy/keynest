@@ -189,6 +189,21 @@ export class SessionService {
     }
   }
 
+  /**
+   * 恢复备份后以备份密码重新解锁：文件已被替换，不做外部修改检测。
+   * 失败时保持当前会话状态，由调用方回滚文件。
+   */
+  async reloadAfterRestore(password: string): Promise<VaultPayload> {
+    if (this.status !== 'unlocked' || !this.filePath) {
+      throw new VaultError('E_LOCKED')
+    }
+
+    const filePath = this.filePath
+    const unlocked = await unlockVaultFile(filePath, password, undefined, { migrate: false })
+    this.applyUnlocked(filePath, unlocked)
+    return unlocked.payload
+  }
+
   async changePassword(oldPassword: string, newPassword: string): Promise<void> {
     if (
       this.status !== 'unlocked' ||

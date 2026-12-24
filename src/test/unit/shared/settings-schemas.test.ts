@@ -10,7 +10,8 @@ const VALID_SETTINGS = {
   openLastVaultOnStart: false,
   lastVaultPath: 'C:/vaults/mine.vault',
   recentVaults: ['C:/vaults/mine.vault'],
-  backupReminderEnabled: true
+  backupReminderEnabled: true,
+  autoBackupEnabled: true
 }
 
 describe('appSettingsSchema', () => {
@@ -35,6 +36,7 @@ describe('appSettingsSchema', () => {
   it('结构不含凭据或密钥字段', () => {
     const parsed = appSettingsSchema.parse(VALID_SETTINGS)
     expect(Object.keys(parsed).sort()).toEqual([
+      'autoBackupEnabled',
       'backupReminderEnabled',
       'lastVaultPath',
       'openLastVaultOnStart',
@@ -49,6 +51,7 @@ describe('settingsPatchSchema', () => {
     expect(settingsPatchSchema.safeParse({}).success).toBe(true)
     expect(settingsPatchSchema.safeParse({ theme: 'light' }).success).toBe(true)
     expect(settingsPatchSchema.safeParse({ backupReminderEnabled: false }).success).toBe(true)
+    expect(settingsPatchSchema.safeParse({ autoBackupEnabled: false }).success).toBe(true)
     expect(settingsPatchSchema.safeParse({ openLastVaultOnStart: true }).success).toBe(true)
   })
 

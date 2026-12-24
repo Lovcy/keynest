@@ -8,10 +8,12 @@ import { pickNewVaultPathInputSchema } from '@shared/schemas/vault'
 import type { Result } from '@shared/types/common'
 import type { AppBootstrap, PathSelection } from '@shared/types/ipc'
 import { createActionHandlers, type ShellOpener } from './actions'
+import { createBackupHandlers } from './backup-handlers'
 import { createVaultHandlers, parseInput } from './handlers'
 import { createSettingsHandlers } from './settings-handlers'
 import { createTransferHandlers } from './transfer-handlers'
 import type { ClipboardService } from '../services/clipboard'
+import type { AutoBackupScheduler } from '../services/auto-backup'
 import { VaultError } from '../services/errors'
 import { grantVaultPath, isVaultFilePath, suggestVaultPath } from '../services/paths'
 import { SESSION_EVENTS } from '../services/session'
@@ -65,10 +67,13 @@ export function registerIpcHandlers(deps: {
   clipboard: ClipboardService
   shell: ShellOpener
   settings: SettingsService
+  autoBackup?: AutoBackupScheduler
 }): void {
+  const autoBackup = deps.autoBackup
   const handlers = createVaultHandlers(deps.session, {
     isRecentPath: (path) => deps.settings.isRecentVaultPath(path),
-    recordRecentVault: (path) => deps.settings.recordRecentVault(path)
+    recordRecentVault: (path) => deps.settings.recordRecentVault(path),
+    onSaved: (vaultPath) => autoBackup?.schedule(vaultPath)
   })
   const actions = createActionHandlers({
     session: deps.session,
@@ -80,12 +85,14 @@ export function registerIpcHandlers(deps: {
     session: deps.session,
     appVersion: app.getVersion()
   })
+  const backupHandlers = createBackupHandlers({ session: deps.session })
 
   deps.clipboard.setClearedListener((event) => {
     broadcast(IPC_EVENTS.clipboardCleared, event)
   })
 
   deps.session.events.on(SESSION_EVENTS.locked, async ({ reason }) => {
+    autoBackup?.cancel()
     try {
       await deps.clipboard.clearIfOwned()
     } finally {
@@ -190,6 +197,10 @@ export function registerIpcHandlers(deps: {
   handle(IPC_CHANNELS.vaultDecryptImport, (input) => transferHandlers.decryptImport(input))
   handle(IPC_CHANNELS.vaultCreateSafetyBackup, () => transferHandlers.createSafetyBackup())
   handle(IPC_CHANNELS.vaultChangePassword, (input) => transferHandlers.changePassword(input))
+  handle(IPC_CHANNELS.backupList, () => backupHandlers.list())
+  handle(IPC_CHANNELS.backupCreate, () => backupHandlers.create())
+  handle(IPC_CHANNELS.backupVerify, (input) => backupHandlers.verify(input))
+  handle(IPC_CHANNELS.backupRestore, (input) => backupHandlers.restore(input))
 }
 
 function exportDateStamp(): string {

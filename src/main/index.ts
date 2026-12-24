@@ -9,6 +9,7 @@ import {
   shell
 } from 'electron'
 import { registerIpcHandlers } from './ipc'
+import { AutoBackupScheduler } from './services/auto-backup'
 import { ClipboardService } from './services/clipboard'
 import { attachSessionErrorLogging, LoggerService, resolveLogPath } from './services/logger'
 import { registerPowerLock } from './services/power-monitor'
@@ -20,6 +21,7 @@ import { createMainWindow } from './window'
 let session: SessionService | null = null
 let clipboardService: ClipboardService | null = null
 let settingsService: SettingsService | null = null
+let autoBackupScheduler: AutoBackupScheduler | null = null
 let logger: LoggerService | null = null
 let quitting = false
 
@@ -77,11 +79,22 @@ if (!hasSingleInstanceLock) {
       })
     })
     await settingsService.load()
+    autoBackupScheduler = new AutoBackupScheduler({
+      canRun: (vaultPath) => {
+        const snapshot = session?.getSession()
+        return (
+          settingsService?.get().autoBackupEnabled === true &&
+          snapshot?.status === 'unlocked' &&
+          snapshot.filePath === vaultPath
+        )
+      }
+    })
     registerIpcHandlers({
       session,
       clipboard: clipboardService,
       shell,
-      settings: settingsService
+      settings: settingsService,
+      autoBackup: autoBackupScheduler
     })
     registerPowerLock(powerMonitor, session)
 
@@ -94,6 +107,7 @@ if (!hasSingleInstanceLock) {
 
   app.on('before-quit', (event) => {
     if (quitting) {
+      autoBackupScheduler?.dispose()
       void session?.dispose()
       return
     }
@@ -105,6 +119,7 @@ if (!hasSingleInstanceLock) {
       } catch {
         // 退出清理失败不阻止退出。
       } finally {
+        autoBackupScheduler?.dispose()
         await session?.dispose()
         await logger?.flush()
         app.quit()

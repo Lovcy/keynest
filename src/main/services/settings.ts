@@ -20,7 +20,8 @@ const SETTINGS_FIELDS = [
   'lastVaultPath',
   'recentVaults',
   'windowBounds',
-  'backupReminderEnabled'
+  'backupReminderEnabled',
+  'autoBackupEnabled'
 ] as const
 
 const SETTINGS_VERSION = 2

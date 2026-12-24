@@ -29,5 +29,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   openLastVaultOnStart: true,
   lastVaultPath: null,
   recentVaults: [],
-  backupReminderEnabled: true
+  backupReminderEnabled: true,
+  autoBackupEnabled: true
 }
