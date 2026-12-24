@@ -18,6 +18,14 @@ export const ERROR_CODES = [
   'E_CLIPBOARD_FAILED',
   'E_OPEN_URL_FAILED',
   'E_DIALOG_CANCELLED',
+  'E_PROTOCOL_VERSION',
+  'E_UNKNOWN_TYPE',
+  'E_INVALID_MESSAGE',
+  'E_MESSAGE_TOO_LARGE',
+  'E_RATE_LIMITED',
+  'E_TIMEOUT',
+  'E_NOT_FOUND',
+  'E_APP_NOT_RUNNING',
   'E_INTERNAL'
 ] as const
 
@@ -44,5 +52,13 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   E_CLIPBOARD_FAILED: '无法访问系统剪贴板',
   E_OPEN_URL_FAILED: '无法打开网站，请检查系统默认浏览器',
   E_DIALOG_CANCELLED: '已取消',
+  E_PROTOCOL_VERSION: '桥接协议版本不兼容，请升级扩展或应用',
+  E_UNKNOWN_TYPE: '不支持的桥接消息类型',
+  E_INVALID_MESSAGE: '桥接消息格式不正确',
+  E_MESSAGE_TOO_LARGE: '桥接消息过大',
+  E_RATE_LIMITED: '操作过于频繁，请稍后重试',
+  E_TIMEOUT: '桥接请求超时',
+  E_NOT_FOUND: '找不到对应的凭据',
+  E_APP_NOT_RUNNING: '应用未运行，请先打开钥匣',
   E_INTERNAL: '发生未知错误'
 }

@@ -117,6 +117,11 @@ export class SessionService {
     return this.payload.vault.settings.clipboardClearSeconds
   }
 
+  /** 只读访问当前解锁态 payload；锁定或未解锁时返回 null。 */
+  getUnlockedPayload(): VaultPayload | null {
+    return this.status === 'unlocked' ? this.payload : null
+  }
+
   getVaultId(): string | null {
     if (this.status !== 'unlocked' || !this.header) return null
     return this.header.vaultId

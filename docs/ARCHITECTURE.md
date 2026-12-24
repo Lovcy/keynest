@@ -53,7 +53,9 @@ src/
 │  ├─ ipc/settings-handlers.ts 应用设置读取、更新与最近密码库移除
 │  ├─ ipc/transfer-handlers.ts 导出、解密导入、导入前备份与改密 handler
 │  ├─ ipc/backup-handlers.ts 备份列表、生成、验证与恢复 handler
+│  ├─ native-host/          Native Messaging host 入口（stdio 管道判定、帧转发、管道客户端）
 │  └─ services/             crypto / vault-file / session / transfer / backups / auto-backup /
+│                           browser-bridge / bridge-server / native-manifest /
 │                           paths / power-monitor / payload-integrity / settings / clipboard / logger /
 │                           file-lock（跨进程写入锁）
 ├─ preload/
@@ -70,7 +72,7 @@ src/
 │     ├─ stores/            session / vault / ui / settings 状态
 │     └─ styles/
 ├─ shared/
-│  ├─ types/                领域类型、IPC 契约、设置、备份中心类型
+│  ├─ types/                领域类型、IPC 契约、设置、备份中心与桥接类型
 │  ├─ error-codes.ts        错误码与固定用户文案
 │  ├─ ipc-channels.ts       通道常量
 │  ├─ constants.ts          非敏感默认常量
@@ -86,11 +88,14 @@ src/
 │  ├─ password-generator.ts 密码生成器纯函数（字符集、长度、排除易混淆字符，随机源注入）
 │  ├─ security-audit.ts     本地安全检测纯函数（弱密码/重复/长期未更新/资料不完整）
 │  ├─ password-history.ts   密码历史纯函数（追加/恢复/上限/记录判定，随机 id 注入）
+│  ├─ site-matching.ts      站点来源解析与凭据网址精确匹配（scheme/host/port、IDN）
+│  ├─ bridge-protocol.ts    桥接帧编解码（4 字节大端长度 + UTF-8 JSON，纯 Uint8Array）
 │  ├─ schemas/vault.ts      入参与 payload zod schema（已实现）
 │  ├─ schemas/settings.ts   应用设置读取、局部更新与移除最近记录 schema
 │  ├─ schemas/transfer.ts   导出、解密导入与改密入参 zod schema
 │  ├─ schemas/generator.ts  密码生成选项 zod schema
 │  ├─ schemas/backup.ts     备份验证/恢复入参 zod schema
+│  ├─ schemas/bridge.ts     桥接请求信封与消息 payload zod schema
 │  └─ migrations/           版本迁移框架（注册表 + 逐级迁移 + 最终校验，纯函数；内置 2→3、3→4）
 ├─ test/
 │  ├─ unit/framework/       框架契约单元测试
@@ -194,6 +199,19 @@ AEAD 认证与 `vaultPayloadSchema` 校验，返回 `{ createdAt, stats }` 并�
 锁定、关闭或退出时取消定时器。备份中心不展示凭据内容，只展示时间、大小与校验状态；
 备份文件本身仍是加密容器，永久删除凭据不会清理历史备份。
 
+**浏览器桥接**：Chrome/Edge 扩展经 Native Messaging 连接 host，host 是主程序可执行文件在
+「stdin/stdout 均为管道」时进入的 stdio 模式（`src/main/native-host/`），不申请单实例锁、不创建窗口。
+host 读取 `<userData>/bridge.json` 中的随机命名管道名，与主实例的 `BridgeServer` 用同一套
+4 字节大端长度 + UTF-8 JSON 帧通信；主实例未运行或管道断开时 host 返回 `E_APP_NOT_RUNNING` 并退出。
+主实例侧 `browser-bridge.ts` 做信封/版本/类型校验、每秒 30 条限流与锁定门禁，只返回最小字段：
+`GET_MATCHES` 返回凭据 id、名称、类型、默认账号项用户名与账号项数量，`GET_FILL_DATA` 返回用户名与密码；
+不返回整个 payload、文件路径、备注或密码历史。站点匹配由 `src/shared/site-matching.ts` 纯函数完成：
+scheme 相等 + hostname 精确相等 + 有效端口相等，IDN 由全局 `URL` 转 ASCII，不使用 `endsWith`、不做子域继承。
+host 与主实例都不写日志、不落盘、不发起网络请求；`bridge.json` 只含随机管道名与协议版本。
+安装/升级时应用按当前安装位置生成 `<userData>/bridge/com.keynest.app.bridge.json` 并注册
+Chrome 与 Edge 的 `NativeMessagingHosts` 注册表项；卸载时 NSIS 的 `customUnInit` 只删注册表项，
+保留 vault、设置与备份。阶段 4 只实现只读查询，写操作与扩展本体留到阶段 5。
+
 **迁移框架与版本策略**：payload 内的 `schemaVersion` 是唯一迁移判据（目标版本常量
 `VAULT_TARGET_SCHEMA_VERSION`），容器头不携带 payload 版本。`src/shared/migrations/` 提供迁移注册表与
 `migrateAndValidatePayload` 纯函数：版本检测**先于**严格校验，缺失版本 → `E_FILE_CORRUPT`，
@@ -283,6 +301,8 @@ Portable 免安装包。asar 只打包 `out/**/*`、`resources/**/*` 与 `packag
 - 通道域：`app:` 启动与设置引导、`dialog:` 系统对话框、`vault:` 密码库生命周期与读写、
   `clipboard:` 剪贴板、`password:` 密码生成、`backup:` 备份中心（列表/生成/验证/恢复）、
   `shell:` 系统浏览器、`settings:` 应用设置、`session:` 活动上报。
+- 本机 IPC：浏览器桥接不走 `ipcMain`，而是 host ↔ 主实例的 Windows 命名管道
+  （`\\.\pipe\keynest-<uuid>`），帧格式与 stdio 一致；连接信息写在 `<userData>/bridge.json`。
 
 ## 6. 测试与验证
 

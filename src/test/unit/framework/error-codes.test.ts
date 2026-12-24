@@ -26,4 +26,20 @@ describe('错误码契约', () => {
     expect(ERROR_CODES).toContain('E_FILE_LOCKED')
     expect(ERROR_MESSAGES.E_FILE_LOCKED).toBe('密码库正被其他程序使用，请关闭后重试')
   })
+
+  it('包含浏览器桥接错误码', () => {
+    for (const code of [
+      'E_PROTOCOL_VERSION',
+      'E_UNKNOWN_TYPE',
+      'E_INVALID_MESSAGE',
+      'E_MESSAGE_TOO_LARGE',
+      'E_RATE_LIMITED',
+      'E_TIMEOUT',
+      'E_NOT_FOUND',
+      'E_APP_NOT_RUNNING'
+    ]) {
+      expect(ERROR_CODES).toContain(code)
+    }
+    expect(ERROR_MESSAGES.E_APP_NOT_RUNNING).toBe('应用未运行，请先打开钥匣')
+  })
 })

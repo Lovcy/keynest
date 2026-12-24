@@ -1858,4 +1858,47 @@ interface Credential {
 - 边界：首页备份提醒仍按「最近加密导出」计算，不因本地备份而改变语义；
   永久删除凭据不会清理历史备份；本增量不改变 KDF、AEAD、密钥层级、AAD、nonce 规则与容器格式。
 
+### 12. 浏览器桥接（v0.2.1 增量）
+
+- 进程模型：Chrome/Edge 的 Native Messaging manifest 只有 `path`，没有参数或环境变量字段，
+  因此 host 复用主程序可执行文件。入口在创建窗口、申请单实例锁之前判断
+  `fs.fstatSync(0).isFIFO() && fs.fstatSync(1).isFIFO()`：Chrome 启动 host 时 stdin/stdout 都是管道，
+  用户双击启动时是 NULL 或控制台。host 模式不申请单实例锁、不创建窗口、不加载渲染进程。
+  若 headed browser 验收发现判定不可靠，回退为安装时复制 `keynest-native-host.exe` 并按
+  `basename(process.execPath)` 判定。
+- 本机 IPC：host 与主实例之间使用 Windows 命名管道 `\\.\pipe\keynest-<randomUUID>`，
+  帧格式与 stdio 一致（4 字节大端长度 + UTF-8 JSON）。主实例启动时把
+  `{ pipeName, protocolVersion, pid }` 写入 `<userData>/bridge.json`（仅当前用户可读），退出时删除；
+  host 读取该文件连接管道。管道名随机，避免本机其他进程探测。
+- 协议：`protocolVersion = 1`，请求 `{ protocolVersion, requestId, type, payload }`，
+  响应 `{ protocolVersion, requestId, ok, data | error }`。只读消息为
+  `PING`、`GET_VAULT_STATUS`、`GET_MATCHES`、`GET_FILL_DATA`；写操作留到后续阶段。
+  错误码为 `E_PROTOCOL_VERSION`、`E_UNKNOWN_TYPE`、`E_INVALID_MESSAGE`、`E_MESSAGE_TOO_LARGE`、
+  `E_RATE_LIMITED`、`E_TIMEOUT`、`E_LOCKED`、`E_NOT_FOUND`、`E_APP_NOT_RUNNING`，只回传固定文案。
+- 返回字段：`GET_MATCHES` 只返回凭据 id、名称、类型、默认账号项用户名与账号项数量；
+  `GET_FILL_DATA` 只返回用户名与密码；`GET_VAULT_STATUS` 不含文件路径。匹配在主实例内完成
+  （payload 只在主实例），host 不持有 payload、不缓存明文。
+- 站点匹配：`src/shared/site-matching.ts` 纯函数。`parseOrigin` 只接受 `http`/`https` 且拒绝路径、
+  查询、片段与内嵌凭据；`normalizeHostname` 小写、去末尾点、IDN 转 ASCII（依赖全局 WHATWG `URL`，
+  `src/shared` 不引入 Node API）；匹配规则为 scheme 相等 + hostname 精确相等 + 有效端口相等
+  （`http`=80、`https`=443），不使用 `endsWith`、不做子域继承。HTTP 来源可匹配同 scheme 凭据，
+  跨 scheme 不匹配以避免降级填充。
+- 来源白名单：manifest 的 `allowed_origins` 只列正式扩展 ID（`chrome-extension://<32 位 a-p>`），
+  拒绝 `*` 与非扩展 ID。阶段 4 `BRIDGE_ALLOWED_ORIGINS` 为空数组（扩展尚不存在），
+  阶段 5 填入正式 ID。host 不把消息中自带的来源声明当作授权依据。
+- 消息校验：单条消息 ≤ 64 KiB、每秒 ≤ 30 条、等待主实例响应 ≤ 5 秒；超限、超频或超时返回固定错误，
+  不返回部分数据、不中断 host 进程。
+- 锁定门禁：`GET_MATCHES` 与 `GET_FILL_DATA` 在会话非 `unlocked` 时返回 `E_LOCKED`；
+  锁定或关闭后主实例关闭管道，host 后续请求返回 `E_APP_NOT_RUNNING`。
+- 安装与卸载：应用启动时（仅打包环境）按当前安装位置生成
+  `<userData>/bridge/com.keynest.app.bridge.json`，并注册
+  `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.keynest.app.bridge` 与
+  `HKCU\Software\Microsoft\Edge\NativeMessagingHosts\com.keynest.app.bridge`；
+  卸载时 NSIS 的 `customUnInit` 只删除这两个注册表项，不删除 vault、设置或备份。
+  注册失败不影响桌面密码管理核心功能。
+- 安全边界：桥接链路完全在本机运行，不发起网络请求、不上传、不写日志；
+  日志只记录事件类型、错误码与耗时，不记录 origin、凭据 id 或任何凭据字段。
+- 边界：阶段 4 不包含浏览器扩展本体、不包含写操作、不包含 TOTP 与自动填充脚本注入；
+  端到端 headed browser 验收在阶段 5。本增量不改变 KDF、AEAD、密钥层级、AAD、nonce 规则与容器格式。
+
 **文档结束**

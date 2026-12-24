@@ -14,6 +14,21 @@ export const SETTINGS_FILE_NAME = 'settings.json'
 export const SETTINGS_MAX_BYTES = 64 * 1024
 export const BACKUP_REMINDER_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000
 
+/** 浏览器桥接协议版本；host 与扩展必须一致。 */
+export const BRIDGE_PROTOCOL_VERSION = 1
+/** Native Messaging host 名称，同时用作 manifest 文件名与注册表项名。 */
+export const BRIDGE_MANIFEST_NAME = 'com.keynest.app.bridge'
+/** 允许连接 host 的扩展 ID；阶段 4 为空数组，阶段 5 填入正式扩展 ID。 */
+export const BRIDGE_ALLOWED_ORIGINS: readonly string[] = []
+/** 桥接单条消息上限（字节）。 */
+export const BRIDGE_MAX_MESSAGE_BYTES = 64 * 1024
+/** 桥接每秒允许的最大消息数。 */
+export const BRIDGE_MAX_MESSAGES_PER_SECOND = 30
+/** 桥接等待主实例响应的超时（毫秒）。 */
+export const BRIDGE_RESPONSE_TIMEOUT_MS = 5_000
+/** 主实例在 userData 下发布的桥接连接信息文件名。 */
+export const BRIDGE_INFO_FILE_NAME = 'bridge.json'
+
 export const DEFAULT_CATEGORY_NAMES = [
   '办公',
   '财务',

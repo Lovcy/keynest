@@ -29,6 +29,7 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
+  include: resources/nsis/installer.nsh
   artifactName: KeyNest-Setup-${version}.${ext}
 
 portable:
