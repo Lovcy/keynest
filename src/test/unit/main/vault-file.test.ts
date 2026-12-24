@@ -7,9 +7,11 @@ import type { Credential, VaultPayload } from '@shared/types/vault'
 import {
   createVaultFile,
   openVaultHeader,
+  rekeyVaultFile,
   saveVaultFile,
   unlockVaultFile
 } from '../../../main/services/vault-file'
+import { lockPathFor } from '../../../main/services/file-lock'
 
 const FAST_KDF = { n: 16384, r: 8, p: 1 }
 const PASSWORD = 'correct horse battery staple'
@@ -148,6 +150,75 @@ describe('原子保存', () => {
       })
     ).rejects.toMatchObject({ code: 'E_SAVE_FAILED' })
     await expect(fs.stat(missingPath)).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+})
+
+describe('跨进程写入锁', () => {
+  async function holdLockExternally(): Promise<void> {
+    await fs.writeFile(
+      lockPathFor(vaultPath),
+      JSON.stringify({ pid: process.pid, createdAt: Date.now(), vaultPath })
+    )
+  }
+
+  it('正常保存后锁文件被释放', async () => {
+    const created = await createVault()
+    const next: VaultPayload = {
+      ...created.payload,
+      vault: { ...created.payload.vault, revision: 2 }
+    }
+
+    await saveVaultFile({
+      path: vaultPath,
+      payload: next,
+      dek: created.dek,
+      header: created.header,
+      snapshot: created.snapshot
+    })
+
+    await expect(fs.stat(lockPathFor(vaultPath))).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('锁被其他进程持有时保存返回 E_FILE_LOCKED 且不覆盖', async () => {
+    const created = await createVault()
+    await holdLockExternally()
+    const before = await fs.readFile(vaultPath)
+
+    await expect(
+      saveVaultFile({
+        path: vaultPath,
+        payload: {
+          ...created.payload,
+          vault: { ...created.payload.vault, name: '不应写入', revision: 2 }
+        },
+        dek: created.dek,
+        header: created.header,
+        snapshot: created.snapshot
+      })
+    ).rejects.toMatchObject({ code: 'E_FILE_LOCKED' })
+
+    expect((await fs.readFile(vaultPath)).equals(before)).toBe(true)
+  })
+
+  it('改密时锁冲突返回 E_FILE_LOCKED 且不覆盖', async () => {
+    const created = await createVault()
+    await holdLockExternally()
+    const before = await fs.readFile(vaultPath)
+
+    await expect(
+      rekeyVaultFile({
+        path: vaultPath,
+        payload: created.payload,
+        dek: created.dek,
+        header: created.header,
+        snapshot: created.snapshot,
+        newPassword: 'new password 123',
+        appVersion: '0.1.0-test',
+        kdf: FAST_KDF
+      })
+    ).rejects.toMatchObject({ code: 'E_FILE_LOCKED' })
+
+    expect((await fs.readFile(vaultPath)).equals(before)).toBe(true)
   })
 })
 

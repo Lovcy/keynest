@@ -53,7 +53,8 @@ src/
 │  ├─ ipc/settings-handlers.ts 应用设置读取、更新与最近密码库移除
 │  ├─ ipc/transfer-handlers.ts 导出、解密导入、导入前备份与改密 handler
 │  └─ services/             crypto / vault-file / session / transfer / backups / paths /
-│                           power-monitor / payload-integrity / settings / clipboard / logger
+│                           power-monitor / payload-integrity / settings / clipboard / logger /
+│                           file-lock（跨进程写入锁）
 ├─ preload/
 │  ├─ index.ts              contextBridge 暴露 window.workbench
 │  └─ index.d.ts            Window 类型声明
@@ -84,13 +85,13 @@ src/
 │  ├─ schemas/vault.ts      入参与 payload zod schema（已实现）
 │  ├─ schemas/settings.ts   应用设置读取、局部更新与移除最近记录 schema
 │  ├─ schemas/transfer.ts   导出、解密导入与改密入参 zod schema
-│  └─ migrations/           版本迁移占位
+│  └─ migrations/           版本迁移框架（注册表 + 逐级迁移 + 最终校验，纯函数）
 ├─ test/
 │  ├─ unit/framework/       框架契约单元测试
-│  ├─ unit/shared/          序列化与校验测试
-│  ├─ unit/main/            加密、文件、会话、handler、preload 测试
+│  ├─ unit/shared/          序列化、schema 与迁移测试
+│  ├─ unit/main/            加密、文件、会话、文件锁、handler、preload 测试
 │  ├─ unit/renderer/        页面与会话桥组件测试
-│  ├─ integration/          创建→保存→重开→解锁→锁定集成测试
+│  ├─ integration/          创建→保存→重开→解锁→锁定、迁移写回集成测试
 │  └─ e2e/                  Playwright 核心流程冒烟与 500 条凭据性能基准
 ├─ playwright.config.ts      E2E 配置（排除性能基准）
 ├─ playwright.benchmark.config.ts  性能基准专用配置
@@ -103,11 +104,12 @@ scripts/report-hashes.mjs   发行产物 SHA-256 清单
 
 **保存**：Renderer 更新内存 payload（revision + 1）→ 500ms 防抖 → `vault:save` →
 Main zod 校验 → 引用/唯一性/默认项校验 → 图片哈希与体积校验 → canonical JSON →
-gzip → AES-256-GCM(DEK) → 临时文件 → fsync → rename。校验失败返回
-`E_INVALID_PAYLOAD`，不写盘。
+gzip → AES-256-GCM(DEK) → 获取跨进程写入锁 → 临时文件 → fsync → rename → 释放锁。
+校验失败返回 `E_INVALID_PAYLOAD`，不写盘；锁被其他进程占用返回 `E_FILE_LOCKED`，不写盘、不改内存。
 
-**解锁**：用户输入主密码 → `vault:unlock` → Main 派生 KEK → 解包 DEK →
-解密 payload → 校验/迁移 → 返回 payload → Renderer 进入工作台。
+**解锁**：用户输入主密码 → `vault:unlock` → Main 获取会话级写入锁 → 派生 KEK → 解包 DEK →
+解密 payload → 读取 `schemaVersion` → 逐级迁移 → 严格校验 → 若发生迁移则先建 `pre-migration`
+备份再以当前 DEK 原子写回 → 返回 payload 与迁移元数据 → Renderer 进入工作台。
 
 **锁定**：Main 广播 `vault:locked` → Renderer 清空 store → Main 调用
 `webContents.reload()` 丢弃明文堆内存 → Main 清零 DEK/KEK、清理本应用写入的剪贴板内容。
@@ -138,10 +140,27 @@ salt 调 `createVaultContainer` 重新加密整个 payload → `writeFileAtomic`
 原子写入。覆盖保留当前 `vault.id`、`createdAt`、`settings` 与主密码；合并按规范化 URL、
 账号名、分类/标签名称与图片哈希复用或新建，`vaultId` 相同仅允许覆盖。
 
-**备份与改密**：`backups.ts` 生成 `pre-import`/`pre-rekey` 备份并各保留最近 3 份；解锁或
-创建成功后每会话最多刷新一次 `<vault>.bak`，失败不阻止解锁。`vault:change-password` 由
+**备份与改密**：`backups.ts` 生成 `pre-import`/`pre-rekey`/`pre-migration` 备份并各保留最近 3 份；
+解锁或创建成功后每会话最多刷新一次 `<vault>.bak`，失败不阻止解锁。`vault:change-password` 由
 Main 验证旧密码与会话 DEK（`timingSafeEqual`）→ 创建 `pre-rekey` 备份 → 复用当前 DEK 以
-新 salt/KEK 重写容器并原子写入；成功后当前会话保持解锁，旧密码立即失效。
+新 salt/KEK 重写容器并原子写入（改密验证走 `migrate: false` 只读路径，不产生迁移写盘）；
+成功后当前会话保持解锁，旧密码立即失效。
+
+**迁移框架与版本策略**：payload 内的 `schemaVersion` 是唯一迁移判据（目标版本常量
+`VAULT_TARGET_SCHEMA_VERSION`），容器头不携带 payload 版本。`src/shared/migrations/` 提供迁移注册表与
+`migrateAndValidatePayload` 纯函数：版本检测**先于**严格校验，缺失版本 → `E_FILE_CORRUPT`，
+高于目标 → `E_UNSUPPORTED_VERSION`，逐级执行已注册迁移并做非进展保护，最后统一走
+`vaultPayloadSchema` 校验。迁移只作用于数据，不触碰 KDF/AEAD/密钥层级/AAD/nonce/容器布局。
+迁移结果以 `{ performed, fromVersion, toVersion }` 随 `UnlockResult` 返回；写回前先建
+`pre-migration` 加密备份，备份失败即中止，原文件不变。只读路径（改密验证、导出、导入解密）
+传 `migrate: false`，不产生写盘副作用。
+
+**跨进程写入锁**：`file-lock.ts` 以 `<vault>.lock` 独占创建（`wx`）实现跨进程互斥，锁内容含
+`{ pid, createdAt }`；PID 已不存在或锁文件超过 10 分钟未更新视为陈旧锁，删除后重试一次；
+占用中返回 `E_FILE_LOCKED`。会话在解锁/创建成功后持有锁直到 `lock`/`close`/`dispose`（含退出），
+写入路径（保存、改密、迁移写回、创建）在 `writeFileAtomic` 内按引用计数可重入获取，避免自锁。
+`E_FILE_LOCKED`（被占用）与 `E_FILE_MODIFIED`（内容被改动）是两种独立错误，分别提示。
+锁与外部修改检测并存，互不替代。
 
 **应用设置与最近密码库**：`SettingsService` 只保存非敏感字段（主题、启动打开开关、
 `lastVaultPath`、最多 5 条最近密码库路径、备份提醒开关）。安装版写入
@@ -222,7 +241,9 @@ npm run dist:portable # 仅构建 Windows 免安装包
 ```
 
 验证门禁细节见 `AGENTS.md`。当前测试覆盖框架契约、序列化与 schema、
-加密容器、原子文件、会话与自动锁定、IPC handler、preload 契约、导入导出与合并冲突、
+加密容器、原子文件、会话与自动锁定、payload 迁移（版本判定/幂等/非进展保护）、
+跨进程写入锁（获取/冲突/释放/陈旧判定/重入）、迁移写回集成（备份→迁移→写回→不重复迁移）、
+IPC handler、preload 契约、导入导出与合并冲突、
 备份点、改密、页面交互、CSP/菜单/导航与权限加固、日志脱敏与轮转、完整生命周期集成，
 以及创建/解锁/CRUD/搜索/锁定/导入导出的 Electron E2E 与 500 条凭据性能基准。
 
@@ -245,8 +266,8 @@ npm run dist:portable # 仅构建 Windows 免安装包
 - 加密导出（自定义密码或重新输入主密码，新 DEK/salt）、解密导入预览与非敏感统计。
 - 覆盖导入（保留当前 vaultId/createdAt/settings/名称可选）与合并导入（规范化 URL/账号、
   分类/标签/图片复用、三种站点与账号冲突策略、批量与逐项选择）。
-- 同源备份识别与合并阻断、导入前 `pre-import` 备份、改密前 `pre-rekey` 备份、
-  每会话一次 `.bak` 兜底备份（各备份保留最近 3 份）。
+- 同源备份识别与合并阻断、导入前 `pre-import` 备份、改密前 `pre-rekey` 备份、迁移前
+  `pre-migration` 备份、每会话一次 `.bak` 兜底备份（各备份保留最近 3 份）。
 - 修改主密码：验证旧密码与会话 DEK，复用 DEK 更新 salt/KEK，保持当前会话解锁。
 - 应用设置持久化（`settings.json` 原子写入、逐字段容错、损坏隔离与便携版路径）、
   最近密码库列表、启动时打开上次密码库、浅色/跟随系统主题。
@@ -260,11 +281,15 @@ npm run dist:portable # 仅构建 Windows 免安装包
 - 0.2.0 Windows x64 NSIS 安装包与 Portable 免安装包、asar 内容检查与产物哈希（M8）。
 - OpenSpec 变更 `add-vault-lifecycle`、`add-credential-management`、
   `add-search-and-home-filters`、`add-quick-actions`、`add-import-export`、
-  `add-settings-and-reminders` 与 `harden-and-deliver` 的规格与测试。
+  `add-settings-and-reminders`、`harden-and-deliver` 与 `keynest-2-vault-compatibility`
+  的规格与测试。
+- payload 迁移框架（版本检测先于严格校验、注册表逐级迁移、幂等与非进展保护）、
+  解锁时自动迁移 + 迁移前加密备份 + 原子写回、迁移元数据随 `UnlockResult` 返回。
+- 跨进程写入锁 `file-lock.ts`（`<vault>.lock` 独占创建、PID/过期判定、同进程可重入、
+  退出释放）与 `E_FILE_LOCKED` 错误码，接入保存、改密、迁移写回与创建路径。
 
 仍为占位或后续增量：
 
-- migrations。
 - 深色主题与密码强度提示尚未实现。
 
 安全约束不变：生产安全策略（CSP、导航拦截、权限拒绝）已落到框架层，后续业务不得放宽；

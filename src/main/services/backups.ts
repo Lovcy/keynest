@@ -3,7 +3,7 @@ import { basename, dirname, extname, join } from 'node:path'
 import { VAULT_MAX_BYTES } from './crypto'
 import { VaultError } from './errors'
 
-export type BackupKind = 'pre-import' | 'pre-rekey'
+export type BackupKind = 'pre-import' | 'pre-migration' | 'pre-rekey'
 
 const BACKUP_KEEP = 3
 const FALLBACK_MAX_AGE_MS = 24 * 60 * 60 * 1000

@@ -21,4 +21,9 @@ describe('错误码契约', () => {
       expect(message).not.toMatch(/payload/i)
     }
   })
+
+  it('包含跨进程写入锁错误码', () => {
+    expect(ERROR_CODES).toContain('E_FILE_LOCKED')
+    expect(ERROR_MESSAGES.E_FILE_LOCKED).toBe('密码库正被其他程序使用，请关闭后重试')
+  })
 })

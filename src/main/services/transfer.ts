@@ -50,7 +50,9 @@ export async function exportVaultFile(options: ExportVaultOptions): Promise<Expo
   }
 
   if (options.passwordMode === 'master') {
-    const verified = await unlockVaultFile(currentPath, options.exportPassword)
+    const verified = await unlockVaultFile(currentPath, options.exportPassword, undefined, {
+      migrate: false
+    })
     try {
       if (
         verified.header.vaultId !== options.session.getVaultId() ||
@@ -96,7 +98,9 @@ export async function decryptImportFile(options: {
   assertUnlocked(options.session)
   assertGrantedVaultPath(options.path)
 
-  const unlocked = await unlockVaultFile(options.path, options.password)
+  const unlocked = await unlockVaultFile(options.path, options.password, undefined, {
+    migrate: false
+  })
   try {
     assertPayloadIntegrity(unlocked.payload)
     return {

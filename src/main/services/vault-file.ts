@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { DEFAULT_CATEGORY_NAMES } from '@shared/constants'
+import { VAULT_TARGET_SCHEMA_VERSION, type MigrationMeta } from '@shared/migrations'
 import type { VaultPayload } from '@shared/types/vault'
 import {
   VAULT_MAX_BYTES,
@@ -13,7 +14,9 @@ import {
   type VaultHeader
 } from './crypto'
 import { VaultError } from './errors'
+import { acquireVaultLock, releaseVaultLock } from './file-lock'
 import { assertPayloadIntegrity } from './payload-integrity'
+import { createSafetyBackup } from './backups'
 
 export interface VaultFileSnapshot {
   path: string
@@ -31,6 +34,7 @@ export interface UnlockedVault {
   dek: Buffer
   header: VaultHeader
   snapshot: VaultFileSnapshot
+  migration: MigrationMeta
 }
 
 export interface CreateVaultFileOptions {
@@ -149,26 +153,74 @@ export async function createVaultFile(options: CreateVaultFileOptions): Promise<
     payload,
     dek: created.dek,
     header: created.header,
-    snapshot: snapshotOf(options.path, stat)
+    snapshot: snapshotOf(options.path, stat),
+    migration: {
+      performed: false,
+      fromVersion: VAULT_TARGET_SCHEMA_VERSION,
+      toVersion: VAULT_TARGET_SCHEMA_VERSION
+    }
   }
+}
+
+export interface UnlockVaultFileOptions {
+  /**
+   * 检测到旧版本 payload 时是否自动迁移并写回。
+   * 仅会话解锁路径需要；改密验证、导出与导入解密不应修改文件。
+   */
+  migrate?: boolean
 }
 
 export async function unlockVaultFile(
   path: string,
   password: string,
-  expected?: DiscoveredVault
+  expected?: DiscoveredVault,
+  options: UnlockVaultFileOptions = {}
 ): Promise<UnlockedVault> {
+  const shouldMigrate = options.migrate !== false
   const { bytes, snapshot } = await readVaultFile(path)
   const unlocked = await unlockVaultContainer(bytes, password)
+
   if (expected && expected.header.vaultId !== unlocked.header.vaultId) {
     unlocked.dek.fill(0)
     throw corrupt()
   }
+
+  if (!shouldMigrate || !unlocked.migration.performed) {
+    return {
+      payload: unlocked.payload,
+      dek: unlocked.dek,
+      header: unlocked.header,
+      snapshot,
+      migration: unlocked.migration
+    }
+  }
+
+  // 迁移：先创建加密备份，再用当前 DEK 与 header 重新封装并原子写回。
+  await createSafetyBackup(path, 'pre-migration')
+
+  let sealed: { bytes: Buffer; header: VaultHeader }
+  try {
+    sealed = sealPayload(unlocked.payload, unlocked.dek, unlocked.header)
+  } catch (error) {
+    unlocked.dek.fill(0)
+    if (error instanceof VaultError) throw error
+    throw new VaultError('E_SAVE_FAILED')
+  }
+
+  try {
+    await writeFileAtomic(path, sealed.bytes)
+  } catch (error) {
+    if (error instanceof VaultError) throw error
+    throw new VaultError('E_SAVE_FAILED')
+  }
+
+  const nextStat = await fs.stat(path)
   return {
     payload: unlocked.payload,
     dek: unlocked.dek,
-    header: unlocked.header,
-    snapshot
+    header: sealed.header,
+    snapshot: snapshotOf(path, nextStat),
+    migration: unlocked.migration
   }
 }
 
@@ -245,7 +297,8 @@ export async function rekeyVaultFile(input: {
 
   try {
     await writeFileAtomic(input.path, created.bytes)
-  } catch {
+  } catch (error) {
+    if (error instanceof VaultError) throw error
     throw new VaultError('E_SAVE_FAILED')
   }
 
@@ -255,6 +308,15 @@ export async function rekeyVaultFile(input: {
 
 export async function writeFileAtomic(targetPath: string, bytes: Buffer): Promise<void> {
   if (bytes.length === 0 || bytes.length > VAULT_MAX_BYTES) {
+    throw new VaultError('E_SAVE_FAILED')
+  }
+
+  // 跨进程排他锁：同一 `.vault` 的写入互斥；同进程重入由 file-lock 处理。
+  let lock: Awaited<ReturnType<typeof acquireVaultLock>>
+  try {
+    lock = await acquireVaultLock(targetPath)
+  } catch (error) {
+    if (error instanceof VaultError) throw error
     throw new VaultError('E_SAVE_FAILED')
   }
 
@@ -278,5 +340,7 @@ export async function writeFileAtomic(targetPath: string, bytes: Buffer): Promis
     }
     await fs.rm(tempPath, { force: true }).catch(() => undefined)
     throw new VaultError('E_SAVE_FAILED')
+  } finally {
+    await releaseVaultLock(lock)
   }
 }

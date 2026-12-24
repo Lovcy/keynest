@@ -1,10 +1,12 @@
 import { EventEmitter } from 'node:events'
 import { timingSafeEqual } from 'node:crypto'
 import type { ErrorCode } from '@shared/error-codes'
+import type { MigrationMeta } from '@shared/migrations'
 import type { AutoLockMinutes, ClipboardClearSeconds, VaultPayload } from '@shared/types/vault'
 import { createSafetyBackup, refreshFallbackBackup } from './backups'
 import type { KdfOptions, VaultHeader } from './crypto'
 import { VaultError } from './errors'
+import { acquireVaultLock, releaseVaultLock, type VaultLockHandle } from './file-lock'
 import {
   createVaultFile,
   openVaultHeader,
@@ -86,6 +88,7 @@ export class SessionService {
   private awaitingLockAck = false
   private saveChain: Promise<unknown> = Promise.resolve()
   private fallbackBackupAttempted = false
+  private vaultLock: VaultLockHandle | null = null
 
   constructor(options: SessionOptions) {
     this.appVersion = options.appVersion
@@ -131,18 +134,24 @@ export class SessionService {
     }
     this.status = 'welcome'
 
-    const unlocked = await createVaultFile({
-      path: input.path,
-      name: input.name,
-      password: input.password,
-      autoLockMinutes: input.autoLockMinutes,
-      appVersion: this.appVersion,
-      kdf: this.kdf
-    })
+    await this.acquireSessionLock(input.path)
+    try {
+      const unlocked = await createVaultFile({
+        path: input.path,
+        name: input.name,
+        password: input.password,
+        autoLockMinutes: input.autoLockMinutes,
+        appVersion: this.appVersion,
+        kdf: this.kdf
+      })
 
-    this.applyUnlocked(input.path, unlocked)
-    await this.refreshFallbackBackupOnce()
-    return { payload: unlocked.payload, meta: unlocked.payload.vault }
+      this.applyUnlocked(input.path, unlocked)
+      await this.refreshFallbackBackupOnce()
+      return { payload: unlocked.payload, meta: unlocked.payload.vault }
+    } catch (error) {
+      await this.releaseSessionLock()
+      throw error
+    }
   }
 
   async open(filePath: string): Promise<{ locked: true; filePath: string }> {
@@ -162,16 +171,22 @@ export class SessionService {
     return { locked: true, filePath }
   }
 
-  async unlock(password: string): Promise<{ payload: VaultPayload }> {
+  async unlock(password: string): Promise<{ payload: VaultPayload; migration: MigrationMeta }> {
     if (this.status !== 'locked' || !this.filePath || !this.header || !this.snapshot) {
       throw new VaultError('E_LOCKED')
     }
 
     const expected: DiscoveredVault = { header: this.header, snapshot: this.snapshot }
-    const unlocked = await unlockVaultFile(this.filePath, password, expected)
-    this.applyUnlocked(this.filePath, unlocked)
-    await this.refreshFallbackBackupOnce()
-    return { payload: unlocked.payload }
+    await this.acquireSessionLock(this.filePath)
+    try {
+      const unlocked = await unlockVaultFile(this.filePath, password, expected)
+      this.applyUnlocked(this.filePath, unlocked)
+      await this.refreshFallbackBackupOnce()
+      return { payload: unlocked.payload, migration: unlocked.migration }
+    } catch (error) {
+      await this.releaseSessionLock()
+      throw error
+    }
   }
 
   async changePassword(oldPassword: string, newPassword: string): Promise<void> {
@@ -187,10 +202,12 @@ export class SessionService {
     }
     if (newPassword.length < 8) throw new VaultError('E_INVALID_INPUT')
 
-    const verified = await unlockVaultFile(this.filePath, oldPassword, {
-      header: this.header,
-      snapshot: this.snapshot
-    })
+    const verified = await unlockVaultFile(
+      this.filePath,
+      oldPassword,
+      { header: this.header, snapshot: this.snapshot },
+      { migrate: false }
+    )
     let matches: boolean
     try {
       matches = verified.dek.length === this.dek.length && timingSafeEqual(verified.dek, this.dek)
@@ -225,11 +242,12 @@ export class SessionService {
   }
 
   async lock(reason = 'manual'): Promise<void> {
-    if (this.status !== 'unlocked') return
-    this.performLock(reason)
+    if (this.status === 'unlocked') this.performLock(reason)
+    await this.releaseSessionLock()
   }
 
   async close(): Promise<void> {
+    await this.releaseSessionLock()
     this.clearSensitive()
     this.cancelPasswordChangeLock()
     this.lockReason = null
@@ -247,11 +265,24 @@ export class SessionService {
     }
   }
 
-  dispose(): void {
+  async dispose(): Promise<void> {
     this.stopAutoLock()
     this.clearLockWait()
     this.cancelPasswordChangeLock()
+    await this.releaseSessionLock()
     this.clearSensitive()
+  }
+
+  private async acquireSessionLock(path: string): Promise<void> {
+    await this.releaseSessionLock()
+    this.vaultLock = await acquireVaultLock(path)
+  }
+
+  private async releaseSessionLock(): Promise<void> {
+    const handle = this.vaultLock
+    if (!handle) return
+    this.vaultLock = null
+    await releaseVaultLock(handle)
   }
 
   private async refreshFallbackBackupOnce(): Promise<void> {
@@ -376,7 +407,10 @@ export class SessionService {
     this.lockWaitTimer = setTimeout(() => {
       this.lockWaitTimer = null
       this.awaitingLockAck = false
-      if (this.status === 'unlocked') this.performLock('idle-timeout')
+      if (this.status === 'unlocked') {
+        this.performLock('idle-timeout')
+        void this.releaseSessionLock()
+      }
     }, this.lockWaitMs)
     if (typeof this.lockWaitTimer.unref === 'function') this.lockWaitTimer.unref()
   }
@@ -402,7 +436,10 @@ export class SessionService {
     this.cancelPasswordChangeLock()
     this.passwordChangeLockTimer = setTimeout(() => {
       this.passwordChangeLockTimer = null
-      if (this.status === 'unlocked') this.performLock('password-changed')
+      if (this.status === 'unlocked') {
+        this.performLock('password-changed')
+        void this.releaseSessionLock()
+      }
     }, this.passwordChangeLockDelayMs)
     if (typeof this.passwordChangeLockTimer.unref === 'function') {
       this.passwordChangeLockTimer.unref()

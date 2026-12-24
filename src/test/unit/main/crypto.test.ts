@@ -1,15 +1,20 @@
-import { randomUUID } from 'node:crypto'
+import { createCipheriv, randomUUID } from 'node:crypto'
+import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { canonicalStringify } from '@shared/canonical-json'
+import { registerMigration, resetMigrationsForTests } from '@shared/migrations'
 import type { VaultPayload } from '@shared/types/vault'
 import {
   CONTAINER_VERSION,
   DEFAULT_KDF,
+  NONCE_BYTES,
+  VAULT_MAGIC,
   createVaultContainer,
   deriveKek,
   parseContainer,
   sealPayload,
-  unlockVaultContainer
+  unlockVaultContainer,
+  type VaultHeader
 } from '../../../main/services/crypto'
 
 const FAST_KDF = { n: 16384, r: 8, p: 1 }
@@ -57,6 +62,29 @@ function rebuildWithHeader(bytes: Buffer, header: unknown, payloadCiphertext: Bu
   const rebuilt = Buffer.concat([bytes.subarray(0, 10), headerRaw, payloadCiphertext])
   rebuilt.writeUInt32BE(headerRaw.length, 6)
   return rebuilt
+}
+
+/** 测试专用：绕过 `sealPayload` 的 schema 校验，封装任意版本的 payload。 */
+function sealRawPayload(payload: unknown, dek: Buffer, header: VaultHeader): Buffer {
+  const nonce = Buffer.alloc(NONCE_BYTES, 9)
+  const nextHeader: VaultHeader = {
+    ...header,
+    payload: { nonce: nonce.toString('base64'), compression: 'gzip' }
+  }
+  const headerRaw = Buffer.from(canonicalStringify(nextHeader), 'utf8')
+  const plaintext = gzipSync(Buffer.from(canonicalStringify(payload), 'utf8'), { level: 6 })
+
+  const cipher = createCipheriv('aes-256-gcm', dek, nonce)
+  cipher.setAAD(Buffer.concat([VAULT_MAGIC, Buffer.from([0, CONTAINER_VERSION]), headerRaw]))
+  const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final(), cipher.getAuthTag()])
+
+  const bytes = Buffer.alloc(10 + headerRaw.length + ciphertext.length)
+  VAULT_MAGIC.copy(bytes, 0)
+  bytes.writeUInt16BE(CONTAINER_VERSION, 4)
+  bytes.writeUInt32BE(headerRaw.length, 6)
+  headerRaw.copy(bytes, 10)
+  ciphertext.copy(bytes, 10 + headerRaw.length)
+  return bytes
 }
 
 describe('密钥派生', () => {
@@ -131,6 +159,36 @@ describe('容器创建与解析', () => {
     const unlocked = await unlockVaultContainer(sealed.bytes, PASSWORD)
     expect(unlocked.payload.vault.name).toBe('改名后的库')
     expect(unlocked.payload.vault.revision).toBe(2)
+  })
+})
+
+describe('payload 迁移', () => {
+  it('旧版本 payload 自动迁移并返回 migration 元数据', async () => {
+    const { created, payload } = await createTestContainer()
+    const legacy = { ...payload, schemaVersion: 1 }
+    const bytes = sealRawPayload(legacy, created.dek, created.header)
+
+    registerMigration(1, (input) => ({ ...(input as object), schemaVersion: 2 }))
+    try {
+      const unlocked = await unlockVaultContainer(bytes, PASSWORD)
+      expect(unlocked.migration).toEqual({ performed: true, fromVersion: 1, toVersion: 2 })
+      expect(unlocked.payload.schemaVersion).toBe(2)
+      expect(unlocked.payload.vault.id).toBe(created.header.vaultId)
+    } finally {
+      resetMigrationsForTests()
+      created.dek.fill(0)
+    }
+  })
+
+  it('当前版本不迁移', async () => {
+    const { created } = await createTestContainer()
+    try {
+      const unlocked = await unlockVaultContainer(created.bytes, PASSWORD)
+      expect(unlocked.migration.performed).toBe(false)
+      expect(unlocked.migration.fromVersion).toBe(2)
+    } finally {
+      created.dek.fill(0)
+    }
   })
 })
 

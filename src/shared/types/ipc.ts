@@ -1,4 +1,5 @@
 import type { ErrorCode } from '../error-codes'
+import type { MigrationMeta } from '../migrations'
 import type { Result } from './common'
 import type { AppSettings } from './settings'
 import type { AutoLockMinutes, VaultMeta, VaultPayload } from './vault'
@@ -41,6 +42,8 @@ export interface UnlockInput {
 
 export interface UnlockResult {
   payload: VaultPayload
+  /** 解锁时是否发生了 payload 迁移（不含任何凭据内容）。 */
+  migration?: MigrationMeta
 }
 
 export type SessionStatus = 'boot' | 'welcome' | 'locked' | 'unlocked'

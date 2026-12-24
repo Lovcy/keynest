@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes, randomUUID, scrypt } fro
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { z } from 'zod'
 import { canonicalStringify } from '@shared/canonical-json'
+import { migrateAndValidatePayload, type MigrationMeta } from '@shared/migrations'
 import { vaultPayloadSchema } from '@shared/schemas/vault'
 import type { VaultPayload } from '@shared/types/vault'
 import { VaultError } from './errors'
@@ -71,6 +72,7 @@ export interface UnlockedContainer {
   header: VaultHeader
   payload: VaultPayload
   dek: Buffer
+  migration: MigrationMeta
 }
 
 export interface CreateContainerOptions {
@@ -366,27 +368,18 @@ export async function unlockVaultContainer(
     throw corrupt()
   }
 
-  const result = vaultPayloadSchema.safeParse(parsedJson)
-  if (!result.success) {
+  const migrated = migrateAndValidatePayload(parsedJson)
+  if (!migrated.ok) {
     dek.fill(0)
-    if (
-      parsedJson !== null &&
-      typeof parsedJson === 'object' &&
-      'schemaVersion' in parsedJson &&
-      typeof parsedJson.schemaVersion === 'number' &&
-      parsedJson.schemaVersion > 2
-    ) {
-      throw new VaultError('E_UNSUPPORTED_VERSION')
-    }
-    throw corrupt()
+    throw new VaultError(migrated.code)
   }
 
-  if (result.data.vault.id !== header.vaultId) {
+  if (migrated.payload.vault.id !== header.vaultId) {
     dek.fill(0)
     throw corrupt()
   }
 
-  return { header, payload: result.data as VaultPayload, dek }
+  return { header, payload: migrated.payload, dek, migration: migrated.migration }
 }
 
 export function sealPayload(

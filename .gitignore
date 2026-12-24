@@ -9,6 +9,7 @@ _etest/
 *.vault
 *.vault.bak
 *.vault.pre-import-*
+*.vault.pre-migration-*
 *.vault.pre-rekey-*
 settings.json
 

@@ -7,6 +7,7 @@ import { bytesToBase64 } from '@shared/images'
 import type { VaultPayload } from '@shared/types/vault'
 import { SESSION_EVENTS, SessionService } from '../../../main/services/session'
 import { registerPowerLock } from '../../../main/services/power-monitor'
+import { lockPathFor } from '../../../main/services/file-lock'
 
 const FAST_KDF = { n: 16384, r: 8, p: 1 }
 const PASSWORD = 'correct horse battery staple'
@@ -102,6 +103,18 @@ describe('会话生命周期', () => {
       status: 'welcome',
       filePath: null,
       vaultName: null
+    })
+  })
+
+  it('解锁返回迁移元数据（当前版本不迁移）', async () => {
+    await createVault(session)
+    await session.lock('manual')
+
+    const unlocked = await session.unlock(PASSWORD)
+    expect(unlocked.migration).toEqual({
+      performed: false,
+      fromVersion: 2,
+      toVersion: 2
     })
   })
 
@@ -375,6 +388,50 @@ describe('自动锁定', () => {
     const second = settingsPayload(created.payload, { clipboardClearSeconds: 0 }, 3)
     await session.save(second)
     expect(session.getClipboardClearSeconds()).toBe(0)
+  })
+})
+
+describe('跨进程写入锁', () => {
+  async function lockFileExists(): Promise<boolean> {
+    try {
+      await fs.stat(lockPathFor(vaultPath))
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  it('解锁后持有锁文件，锁定与关闭后释放', async () => {
+    await createVault(session)
+    expect(await lockFileExists()).toBe(true)
+
+    await session.lock('manual')
+    expect(await lockFileExists()).toBe(false)
+
+    await session.unlock(PASSWORD)
+    expect(await lockFileExists()).toBe(true)
+
+    await session.close()
+    expect(await lockFileExists()).toBe(false)
+  })
+
+  it('dispose 释放锁文件', async () => {
+    await createVault(session)
+    expect(await lockFileExists()).toBe(true)
+
+    await session.dispose()
+    expect(await lockFileExists()).toBe(false)
+  })
+
+  it('解锁失败时释放锁文件并保持锁定态', async () => {
+    await createVault(session)
+    await session.lock('manual')
+
+    await expect(session.unlock('wrong password')).rejects.toMatchObject({
+      code: 'E_BAD_PASSWORD_OR_CORRUPT'
+    })
+    expect(session.getSession().status).toBe('locked')
+    expect(await lockFileExists()).toBe(false)
   })
 })
 

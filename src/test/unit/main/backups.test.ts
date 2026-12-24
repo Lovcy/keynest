@@ -48,6 +48,21 @@ describe('createSafetyBackup', () => {
     expect(names.some((name) => name.includes('.pre-rekey-'))).toBe(true)
   })
 
+  it('pre-migration 备份独立保留最近三份', async () => {
+    const base = new Date(2026, 11, 20, 9, 0, 0, 0)
+    for (let index = 0; index < 4; index += 1) {
+      const now = new Date(base.getTime() + index * 1000)
+      await createSafetyBackup(vaultPath, 'pre-migration', now)
+    }
+
+    const names = (await backupNames()).filter((name) => name.includes('.pre-migration-'))
+    expect(names.sort()).toEqual([
+      'mine.pre-migration-20261220090001000.vault',
+      'mine.pre-migration-20261220090002000.vault',
+      'mine.pre-migration-20261220090003000.vault'
+    ])
+  })
+
   it('源文件缺失时返回 E_SAVE_FAILED', async () => {
     await expect(
       createSafetyBackup(join(directory, 'missing.vault'), 'pre-import')

@@ -94,7 +94,7 @@ if (!hasSingleInstanceLock) {
 
   app.on('before-quit', (event) => {
     if (quitting) {
-      session?.dispose()
+      void session?.dispose()
       return
     }
     event.preventDefault()
@@ -105,7 +105,7 @@ if (!hasSingleInstanceLock) {
       } catch {
         // 退出清理失败不阻止退出。
       } finally {
-        session?.dispose()
+        await session?.dispose()
         await logger?.flush()
         app.quit()
       }
