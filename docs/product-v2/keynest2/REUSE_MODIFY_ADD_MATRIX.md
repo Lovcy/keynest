@@ -23,8 +23,7 @@
 | 回收站（软删除/恢复/永久删除） | **新增** | 无（现为硬删除） | 扩展 payload schema + 迁移 |
 | 安全中心（弱/重复/长期未更新/缺网址） | **新增** | 无 | 纯函数 + 本地字典 |
 | 浏览器扩展 + Native Messaging host | **新增** | 无 | 阶段 4/5 |
-| Pro 授权（Ed25519 验签/激活/设备解绑） | **新增** | 无 | 与 vault 完全分离 |
-| Windows 签名/自动更新 | **新增** | 无 | 阶段 8 |
+| Windows 签名/自动更新 | **新增** | 无 | 阶段 7 |
 
 ## 2. 按目标架构层（`03-架构与安全.md` §1）
 
@@ -39,7 +38,6 @@
 | 应用服务层 · TrashService | 新增 | — |
 | 应用服务层 · SecurityAuditService | 新增 | — |
 | 应用服务层 · BrowserIntegrationService | 新增 | — |
-| 应用服务层 · LicenseService | 新增 | — |
 | 应用服务层 · UpdateService | 新增 | — |
 | 安全核心 | 复用（冻结） | `crypto.ts` + `vault-file.ts` |
 | 存储层 · VaultRepository | 复用 | `vault-file.ts` |
@@ -48,7 +46,6 @@
 | 存储层 · AtomicFileWriter | 复用 | `writeFileAtomic` |
 | 存储层 · FileLock/SingleInstance | 修改 | 仅单实例锁 |
 | 桌面桥接 · NativeHost/MessageSchema/OriginAllowlist/… | 新增 | — |
-| 商业化层 · LicenseVerifier/… | 新增 | — |
 
 ## 3. 按现有 OpenSpec 能力（`openspec/specs/`）
 
@@ -73,7 +70,7 @@
 ## 4. 明确不做（防止范围扩散）
 
 - 不更换 KDF/AEAD/密钥层级/AAD/nonce 规则/文件格式。
-- 不引入服务端、数据库、云同步、账号体系、遥测、崩溃上报、自动更新（除阶段 8 明确范围）。
+- 不引入服务端、数据库、云同步、账号体系、遥测、崩溃上报、自动更新（除阶段 7 明确范围）。
 - 不引入第三方密码学实现；只允许 Node 官方 `crypto`。
-- 不为商业化锁住用户数据；授权服务故障不得影响 vault 访问。
+- 不做商业化/许可证/授权机制（2026-12-24 决定移出 2.0 范围）。
 - 不以 2.0 为理由重写现有加密核心。

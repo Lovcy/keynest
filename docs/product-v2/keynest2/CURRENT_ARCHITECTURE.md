@@ -188,11 +188,10 @@ session:touch
 | 2.0 目标层（`03-架构与安全.md`） | 现状 | 判定 |
 | --- | --- | --- |
 | UI 层 | React 页面/组件/Zustand 已存在 | 复用 |
-| 应用服务层（Credential/PasswordGenerator/PasswordHistory/Trash/SecurityAudit/Backup/ImportExport/BrowserIntegration/License/Update） | 仅 Credential/Backup(部分)/ImportExport(部分) 存在 | 复用 + 新增 |
+| 应用服务层（Credential/PasswordGenerator/PasswordHistory/Trash/SecurityAudit/Backup/ImportExport/BrowserIntegration/Update） | 仅 Credential/Backup(部分)/ImportExport(部分) 存在 | 复用 + 新增 |
 | 安全核心 | `crypto.ts` + `vault-file.ts` 已存在 | 复用（冻结参数） |
 | 存储层（VaultRepository/BackupRepository/MigrationRunner/AtomicFileWriter/FileLock） | `vault-file.ts`/`backups.ts`/`writeFileAtomic` 存在；MigrationRunner 空壳；无 FileLock | 修改 + 新增 |
 | 桌面桥接（NativeHost/MessageSchema/OriginAllowlist/…） | 不存在 | 新增 |
-| 商业化层（LicenseVerifier/…） | 不存在 | 新增 |
 
 ## 10. 停止条件核对（`01-仓库审计.md`）
 
