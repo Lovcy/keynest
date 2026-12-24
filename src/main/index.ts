@@ -13,7 +13,7 @@ import { isNativeHostMode } from './native-host/detect'
 import { runNativeHost } from './native-host'
 import { AutoBackupScheduler } from './services/auto-backup'
 import { createBrowserBridge } from './services/browser-bridge'
-import { BridgeServer, bridgeInfoPath } from './services/bridge-server'
+import { BridgeServer, resolveBridgeInfoPath } from './services/bridge-server'
 import { ClipboardService } from './services/clipboard'
 import { attachSessionErrorLogging, LoggerService, resolveLogPath } from './services/logger'
 import {
@@ -37,7 +37,7 @@ let quitting = false
 
 if (isNativeHostMode()) {
   // Chrome/Edge 启动的 Native Messaging host：只做 stdio 与命名管道之间的帧转发。
-  void runNativeHost()
+  void runNativeHost({ primeStdout: true })
 } else {
   // 仅开发构建支持 E2E 临时用户目录，打包产物忽略该变量。
   const e2eUserDataDir = app.isPackaged ? undefined : process.env['PW_E2E_USER_DATA_DIR']
@@ -114,7 +114,7 @@ if (isNativeHostMode()) {
 
       const bridge = createBrowserBridge({ session, hostVersion: app.getVersion() })
       bridgeServer = new BridgeServer({
-        infoPath: bridgeInfoPath(app.getPath('userData')),
+        infoPath: resolveBridgeInfoPath(app.getPath('userData')),
         handle: (message) => bridge.handle(message)
       })
       try {

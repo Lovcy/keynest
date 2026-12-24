@@ -13,7 +13,11 @@ export const NATIVE_MESSAGING_REGISTRY_KEYS = [
   `HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\${BRIDGE_MANIFEST_NAME}`
 ] as const
 
-const EXTENSION_ID_PATTERN = /^[a-p]{32}$/
+/**
+ * Chrome 把 allowed_origins 当 match pattern 解析，必须带路径段，
+ * 因此正式写法是 `chrome-extension://<扩展 ID>/*`；裸 ID 会被 Chrome 判为 "Empty path"。
+ */
+const ALLOWED_ORIGIN_PATTERN = /^(?:chrome-extension|edge-extension):\/\/([a-p]{32})\/\*$/
 
 export interface NativeMessagingManifest {
   name: string
@@ -37,12 +41,10 @@ export interface NativeManifestDeps {
   platform?: NodeJS.Platform
 }
 
-/** 只接受正式扩展 ID，拒绝通配符、空值与非法格式。 */
+/** 只接受正式扩展 ID 的 match pattern，拒绝通配符、空值与非法格式。 */
 export function validateAllowedOrigins(origins: readonly string[]): void {
   for (const origin of origins) {
-    const match = /^(chrome-extension|edge-extension):\/\/(.+)$/.exec(origin)
-    if (!match) throw new VaultError('E_INVALID_INPUT')
-    if (!EXTENSION_ID_PATTERN.test(match[2])) throw new VaultError('E_INVALID_INPUT')
+    if (!ALLOWED_ORIGIN_PATTERN.test(origin)) throw new VaultError('E_INVALID_INPUT')
   }
 }
 

@@ -1,13 +1,18 @@
 /**
- * 桥接帧编解码：4 字节大端长度前缀 + UTF-8 JSON。
+ * 桥接帧编解码：4 字节**小端**长度前缀 + UTF-8 JSON。
+ *
+ * 小端是 Chrome Native Messaging 的硬性要求（长度字段按主机本地字节序解析，Windows 为小端）。
+ * host 与主实例之间的命名管道复用同一套帧格式，避免出现两种协议。
  *
  * 只依赖全局 TextEncoder/TextDecoder 与 Uint8Array，因此 src/shared 不引入 Node API，
- * 渲染进程打包同样可用。stdio 与命名管道复用同一套帧格式。
+ * 渲染进程打包同样可用。
  */
 import { BRIDGE_MAX_MESSAGE_BYTES } from './constants'
 import type { ErrorCode } from './error-codes'
 
 const HEADER_BYTES = 4
+/** Chrome 按主机本地字节序解析长度字段；Windows 为小端，这里显式写死。 */
+const LITTLE_ENDIAN = true
 
 export type BridgeFrameResult =
   { status: 'message'; message: unknown } | { status: 'error'; code: ErrorCode }
@@ -28,7 +33,7 @@ export function encodeBridgeFrame(message: unknown): Uint8Array {
   }
 
   const frame = new Uint8Array(HEADER_BYTES + payload.length)
-  new DataView(frame.buffer).setUint32(0, payload.length, false)
+  new DataView(frame.buffer).setUint32(0, payload.length, LITTLE_ENDIAN)
   frame.set(payload, HEADER_BYTES)
   return frame
 }
@@ -59,7 +64,7 @@ export class BridgeFrameDecoder {
         this.buffer.buffer,
         this.buffer.byteOffset,
         HEADER_BYTES
-      ).getUint32(0, false)
+      ).getUint32(0, LITTLE_ENDIAN)
 
       if (length > BRIDGE_MAX_MESSAGE_BYTES) {
         // 长度非法时流已失步，丢弃缓冲并报告错误。

@@ -8,6 +8,7 @@ export default tseslint.config(
     ignores: [
       'out/**',
       'dist/**',
+      'dist-extension/**',
       'node_modules/**',
       'openspec/**',
       '.agents/**',

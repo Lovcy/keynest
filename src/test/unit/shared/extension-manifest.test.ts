@@ -1,0 +1,71 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { BRIDGE_ALLOWED_ORIGINS, BRIDGE_EXTENSION_ID } from '@shared/constants'
+
+const MANIFEST_PATH = resolve('extension/public/manifest.json')
+const PACKAGE_PATH = resolve('package.json')
+
+interface ExtensionManifest {
+  manifest_version?: number
+  version?: string
+  key?: string
+  permissions?: unknown
+  host_permissions?: unknown
+  content_scripts?: unknown
+  externally_connectable?: unknown
+  action?: { default_popup?: string }
+}
+
+function readManifest(): ExtensionManifest {
+  return JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')) as ExtensionManifest
+}
+
+/** 与 scripts/extension-id.mjs 保持同一套推导规则。 */
+function extensionIdFromKey(key: string): string {
+  const hex = createHash('sha256').update(Buffer.from(key, 'base64')).digest('hex').slice(0, 32)
+  return [...hex].map((char) => String.fromCharCode(97 + Number.parseInt(char, 16))).join('')
+}
+
+describe('扩展 manifest 契约', () => {
+  it('是 Manifest V3 且版本与 package.json 一致', () => {
+    const manifest = readManifest()
+    const pkg = JSON.parse(readFileSync(PACKAGE_PATH, 'utf8')) as { version: string }
+
+    expect(manifest.manifest_version).toBe(3)
+    expect(manifest.version).toBe(pkg.version)
+  })
+
+  it('权限只包含 nativeMessaging 与 scripting', () => {
+    expect(readManifest().permissions).toEqual(['nativeMessaging', 'scripting'])
+  })
+
+  it('主机权限只包含 http 与 https 全站点', () => {
+    expect(readManifest().host_permissions).toEqual(['http://*/*', 'https://*/*'])
+  })
+
+  it('不声明静态 content script 与外部可连接', () => {
+    const manifest = readManifest()
+
+    expect(manifest.content_scripts).toBeUndefined()
+    expect(manifest.externally_connectable).toBeUndefined()
+  })
+
+  it('popup 指向 popup.html', () => {
+    expect(readManifest().action?.default_popup).toBe('popup.html')
+  })
+
+  it('固定 key 推导出的扩展 ID 与白名单一致', () => {
+    const key = readManifest().key
+    expect(typeof key).toBe('string')
+
+    const id = extensionIdFromKey(key ?? '')
+    expect(id).toBe(BRIDGE_EXTENSION_ID)
+    expect(BRIDGE_ALLOWED_ORIGINS).toEqual([`chrome-extension://${id}/*`])
+  })
+
+  it('扩展 ID 是 32 位 a–p', () => {
+    expect(BRIDGE_EXTENSION_ID).toMatch(/^[a-p]{32}$/)
+  })
+})

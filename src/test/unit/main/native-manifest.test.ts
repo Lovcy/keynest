@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BRIDGE_MANIFEST_NAME } from '@shared/constants'
+import { BRIDGE_EXTENSION_ID, BRIDGE_MANIFEST_NAME } from '@shared/constants'
 import { VaultError } from '../../../main/services/errors'
 import {
   buildNativeManifest,
@@ -15,7 +15,7 @@ import {
 } from '../../../main/services/native-manifest'
 
 const EXTENSION_ID = 'a'.repeat(32)
-const VALID_ORIGIN = `chrome-extension://${EXTENSION_ID}`
+const VALID_ORIGIN = `chrome-extension://${EXTENSION_ID}/*`
 
 let directory: string
 
@@ -28,20 +28,30 @@ afterEach(async () => {
 })
 
 describe('validateAllowedOrigins', () => {
-  it('接受正式扩展 ID', () => {
+  it('接受带路径段的正式扩展 ID', () => {
     expect(() => validateAllowedOrigins([VALID_ORIGIN])).not.toThrow()
-    expect(() => validateAllowedOrigins([`edge-extension://${EXTENSION_ID}`])).not.toThrow()
+    expect(() => validateAllowedOrigins([`edge-extension://${EXTENSION_ID}/*`])).not.toThrow()
   })
 
   it('拒绝通配符', () => {
     expect(() => validateAllowedOrigins(['*'])).toThrowError(VaultError)
     expect(() => validateAllowedOrigins(['chrome-extension://*'])).toThrowError(VaultError)
+    expect(() => validateAllowedOrigins([`chrome-extension://${EXTENSION_ID}/*/*`])).toThrowError(
+      VaultError
+    )
   })
 
   it('拒绝非扩展 ID 与空值', () => {
     expect(() => validateAllowedOrigins(['https://example.com'])).toThrowError(VaultError)
     expect(() => validateAllowedOrigins(['chrome-extension://short'])).toThrowError(VaultError)
     expect(() => validateAllowedOrigins([''])).toThrowError(VaultError)
+  })
+
+  it('拒绝缺少路径段的裸扩展 ID', () => {
+    // Chrome 把 allowed_origins 当 match pattern 解析，裸 ID 会报 "Empty path"。
+    expect(() => validateAllowedOrigins([`chrome-extension://${EXTENSION_ID}`])).toThrowError(
+      VaultError
+    )
   })
 })
 
@@ -62,12 +72,12 @@ describe('buildNativeManifest', () => {
     })
   })
 
-  it('默认 allowed_origins 为空数组', () => {
+  it('默认 allowed_origins 为正式扩展 ID', () => {
     const manifest = buildNativeManifest({
       manifestPath: join(directory, 'manifest.json'),
       hostPath: 'C:/keynest.exe'
     })
-    expect(manifest.allowed_origins).toEqual([])
+    expect(manifest.allowed_origins).toEqual([`chrome-extension://${BRIDGE_EXTENSION_ID}/*`])
   })
 
   it('拒绝含通配符的白名单', () => {

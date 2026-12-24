@@ -4,16 +4,22 @@ import { BridgeFrameDecoder, BridgeFrameError, encodeBridgeFrame } from '@shared
 
 function frameOf(length: number): Uint8Array {
   const frame = new Uint8Array(4 + length)
-  new DataView(frame.buffer).setUint32(0, length, false)
+  new DataView(frame.buffer).setUint32(0, length, true)
   return frame
 }
 
 describe('encodeBridgeFrame', () => {
-  it('编码为 4 字节大端长度前缀加 UTF-8 JSON', () => {
+  it('编码为 4 字节小端长度前缀加 UTF-8 JSON', () => {
     const frame = encodeBridgeFrame({ type: 'PING' })
-    const length = new DataView(frame.buffer).getUint32(0, false)
+    const length = new DataView(frame.buffer).getUint32(0, true)
     expect(length).toBe(frame.length - 4)
     expect(new TextDecoder().decode(frame.subarray(4))).toBe('{"type":"PING"}')
+  })
+
+  it('长度字段按 Chrome 要求的小端写入', () => {
+    const frame = encodeBridgeFrame({ type: 'PING' })
+    // {"type":"PING"} 共 15 字节，小端应为 0f 00 00 00。
+    expect(Array.from(frame.subarray(0, 4))).toEqual([15, 0, 0, 0])
   })
 
   it('中文按 UTF-8 编码', () => {
@@ -64,7 +70,7 @@ describe('BridgeFrameDecoder', () => {
   it('非法 JSON 返回 E_INVALID_MESSAGE 且不影响后续帧', () => {
     const decoder = new BridgeFrameDecoder()
     const broken = new Uint8Array(4 + 3)
-    new DataView(broken.buffer).setUint32(0, 3, false)
+    new DataView(broken.buffer).setUint32(0, 3, true)
     broken.set(new TextEncoder().encode('{x}'), 4)
 
     const results = decoder.push(

@@ -28,7 +28,8 @@ const REQUEST_TIMEOUT_MS = 10_000
 function encodeFrame(message) {
   const payload = Buffer.from(JSON.stringify(message), 'utf8')
   const frame = Buffer.alloc(HEADER_BYTES + payload.length)
-  frame.writeUInt32BE(payload.length, 0)
+  // Chrome 按主机本地字节序解析长度字段，Windows 为小端。
+  frame.writeUInt32LE(payload.length, 0)
   payload.copy(frame, HEADER_BYTES)
   return frame
 }
@@ -39,11 +40,14 @@ function createDecoder(onMessage) {
     buffer = Buffer.concat([buffer, chunk])
     for (;;) {
       if (buffer.length < HEADER_BYTES) return
-      const length = buffer.readUInt32BE(0)
+      const length = buffer.readUInt32LE(0)
       if (buffer.length < HEADER_BYTES + length) return
       const payload = buffer.subarray(HEADER_BYTES, HEADER_BYTES + length)
       buffer = buffer.subarray(HEADER_BYTES + length)
-      onMessage(JSON.parse(payload.toString('utf8')))
+      const message = JSON.parse(payload.toString('utf8'))
+      // host 启动时会补发一条 requestId 为空的 stdout 对齐帧，这里跳过。
+      if (message.requestId === '') continue
+      onMessage(message)
     }
   }
 }

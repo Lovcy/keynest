@@ -7,7 +7,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { BRIDGE_PROTOCOL_VERSION } from '@shared/constants'
 import { BridgeFrameDecoder, encodeBridgeFrame } from '@shared/bridge-protocol'
 import type { BridgeResponse } from '@shared/types/bridge'
-import { BridgeServer, bridgeInfoPath } from '../../../main/services/bridge-server'
+import {
+  BridgeServer,
+  bridgeInfoPath,
+  resolveBridgeInfoPath
+} from '../../../main/services/bridge-server'
 
 let directory: string
 let infoPath: string
@@ -94,7 +98,7 @@ describe('BridgeServer', () => {
     socket = await connect(pipeName)
     const received = receive(socket)
     const broken = new Uint8Array(4 + 3)
-    new DataView(broken.buffer).setUint32(0, 3, false)
+    new DataView(broken.buffer).setUint32(0, 3, true)
     broken.set(new TextEncoder().encode('{x}'), 4)
     socket.write(Buffer.from(broken))
 
@@ -128,5 +132,23 @@ describe('BridgeServer', () => {
 
     await expect(server.stop()).resolves.toBeUndefined()
     server = null
+  })
+})
+
+describe('resolveBridgeInfoPath', () => {
+  it('默认使用 <userData>/bridge.json', () => {
+    expect(resolveBridgeInfoPath('C:/userData', {})).toBe(bridgeInfoPath('C:/userData'))
+  })
+
+  it('环境变量覆盖路径', () => {
+    expect(
+      resolveBridgeInfoPath('C:/userData', { KEYNEST_BRIDGE_INFO_PATH: 'C:/tmp/bridge.json' })
+    ).toBe('C:/tmp/bridge.json')
+  })
+
+  it('空字符串不覆盖', () => {
+    expect(resolveBridgeInfoPath('C:/userData', { KEYNEST_BRIDGE_INFO_PATH: '' })).toBe(
+      bridgeInfoPath('C:/userData')
+    )
   })
 })

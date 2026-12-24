@@ -18,8 +18,13 @@ export const BACKUP_REMINDER_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000
 export const BRIDGE_PROTOCOL_VERSION = 1
 /** Native Messaging host 名称，同时用作 manifest 文件名与注册表项名。 */
 export const BRIDGE_MANIFEST_NAME = 'com.keynest.app.bridge'
-/** 允许连接 host 的扩展 ID；阶段 4 为空数组，阶段 5 填入正式扩展 ID。 */
-export const BRIDGE_ALLOWED_ORIGINS: readonly string[] = []
+/** 钥匣浏览器扩展的固定 ID，由 extension/public/manifest.json 的 key 推导。 */
+export const BRIDGE_EXTENSION_ID = 'mielldfebdgoddhhejpplibmmkooaink'
+/** 允许连接 host 的来源；阶段 5 起为钥匣扩展的固定 ID。 */
+export const BRIDGE_ALLOWED_ORIGINS: readonly string[] = [
+  // Chrome 把 allowed_origins 当 match pattern 解析，必须带路径段，否则报 "Empty path"。
+  `chrome-extension://${BRIDGE_EXTENSION_ID}/*`
+]
 /** 桥接单条消息上限（字节）。 */
 export const BRIDGE_MAX_MESSAGE_BYTES = 64 * 1024
 /** 桥接每秒允许的最大消息数。 */
@@ -28,6 +33,8 @@ export const BRIDGE_MAX_MESSAGES_PER_SECOND = 30
 export const BRIDGE_RESPONSE_TIMEOUT_MS = 5_000
 /** 主实例在 userData 下发布的桥接连接信息文件名。 */
 export const BRIDGE_INFO_FILE_NAME = 'bridge.json'
+/** 覆盖 bridge.json 路径的环境变量；供 E2E 与便携场景使用。 */
+export const BRIDGE_INFO_PATH_ENV = 'KEYNEST_BRIDGE_INFO_PATH'
 
 export const DEFAULT_CATEGORY_NAMES = [
   '办公',

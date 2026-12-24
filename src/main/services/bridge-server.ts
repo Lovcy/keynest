@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import { createServer, type Server, type Socket } from 'node:net'
 import { join } from 'node:path'
-import { BRIDGE_INFO_FILE_NAME, BRIDGE_PROTOCOL_VERSION } from '@shared/constants'
+import {
+  BRIDGE_INFO_FILE_NAME,
+  BRIDGE_INFO_PATH_ENV,
+  BRIDGE_PROTOCOL_VERSION
+} from '@shared/constants'
 import { ERROR_MESSAGES } from '@shared/error-codes'
 import type { ErrorCode } from '@shared/error-codes'
 import { BridgeFrameDecoder, encodeBridgeFrame } from '@shared/bridge-protocol'
@@ -105,4 +109,16 @@ export class BridgeServer {
 
 export function bridgeInfoPath(userDataDir: string): string {
   return join(userDataDir, BRIDGE_INFO_FILE_NAME)
+}
+
+/**
+ * bridge.json 的路径。默认 `<userData>/bridge.json`；
+ * 设置 `KEYNEST_BRIDGE_INFO_PATH` 可覆盖，供 E2E 与便携场景使用。
+ */
+export function resolveBridgeInfoPath(
+  userDataDir: string,
+  env: NodeJS.ProcessEnv = process.env
+): string {
+  const override = env[BRIDGE_INFO_PATH_ENV]
+  return typeof override === 'string' && override !== '' ? override : bridgeInfoPath(userDataDir)
 }

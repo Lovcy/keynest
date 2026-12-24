@@ -89,7 +89,7 @@ src/
 │  ├─ security-audit.ts     本地安全检测纯函数（弱密码/重复/长期未更新/资料不完整）
 │  ├─ password-history.ts   密码历史纯函数（追加/恢复/上限/记录判定，随机 id 注入）
 │  ├─ site-matching.ts      站点来源解析与凭据网址精确匹配（scheme/host/port、IDN）
-│  ├─ bridge-protocol.ts    桥接帧编解码（4 字节大端长度 + UTF-8 JSON，纯 Uint8Array）
+│  ├─ bridge-protocol.ts    桥接帧编解码（4 字节小端长度 + UTF-8 JSON，纯 Uint8Array）
 │  ├─ schemas/vault.ts      入参与 payload zod schema（已实现）
 │  ├─ schemas/settings.ts   应用设置读取、局部更新与移除最近记录 schema
 │  ├─ schemas/transfer.ts   导出、解密导入与改密入参 zod schema
@@ -202,7 +202,7 @@ AEAD 认证与 `vaultPayloadSchema` 校验，返回 `{ createdAt, stats }` 并�
 **浏览器桥接**：Chrome/Edge 扩展经 Native Messaging 连接 host，host 是主程序可执行文件在
 「stdin/stdout 均为管道」时进入的 stdio 模式（`src/main/native-host/`），不申请单实例锁、不创建窗口。
 host 读取 `<userData>/bridge.json` 中的随机命名管道名，与主实例的 `BridgeServer` 用同一套
-4 字节大端长度 + UTF-8 JSON 帧通信；主实例未运行或管道断开时 host 返回 `E_APP_NOT_RUNNING` 并退出。
+4 字节小端长度 + UTF-8 JSON 帧通信（长度字段按 Chrome 的本地字节序解析）；主实例未运行或管道断开时 host 返回 `E_APP_NOT_RUNNING` 并退出。
 主实例侧 `browser-bridge.ts` 做信封/版本/类型校验、每秒 30 条限流与锁定门禁，只返回最小字段：
 `GET_MATCHES` 返回凭据 id、名称、类型、默认账号项用户名与账号项数量，`GET_FILL_DATA` 返回用户名与密码；
 不返回整个 payload、文件路径、备注或密码历史。站点匹配由 `src/shared/site-matching.ts` 纯函数完成：

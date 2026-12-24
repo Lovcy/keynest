@@ -1862,12 +1862,17 @@ interface Credential {
 
 - 进程模型：Chrome/Edge 的 Native Messaging manifest 只有 `path`，没有参数或环境变量字段，
   因此 host 复用主程序可执行文件。入口在创建窗口、申请单实例锁之前判断
-  `fs.fstatSync(0).isFIFO() && fs.fstatSync(1).isFIFO()`：Chrome 启动 host 时 stdin/stdout 都是管道，
-  用户双击启动时是 NULL 或控制台。host 模式不申请单实例锁、不创建窗口、不加载渲染进程。
-  若 headed browser 验收发现判定不可靠，回退为安装时复制 `keynest-native-host.exe` 并按
-  `basename(process.execPath)` 判定。
+  `fs.fstatSync(0)` 与 `fs.fstatSync(1)` 的 `mode` 是否为 `S_IFIFO`：Chrome 启动 host 时
+  stdin/stdout 都是管道，用户双击启动时是 NULL 或控制台。host 模式不申请单实例锁、
+  不创建窗口、不加载渲染进程。
+  注意：Windows 上 Node 的 `Stats.isFIFO()` 对管道返回 `false`（`mode` 仍是 `0o010000`），
+  必须按 `mode & 0o170000 === 0o010000` 判定。
+- stdout 对齐：Electron 在 Windows 上启动时会先向 stdout 写 2 字节的 `\r\n`（早于任何应用代码），
+  而 Chrome 把 host stdout 的前 4 字节当作消息长度。host 启动后先补发一条 2573 字节的空消息，
+  使 Chrome 的首次读取正好消费掉这 2 字节偏移，之后的帧恢复对齐。
 - 本机 IPC：host 与主实例之间使用 Windows 命名管道 `\\.\pipe\keynest-<randomUUID>`，
-  帧格式与 stdio 一致（4 字节大端长度 + UTF-8 JSON）。主实例启动时把
+  帧格式与 stdio 一致（4 字节**小端**长度 + UTF-8 JSON；长度字段按 Chrome 的本地字节序解析，
+  Windows 为小端，大端会导致 Chrome 读到错误长度并断开通道）。主实例启动时把
   `{ pipeName, protocolVersion, pid }` 写入 `<userData>/bridge.json`（仅当前用户可读），退出时删除；
   host 读取该文件连接管道。管道名随机，避免本机其他进程探测。
 - 协议：`protocolVersion = 1`，请求 `{ protocolVersion, requestId, type, payload }`，

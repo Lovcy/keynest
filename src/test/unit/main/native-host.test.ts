@@ -23,7 +23,7 @@ vi.mock('electron', () => ({
   }
 }))
 
-import { runNativeHost } from '../../../main/native-host'
+import { runNativeHost, encodeStdoutAlignmentPrimer } from '../../../main/native-host'
 import { BridgeServer, bridgeInfoPath } from '../../../main/services/bridge-server'
 
 let directory: string
@@ -114,7 +114,7 @@ describe('Native Messaging host', () => {
     await runNativeHost({ stdin: io.stdin, stdout: io.stdout, infoPath })
 
     const broken = new Uint8Array(4 + 3)
-    new DataView(broken.buffer).setUint32(0, 3, false)
+    new DataView(broken.buffer).setUint32(0, 3, true)
     broken.set(new TextEncoder().encode('{x}'), 4)
     io.stdin.write(Buffer.from(broken))
 
@@ -162,5 +162,22 @@ describe('Native Messaging host', () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
 
     expect(exit).toHaveBeenCalledWith(0)
+  })
+})
+
+describe('stdout 对齐帧', () => {
+  it('让 Chrome 的首次读取正好消费掉 Electron 写入的 \\r\\n', () => {
+    const primer = encodeStdoutAlignmentPrimer()
+    // 模拟 Chrome：流 = Electron 的 \r\n + host 写出的内容。
+    const stream = Buffer.concat([Buffer.from([0x0d, 0x0a]), primer])
+
+    const length = stream.readUInt32LE(0)
+    expect(length).toBe(primer.length - 2)
+
+    const message = JSON.parse(stream.subarray(4, 4 + length).toString('utf8'))
+    expect(message).toMatchObject({ protocolVersion: BRIDGE_PROTOCOL_VERSION, requestId: '' })
+
+    // 对齐帧之后必须正好接上后续帧，不能多也不能少。
+    expect(stream.length).toBe(4 + length)
   })
 })
