@@ -139,18 +139,10 @@ export function getCredentialSummary(credential: Credential): string {
   return getCredentialTypeLabel(credential.type)
 }
 
-function compareNullableDateDesc(first: string | null, second: string | null): number {
-  if (first === second) return 0
-  if (first === null) return 1
-  if (second === null) return -1
-  return second.localeCompare(first)
-}
-
 export function compareCredentialsForHome(first: Credential, second: Credential): number {
   if (first.pinned !== second.pinned) return first.pinned ? -1 : 1
-  if (first.favorite !== second.favorite) return first.favorite ? -1 : 1
-  const byLastUsed = compareNullableDateDesc(first.lastUsedAt, second.lastUsedAt)
-  if (byLastUsed !== 0) return byLastUsed
+  const byCreated = second.createdAt.localeCompare(first.createdAt)
+  if (byCreated !== 0) return byCreated
   const byUpdated = second.updatedAt.localeCompare(first.updatedAt)
   if (byUpdated !== 0) return byUpdated
   return first.id.localeCompare(second.id)
@@ -162,19 +154,4 @@ export function sortCredentialsForHome(credentials: readonly Credential[]): Cred
 
 export function getFavoriteCredentials(credentials: readonly Credential[]): Credential[] {
   return sortCredentialsForHome(credentials.filter((credential) => credential.favorite))
-}
-
-export function getRecentCredentials(credentials: readonly Credential[], limit = 6): Credential[] {
-  return [...credentials]
-    .filter(
-      (credential): credential is Credential & { lastUsedAt: string } =>
-        credential.lastUsedAt !== null
-    )
-    .sort(
-      (first, second) =>
-        second.lastUsedAt.localeCompare(first.lastUsedAt) ||
-        second.updatedAt.localeCompare(first.updatedAt) ||
-        first.id.localeCompare(second.id)
-    )
-    .slice(0, Math.max(0, limit))
 }

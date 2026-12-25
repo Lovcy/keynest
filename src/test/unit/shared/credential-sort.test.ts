@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  getFavoriteCredentials,
-  getRecentCredentials,
-  sortCredentialsForHome
-} from '@shared/credentials'
+import { getFavoriteCredentials, sortCredentialsForHome } from '@shared/credentials'
 import type { Credential } from '@shared/types/vault'
 
 const NOW = '2026-12-18T00:00:00.000Z'
@@ -30,45 +26,77 @@ function credential(overrides: Partial<Credential> = {}): Credential {
 }
 
 describe('首页默认排序', () => {
-  it('按置顶、收藏、最近使用、更新时间依次排序', () => {
+  it('置顶优先，其余按创建时间倒序', () => {
     const credentials = [
-      credential({ id: 'base', name: '普通', updatedAt: '2026-12-18T01:00:00.000Z' }),
-      credential({ id: 'updated', name: '更新', updatedAt: '2026-12-18T05:00:00.000Z' }),
       credential({
-        id: 'recent',
-        name: '最近',
-        updatedAt: '2026-12-18T02:00:00.000Z',
-        lastUsedAt: '2026-12-18T04:00:00.000Z'
+        id: 'old',
+        name: '旧',
+        createdAt: '2026-12-10T01:00:00.000Z',
+        updatedAt: '2026-12-18T05:00:00.000Z'
+      }),
+      credential({
+        id: 'new',
+        name: '新',
+        createdAt: '2026-12-17T01:00:00.000Z',
+        updatedAt: '2026-12-18T01:00:00.000Z'
       }),
       credential({
         id: 'favorite',
         name: '收藏',
         favorite: true,
-        updatedAt: '2026-12-18T03:00:00.000Z'
+        createdAt: '2026-12-12T01:00:00.000Z'
       }),
-      credential({ id: 'pinned', name: '置顶', pinned: true })
+      credential({
+        id: 'pinned',
+        name: '置顶',
+        pinned: true,
+        createdAt: '2026-12-01T01:00:00.000Z'
+      })
     ]
 
     expect(sortCredentialsForHome(credentials).map((entry) => entry.id)).toEqual([
       'pinned',
+      'new',
       'favorite',
-      'recent',
-      'updated',
-      'base'
+      'old'
     ])
   })
 
-  it('空 lastUsedAt 排在有效值之后，并稳定按 ID 排序', () => {
+  it('收藏不再影响排序，只按创建时间倒序', () => {
     const credentials = [
-      credential({ id: 'b', name: '同时间', lastUsedAt: null }),
-      credential({ id: 'a', name: '同时间', lastUsedAt: null }),
-      credential({ id: 'used', name: '已使用', lastUsedAt: '2026-12-18T01:00:00.000Z' })
+      credential({ id: 'a', favorite: true, createdAt: '2026-12-10T01:00:00.000Z' }),
+      credential({ id: 'b', createdAt: '2026-12-15T01:00:00.000Z' })
     ]
-    expect(sortCredentialsForHome(credentials).map((entry) => entry.id)).toEqual(['used', 'a', 'b'])
+    expect(sortCredentialsForHome(credentials).map((entry) => entry.id)).toEqual(['b', 'a'])
+  })
+
+  it('创建时间相同时按更新时间倒序，再按 ID 稳定排序', () => {
+    const credentials = [
+      credential({
+        id: 'b',
+        createdAt: '2026-12-10T01:00:00.000Z',
+        updatedAt: '2026-12-10T01:00:00.000Z'
+      }),
+      credential({
+        id: 'a',
+        createdAt: '2026-12-10T01:00:00.000Z',
+        updatedAt: '2026-12-10T01:00:00.000Z'
+      }),
+      credential({
+        id: 'updated',
+        createdAt: '2026-12-10T01:00:00.000Z',
+        updatedAt: '2026-12-12T01:00:00.000Z'
+      })
+    ]
+    expect(sortCredentialsForHome(credentials).map((entry) => entry.id)).toEqual([
+      'updated',
+      'a',
+      'b'
+    ])
   })
 })
 
-describe('收藏与最近使用选择', () => {
+describe('收藏选择', () => {
   it('收藏返回全部收藏凭据', () => {
     const credentials = [
       credential({ id: 'a', favorite: true }),
@@ -78,27 +106,7 @@ describe('收藏与最近使用选择', () => {
     expect(getFavoriteCredentials(credentials).map((entry) => entry.id)).toEqual(['a', 'c'])
   })
 
-  it('最近使用按时间降序最多返回 6 条', () => {
-    const credentials = Array.from({ length: 8 }, (_, index) =>
-      credential({
-        id: `c${index}`,
-        lastUsedAt: `2026-12-18T0${index}:00:00.000Z`
-      })
-    )
-    expect(getRecentCredentials(credentials).map((entry) => entry.id)).toEqual([
-      'c7',
-      'c6',
-      'c5',
-      'c4',
-      'c3',
-      'c2'
-    ])
-    expect(getRecentCredentials(credentials, 2).map((entry) => entry.id)).toEqual(['c7', 'c6'])
-  })
-
-  it('没有收藏或最近使用记录时返回空数组', () => {
-    const credentials = [credential({ id: 'a' })]
-    expect(getFavoriteCredentials(credentials)).toEqual([])
-    expect(getRecentCredentials(credentials)).toEqual([])
+  it('没有收藏时返回空数组', () => {
+    expect(getFavoriteCredentials([credential({ id: 'a' })])).toEqual([])
   })
 })

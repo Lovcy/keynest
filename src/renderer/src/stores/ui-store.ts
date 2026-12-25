@@ -49,7 +49,7 @@ function initialUi(): Pick<
   UiState,
   'searchQuery' | 'typeFilter' | 'categoryId' | 'tagIds' | 'viewMode'
 > {
-  return { ...initialFilters(), viewMode: 'grid' }
+  return { ...initialFilters(), viewMode: 'list' }
 }
 
 function closedOverlays(): OverlayState {

@@ -1,4 +1,5 @@
 import {
+  CalendarOutlined,
   ClockCircleOutlined,
   CopyOutlined,
   GlobalOutlined,
@@ -26,7 +27,7 @@ import type { CopyKind } from '@shared/types/ipc'
 import type { Credential, CredentialItem, ImageAsset } from '@shared/types/vault'
 import { useCredentialActions } from '../../hooks/use-credential-actions'
 import { getFavoriteMessage } from '../../lib/action-feedback'
-import { formatRelativeTime } from '../../lib/format'
+import { formatDate, formatRelativeTime } from '../../lib/format'
 import { useVaultStore } from '../../stores/vault-store'
 import { IconButton } from '../ui/IconButton'
 import { CredentialAvatar } from './CredentialAvatar'
@@ -70,6 +71,9 @@ export function CredentialCard({
   const openableUrl = getOpenableUrl(credential)
   const selectedItem = resolveSelectedItem(credential.items, null)
   const selectedFields = getCopyFieldsForCard(credential, selectedItem)
+  const lastUsedLabel = credential.lastUsedAt
+    ? `最近使用 ${formatRelativeTime(credential.lastUsedAt)}`
+    : '从未使用'
 
   const availableFields = useMemo(() => {
     const byKind = new Map<CopyKind, CopyField>()
@@ -242,7 +246,10 @@ export function CredentialCard({
             <TeamOutlined aria-hidden /> {credential.items.length} 个账号项
           </span>
           <span className="credential-card-meta">
-            <ClockCircleOutlined aria-hidden /> {formatRelativeTime(credential.lastUsedAt)}
+            <CalendarOutlined aria-hidden /> 创建于 {formatDate(credential.createdAt)}
+          </span>
+          <span className="credential-card-meta">
+            <ClockCircleOutlined aria-hidden /> {lastUsedLabel}
           </span>
         </div>
       </Card>

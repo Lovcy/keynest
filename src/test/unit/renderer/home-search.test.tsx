@@ -370,18 +370,15 @@ describe('HomePage 筛选', () => {
     renderHome()
 
     expect(screen.getByTestId('favorite-preview')).toBeInTheDocument()
-    expect(screen.getByTestId('recent-preview')).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('搜索凭据'), { target: { value: '不存在' } })
     await waitFor(() => expect(screen.getByText('没有匹配的凭据')).toBeInTheDocument())
     expect(screen.queryByTestId('favorite-preview')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('recent-preview')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getAllByRole('button', { name: '清除全部条件' })[0])
 
     await waitFor(() => expect(mainListCards()).toHaveLength(2))
     expect(screen.getByTestId('favorite-preview')).toBeInTheDocument()
-    expect(screen.getByTestId('recent-preview')).toBeInTheDocument()
     expect(useUiStore.getState().searchQuery).toBe('')
   })
 })
@@ -409,13 +406,12 @@ describe('HomePage 预览区块', () => {
     ).toBe(true)
   })
 
-  it('收藏展示全部，最近使用最多 6 条，主列表保留全部', () => {
+  it('收藏展示全部，主列表保留全部', () => {
     const credentials = Array.from({ length: 7 }, (_, index) =>
       credential({
         id: `c${index + 1}`,
         name: `凭据${index + 1}`,
-        favorite: index === 0,
-        lastUsedAt: `2026-12-17T0${index}:00:00.000Z`
+        favorite: index === 0
       })
     )
     useVaultStore.getState().setPayload(payload(credentials))
@@ -425,12 +421,6 @@ describe('HomePage 预览区块', () => {
       'credential-card'
     )
     expect(favoriteCards).toHaveLength(1)
-
-    const recentCards = within(screen.getByTestId('recent-preview')).getAllByTestId(
-      'credential-card'
-    )
-    expect(recentCards).toHaveLength(6)
-    expect(within(recentCards[0]).getByText('凭据7')).toBeInTheDocument()
 
     expect(mainListCards()).toHaveLength(7)
   })

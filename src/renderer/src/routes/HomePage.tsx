@@ -1,6 +1,5 @@
 import {
   AppstoreOutlined,
-  ClockCircleOutlined,
   PlusOutlined,
   SearchOutlined,
   StarOutlined,
@@ -16,7 +15,6 @@ import {
   CREDENTIAL_TYPES,
   getCredentialTypeLabel,
   getFavoriteCredentials,
-  getRecentCredentials,
   sortCredentialsForHome
 } from '@shared/credentials'
 import {
@@ -35,8 +33,6 @@ import { useSessionStore } from '../stores/session-store'
 import { useSettingsStore } from '../stores/settings-store'
 import { useUiStore } from '../stores/ui-store'
 import { useVaultStore } from '../stores/vault-store'
-
-const RECENT_PREVIEW_LIMIT = 6
 
 interface FilterOption<Value extends string> {
   value: Value
@@ -135,10 +131,6 @@ export function HomePage() {
     () => getFavoriteCredentials(allCredentials),
     [allCredentials]
   )
-  const recentCredentials = useMemo(
-    () => getRecentCredentials(allCredentials, RECENT_PREVIEW_LIMIT),
-    [allCredentials]
-  )
   const searchIndex = useMemo(() => (payload ? buildSearchIndex(payload) : null), [payload])
   const matches = useMemo(
     () =>
@@ -204,7 +196,7 @@ export function HomePage() {
       observer.disconnect()
       window.removeEventListener('resize', update)
     }
-  }, [visibleCredentials.length, hasCriteria, favoriteCredentials.length, recentCredentials.length])
+  }, [visibleCredentials.length, hasCriteria, favoriteCredentials.length])
 
   const virtualRowCount = Math.ceil(
     visibleCredentials.length / (viewMode === 'list' ? 1 : gridColumns)
@@ -388,19 +380,6 @@ export function HomePage() {
             />
             <div className={sectionClassName} style={sectionStyle}>
               {favoriteCredentials.map((credential) => renderCard(credential))}
-            </div>
-          </section>
-        ) : null}
-
-        {!hasCriteria && recentCredentials.length > 0 ? (
-          <section className="home-section" data-testid="recent-preview">
-            <SectionHeading
-              icon={<ClockCircleOutlined />}
-              title="最近使用"
-              description="快速访问最近使用的凭据"
-            />
-            <div className={sectionClassName} style={sectionStyle}>
-              {recentCredentials.map((credential) => renderCard(credential))}
             </div>
           </section>
         ) : null}

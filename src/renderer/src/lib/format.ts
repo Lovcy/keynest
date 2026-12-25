@@ -28,6 +28,18 @@ export function formatRelativeTime(value: string | null, now = Date.now()): stri
   return `${date.getFullYear()}-${month}-${day}`
 }
 
+/** 创建时间只展示绝对日期；空值或无效时间统一显示占位符。 */
+export function formatDate(value: string | null): string {
+  if (!value) return '—'
+  const time = Date.parse(value)
+  if (!Number.isFinite(time)) return '—'
+
+  const date = new Date(time)
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
 /** 备份文件大小只用于展示，不参与任何判断。 */
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '-'

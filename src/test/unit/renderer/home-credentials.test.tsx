@@ -139,9 +139,9 @@ describe('HomePage 凭据卡片', () => {
     expect(within(cards[2]).getByText('普通凭据')).toBeInTheDocument()
   })
 
-  it('卡片以头部、内容、底部分组展示账号数量与最近使用时间', () => {
+  it('卡片以头部、内容、底部分组展示账号数量、创建时间与最近使用时间', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-12-22T12:00:00.000Z'))
+    vi.setSystemTime(new Date('2026-06-22T12:00:00.000Z'))
     useVaultStore.getState().setPayload(
       payload([
         credential({
@@ -149,7 +149,8 @@ describe('HomePage 凭据卡片', () => {
           name: '示例站点',
           categoryId: 'cat-1',
           tagIds: ['tag-1'],
-          lastUsedAt: '2026-12-22T10:00:00.000Z',
+          createdAt: '2026-06-18T12:00:00.000Z',
+          lastUsedAt: '2026-06-22T10:00:00.000Z',
           items: [
             item('i1', '主号', 'user@example.test', 'secret-123', true),
             item('i2', '备用', '', '')
@@ -164,7 +165,8 @@ describe('HomePage 凭据卡片', () => {
     expect(card.querySelector('.credential-card-content')).not.toBeNull()
     expect(card.querySelector('.credential-card-footer')).not.toBeNull()
     expect(within(card).getByText('2 个账号项')).toBeInTheDocument()
-    expect(within(card).getByText('2小时前')).toBeInTheDocument()
+    expect(within(card).getByText('创建于 2026-06-18')).toBeInTheDocument()
+    expect(within(card).getByText('最近使用 2小时前')).toBeInTheDocument()
   })
 
   it('没有最近使用记录时显示从未使用', () => {
@@ -266,7 +268,7 @@ describe('HomePage 凭据卡片', () => {
     expect(screen.queryByText('detail-page')).not.toBeInTheDocument()
   })
 
-  it('可切换网格与列表视图且不改变凭据数据', () => {
+  it('默认列表视图，可切换网格且不改变凭据数据', () => {
     useVaultStore
       .getState()
       .setPayload(
@@ -278,11 +280,6 @@ describe('HomePage 凭据卡片', () => {
     renderHome()
 
     const all = screen.getByTestId('all-credentials')
-    expect(all.querySelector('.credential-grid')).not.toBeNull()
-    expect(all.querySelector('.credential-list')).toBeNull()
-
-    fireEvent.click(screen.getByRole('button', { name: '列表视图' }))
-
     expect(all.querySelector('.credential-list')).not.toBeNull()
     expect(all.querySelector('.credential-grid')).toBeNull()
     const listCards = within(all).getAllByTestId('credential-card')
@@ -292,6 +289,12 @@ describe('HomePage 凭据卡片', () => {
     fireEvent.click(screen.getByRole('button', { name: '网格视图' }))
 
     expect(all.querySelector('.credential-grid')).not.toBeNull()
+    expect(all.querySelector('.credential-list')).toBeNull()
+    expect(within(all).getAllByTestId('credential-card')).toHaveLength(2)
+
+    fireEvent.click(screen.getByRole('button', { name: '列表视图' }))
+
+    expect(all.querySelector('.credential-list')).not.toBeNull()
     expect(within(all).getAllByTestId('credential-card')).toHaveLength(2)
     expect(useVaultStore.getState().payload?.credentials).toHaveLength(2)
   })

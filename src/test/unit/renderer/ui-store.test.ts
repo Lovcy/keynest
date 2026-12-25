@@ -43,21 +43,21 @@ describe('首页 UI 状态', () => {
     expect(useUiStore.getState().backupReminderDismissed).toBe(true)
   })
 
-  it('切换视图模式，清除筛选时保留视图，锁定重置时回到网格', () => {
-    useUiStore.getState().setViewMode('list')
+  it('切换视图模式，清除筛选时保留视图，锁定重置时回到列表', () => {
+    useUiStore.getState().setViewMode('grid')
     useUiStore.getState().setSearchQuery('alpha')
     useUiStore.getState().setTypeFilter('game')
 
     useUiStore.getState().clearFilters()
 
     expect(useUiStore.getState()).toMatchObject({
-      viewMode: 'list',
+      viewMode: 'grid',
       searchQuery: '',
       typeFilter: null
     })
 
     useUiStore.getState().resetFilters()
 
-    expect(useUiStore.getState().viewMode).toBe('grid')
+    expect(useUiStore.getState().viewMode).toBe('list')
   })
 })

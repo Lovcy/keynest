@@ -33,8 +33,9 @@ test('凭据创建编辑收藏搜索、锁定清理与删除', async () => {
       .locator('[data-testid="credential-card"] .credential-avatar')
       .first()
       .boundingBox()
-    expect(cardAvatarBox?.width).toBe(44)
-    expect(cardAvatarBox?.height).toBe(44)
+    // 默认列表视图的头像为 40px；网格视图为 44px。
+    expect(cardAvatarBox?.width).toBe(40)
+    expect(cardAvatarBox?.height).toBe(40)
 
     await page
       .getByRole('button', { name: `收藏 ${originalName}` })
