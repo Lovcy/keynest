@@ -45,7 +45,8 @@ function installMockApi(initialSettings: AppSettings) {
       onLocked: vi.fn(() => () => undefined),
       onLockPending: vi.fn(() => () => undefined),
       onSaveError: vi.fn(() => () => undefined),
-      onClipboardCleared: vi.fn(() => () => undefined)
+      onClipboardCleared: vi.fn(() => () => undefined),
+      onBrowserSaveRequest: vi.fn(() => () => undefined)
     },
     settings: {
       update: vi.fn(async () => ({ ok: true as const, data: { settings: initialSettings } }))

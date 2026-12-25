@@ -8,6 +8,7 @@ import type {
   Category,
   Credential,
   CredentialItem,
+  CredentialType,
   ImageAsset,
   Tag,
   VaultPayload
@@ -16,7 +17,7 @@ import { VAULT_SCHEMA_VERSION } from './types/vault'
 import { canonicalUrlKey, getUrlHost } from './url'
 
 /** 账号冲突键：优先规范化用户名，为空时退化为账号项名称。 */
-export function normalizeAccountKey(item: CredentialItem): string {
+export function normalizeAccountKey(item: { username: string; name: string }): string {
   const source = item.username !== '' ? item.username : item.name
   return source.normalize('NFKC').trim().toLocaleLowerCase('zh-CN')
 }
@@ -79,9 +80,14 @@ export interface MergeResult {
   stats: ImportApplyStats
 }
 
-function credentialConflictKey(credential: Credential): string | null {
-  const urlKey = canonicalUrlKey(credential.url)
-  return urlKey === null ? null : `${credential.type}:${urlKey}`
+/** 凭据冲突键：类型 + 规范化站点键；URL 为空时返回 null。 */
+export function credentialConflictKeyOf(type: CredentialType, url: string): string | null {
+  const urlKey = canonicalUrlKey(url)
+  return urlKey === null ? null : `${type}:${urlKey}`
+}
+
+export function credentialConflictKey(credential: Credential): string | null {
+  return credentialConflictKeyOf(credential.type, credential.url)
 }
 
 function accountResolutionKey(siteKey: string, item: CredentialItem): string {

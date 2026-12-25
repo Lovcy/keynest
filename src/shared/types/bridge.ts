@@ -1,14 +1,17 @@
 import type { ErrorCode } from '../error-codes'
 import type { CredentialType } from './vault'
 
-/** 桥接只读消息类型；写操作留到后续阶段。 */
-export type BridgeRequestType = 'PING' | 'GET_VAULT_STATUS' | 'GET_MATCHES' | 'GET_FILL_DATA'
+/** 桥接消息类型；`SAVE_CREDENTIAL` 是唯一的写消息，其余为只读。 */
+export type BridgeRequestType =
+  'PING' | 'GET_VAULT_STATUS' | 'GET_MATCHES' | 'GET_FILL_DATA' | 'GET_TAGS' | 'SAVE_CREDENTIAL'
 
 export const BRIDGE_REQUEST_TYPES: readonly BridgeRequestType[] = [
   'PING',
   'GET_VAULT_STATUS',
   'GET_MATCHES',
-  'GET_FILL_DATA'
+  'GET_FILL_DATA',
+  'GET_TAGS',
+  'SAVE_CREDENTIAL'
 ]
 
 /** 浏览器发来的请求信封。payload 由 type 决定，主进程逐类型校验。 */
@@ -73,6 +76,47 @@ export interface GetMatchesPayload {
 export interface GetFillDataPayload {
   credentialId: string
   itemId?: string
+}
+
+/** 标签摘要；只含标签 id 与名称，不含任何凭据内容。 */
+export interface TagSummary {
+  id: string
+  name: string
+}
+
+export interface TagsResult {
+  tags: TagSummary[]
+}
+
+/** 浏览器提交的保存内容；密码按原始字符串传输，不做任何规范化。 */
+export interface SaveCredentialPayload {
+  name: string
+  type: CredentialType
+  username: string
+  password: string
+  url: string
+  tagNames: string[]
+}
+
+/** 保存结果：新建凭据，或并入既有凭据的新账号项。 */
+export type SaveCredentialOutcome = 'created' | 'merged'
+
+export interface SaveCredentialResult {
+  outcome: SaveCredentialOutcome
+  credentialId: string
+}
+
+/** 主进程转发给桌面端界面的保存请求。 */
+export interface BrowserSaveRequest {
+  correlationId: string
+  payload: SaveCredentialPayload
+}
+
+/** 界面回执；`result` 与 `errorCode` 互斥。 */
+export interface BrowserSaveReply {
+  correlationId: string
+  result?: SaveCredentialResult
+  errorCode?: ErrorCode
 }
 
 /** 主实例在 userData 下发布的连接信息。 */

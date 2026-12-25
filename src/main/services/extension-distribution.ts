@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BRIDGE_EXTENSION_ID } from '@shared/constants'
 import type { ExtensionHostRegistration, ExtensionInfo } from '@shared/types/ipc'
@@ -35,12 +36,30 @@ export interface ExtensionInfoInput {
   hostRegistered: ExtensionHostRegistration
 }
 
+/**
+ * 读取扩展 manifest 中的版本。
+ *
+ * 版本由构建时从 package.json 注入，因此这里读到的就是应用版本；
+ * 清单缺失、不是 JSON 或没有版本字段时返回 null。
+ */
+export function readExtensionVersion(manifestPath: string): string | null {
+  try {
+    const parsed = JSON.parse(readFileSync(manifestPath, 'utf8')) as { version?: unknown }
+    return typeof parsed.version === 'string' && parsed.version !== '' ? parsed.version : null
+  } catch {
+    return null
+  }
+}
+
 /** 组装给渲染进程的只读扩展信息；不包含任何凭据内容。 */
 export function buildExtensionInfo(options: ExtensionInfoInput): ExtensionInfo {
   return {
     extensionDir: options.extensionDir,
     available: options.manifestExists,
     extensionId: BRIDGE_EXTENSION_ID,
+    version: options.manifestExists
+      ? readExtensionVersion(extensionManifestPath(options.extensionDir))
+      : null,
     hostRegistered: options.hostRegistered
   }
 }

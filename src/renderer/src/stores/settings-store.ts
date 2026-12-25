@@ -5,6 +5,8 @@ import type { AppSettings } from '@shared/types/settings'
 
 interface SettingsState {
   settings: AppSettings
+  /** 应用版本，来自 `app:bootstrap`；用于设置页「关于」卡片。 */
+  appVersion: string | null
   loaded: boolean
   error: string | null
   apply: (settings: AppSettings) => void
@@ -21,6 +23,7 @@ function defaultSettings(): AppSettings {
 /** 应用级设置只保存在主进程；本 store 持有本次运行的可编辑副本。 */
 export const useSettingsStore = create<SettingsState>((set) => ({
   settings: defaultSettings(),
+  appVersion: null,
   loaded: false,
   error: null,
 
@@ -36,7 +39,12 @@ export const useSettingsStore = create<SettingsState>((set) => ({
       set({ error: result.error.message })
       return
     }
-    set({ settings: result.data.settings, loaded: true, error: null })
+    set({
+      settings: result.data.settings,
+      appVersion: result.data.version,
+      loaded: true,
+      error: null
+    })
   },
 
   update: async (patch) => {
@@ -55,5 +63,5 @@ export const useSettingsStore = create<SettingsState>((set) => ({
 
   setError: (error) => set({ error }),
 
-  reset: () => set({ settings: defaultSettings(), loaded: false, error: null })
+  reset: () => set({ settings: defaultSettings(), appVersion: null, loaded: false, error: null })
 }))

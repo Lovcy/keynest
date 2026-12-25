@@ -5,7 +5,8 @@ import {
   registerContentScript,
   type ContentMessageListener,
   type ContentScriptScope,
-  type FillReply
+  type FillReply,
+  type LoginFieldsReply
 } from '../../../../extension/lib/content-script'
 
 afterEach(() => {
@@ -37,8 +38,11 @@ function mountLoginForm(): void {
 function send(
   listener: ContentMessageListener,
   message: unknown
-): { reply: FillReply | null; calls: number } {
-  const state: { reply: FillReply | null; calls: number } = { reply: null, calls: 0 }
+): { reply: FillReply | LoginFieldsReply | null; calls: number } {
+  const state: { reply: FillReply | LoginFieldsReply | null; calls: number } = {
+    reply: null,
+    calls: 0
+  }
   listener(message, {}, (reply) => {
     state.reply = reply
     state.calls += 1
@@ -110,6 +114,63 @@ describe('registerContentScript', () => {
     const sendResponse = vi.fn()
 
     listeners[0]?.({ type: 'SOMETHING_ELSE' }, {}, sendResponse)
+
+    expect(sendResponse).not.toHaveBeenCalled()
+  })
+})
+
+describe('登录字段捕获', () => {
+  it('读取登录字段并回 ok', () => {
+    const container = document.createElement('div')
+    container.innerHTML =
+      '<form><input type="text" value="user@example.test" /><input type="password" value="001234" /></form>'
+    document.body.appendChild(container)
+
+    const { scope, listeners } = createScope()
+    registerContentScript(scope)
+
+    const { reply } = send(listeners[0] as ContentMessageListener, {
+      type: 'KEYNEST_READ_LOGIN_FIELDS'
+    })
+
+    expect(reply).toEqual({ ok: true, username: 'user@example.test', password: '001234' })
+  })
+
+  it('没有密码框时回 ok: false', () => {
+    const container = document.createElement('div')
+    container.innerHTML = '<form><input type="text" value="u" /></form>'
+    document.body.appendChild(container)
+
+    const { scope, listeners } = createScope()
+    registerContentScript(scope)
+
+    const { reply } = send(listeners[0] as ContentMessageListener, {
+      type: 'KEYNEST_READ_LOGIN_FIELDS'
+    })
+
+    expect(reply).toEqual({ ok: false })
+  })
+
+  it('捕获不修改页面', () => {
+    const container = document.createElement('div')
+    container.innerHTML =
+      '<form><input type="text" value="u" /><input type="password" value="p" /></form>'
+    document.body.appendChild(container)
+    const before = container.innerHTML
+
+    const { scope, listeners } = createScope()
+    registerContentScript(scope)
+    send(listeners[0] as ContentMessageListener, { type: 'KEYNEST_READ_LOGIN_FIELDS' })
+
+    expect(container.innerHTML).toBe(before)
+  })
+
+  it('忽略其他消息类型', () => {
+    const { scope, listeners } = createScope()
+    registerContentScript(scope)
+    const sendResponse = vi.fn()
+
+    listeners[0]?.({ type: 'KEYNEST_OTHER' }, {}, sendResponse)
 
     expect(sendResponse).not.toHaveBeenCalled()
   })

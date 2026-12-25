@@ -72,10 +72,19 @@ export const credentialItemSchema = z.object({
   passwordHistory: z.array(passwordHistoryEntrySchema).max(PASSWORD_HISTORY_LIMIT)
 })
 
+export const credentialTypeSchema = z.enum([
+  'website',
+  'email',
+  'game',
+  'software',
+  'bank-card',
+  'other'
+])
+
 export const credentialSchema = z.object({
   id: uuidSchema,
   name: z.string().trim().min(1).max(100),
-  type: z.enum(['website', 'email', 'game', 'software', 'bank-card', 'other']),
+  type: credentialTypeSchema,
   url: z.string().max(2048),
   typeFields: z.record(z.string()),
   imageId: sha256Schema.nullable(),

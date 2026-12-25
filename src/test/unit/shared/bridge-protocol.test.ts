@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BRIDGE_MAX_MESSAGE_BYTES } from '@shared/constants'
 import { BridgeFrameDecoder, BridgeFrameError, encodeBridgeFrame } from '@shared/bridge-protocol'
+import { saveCredentialPayloadSchema } from '@shared/schemas/bridge'
 
 function frameOf(length: number): Uint8Array {
   const frame = new Uint8Array(4 + length)
@@ -104,5 +105,72 @@ describe('BridgeFrameDecoder', () => {
     expect(decoder.push(frame.subarray(0, 3))).toEqual([])
     decoder.reset()
     expect(decoder.push(frame)).toEqual([{ status: 'message', message: { type: 'PING' } }])
+  })
+})
+
+describe('saveCredentialPayloadSchema', () => {
+  const valid = {
+    name: '例站',
+    type: 'website',
+    username: 'user@example.test',
+    password: '001234',
+    url: 'https://example.test',
+    tagNames: ['工作']
+  }
+
+  it('接受合法 payload', () => {
+    expect(saveCredentialPayloadSchema.safeParse(valid).success).toBe(true)
+  })
+
+  it('缺少名称时失败', () => {
+    const rest: Record<string, unknown> = { ...valid }
+    delete rest.name
+    expect(saveCredentialPayloadSchema.safeParse(rest).success).toBe(false)
+  })
+
+  it('名称或用户名为空白时失败', () => {
+    expect(saveCredentialPayloadSchema.safeParse({ ...valid, name: '   ' }).success).toBe(false)
+    expect(saveCredentialPayloadSchema.safeParse({ ...valid, username: '' }).success).toBe(false)
+  })
+
+  it('密码允许为空且保留原始字符串', () => {
+    const parsed = saveCredentialPayloadSchema.safeParse({ ...valid, password: '' })
+    expect(parsed.success).toBe(true)
+
+    const spaced = saveCredentialPayloadSchema.safeParse({ ...valid, password: '  001234  ' })
+    expect(spaced.success).toBe(true)
+    if (spaced.success) expect(spaced.data.password).toBe('  001234  ')
+  })
+
+  it('站点 URL 与标签可选', () => {
+    const parsed = saveCredentialPayloadSchema.safeParse({
+      ...valid,
+      url: '',
+      tagNames: []
+    })
+    expect(parsed.success).toBe(true)
+  })
+
+  it('未知字段导致失败', () => {
+    expect(saveCredentialPayloadSchema.safeParse({ ...valid, extra: 'x' }).success).toBe(false)
+  })
+
+  it('非法凭据类型导致失败', () => {
+    expect(saveCredentialPayloadSchema.safeParse({ ...valid, type: 'social' }).success).toBe(false)
+  })
+
+  it('非法网址导致失败', () => {
+    expect(
+      saveCredentialPayloadSchema.safeParse({ ...valid, url: 'javascript:alert(1)' }).success
+    ).toBe(false)
+    expect(
+      saveCredentialPayloadSchema.safeParse({ ...valid, url: 'ftp://example.test' }).success
+    ).toBe(false)
+  })
+
+  it('标签名称超长导致失败', () => {
+    expect(
+      saveCredentialPayloadSchema.safeParse({ ...valid, tagNames: ['x'.repeat(33)] }).success
+    ).toBe(false)
   })
 })

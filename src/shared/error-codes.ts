@@ -33,7 +33,9 @@ export const ERROR_CODES = [
   'E_RATE_LIMITED',
   'E_TIMEOUT',
   'E_NOT_FOUND',
+  'E_ACCOUNT_EXISTS',
   'E_APP_NOT_RUNNING',
+  'E_APP_BUSY',
   'E_INTERNAL'
 ] as const
 
@@ -75,6 +77,8 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   E_RATE_LIMITED: '操作过于频繁，请稍后重试',
   E_TIMEOUT: '桥接请求超时',
   E_NOT_FOUND: '找不到对应的凭据',
+  E_ACCOUNT_EXISTS: '该站点下已存在相同用户名的账号',
   E_APP_NOT_RUNNING: '应用未运行，请先打开钥匣',
+  E_APP_BUSY: '应用正忙，请稍后重试',
   E_INTERNAL: '发生未知错误'
 }

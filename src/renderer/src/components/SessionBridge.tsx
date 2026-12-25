@@ -9,6 +9,7 @@ import { useSessionStore } from '../stores/session-store'
 import { useSettingsStore } from '../stores/settings-store'
 import { useUiStore } from '../stores/ui-store'
 import { flushVaultSave, useVaultStore } from '../stores/vault-store'
+import { installBrowserSaveHandler } from '../services/browser-save'
 
 interface SessionBridgeProps {
   children: ReactNode
@@ -131,7 +132,8 @@ export function SessionBridge({ children }: SessionBridgeProps) {
         }),
         window.workbench.events.onSaveError((event) => {
           useVaultStore.getState().setSaveError(event.code, ERROR_MESSAGES[event.code])
-        })
+        }),
+        installBrowserSaveHandler()
       )
 
       const activityEvents = ['pointerdown', 'keydown', 'scroll', 'input'] as const

@@ -9,6 +9,7 @@ const INFO: ExtensionInfo = {
   extensionDir: 'C:/Program Files/KeyNest/resources/extension',
   available: true,
   extensionId: 'mielldfebdgoddhhejpplibmmkooaink',
+  version: '0.2.0',
   hostRegistered: { chrome: true, edge: false }
 }
 

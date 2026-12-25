@@ -8,10 +8,12 @@ import {
   powerMonitor,
   shell
 } from 'electron'
+import { IPC_EVENTS } from '@shared/ipc-channels'
 import { registerIpcHandlers } from './ipc'
 import { isNativeHostMode } from './native-host/detect'
 import { runNativeHost } from './native-host'
 import { AutoBackupScheduler } from './services/auto-backup'
+import { BrowserSaveBridge, type BrowserSaveRequest } from './services/browser-save-bridge'
 import { createBrowserBridge } from './services/browser-bridge'
 import { BridgeServer, resolveBridgeInfoPath } from './services/bridge-server'
 import { ClipboardService } from './services/clipboard'
@@ -34,6 +36,19 @@ let autoBackupScheduler: AutoBackupScheduler | null = null
 let bridgeServer: BridgeServer | null = null
 let logger: LoggerService | null = null
 let quitting = false
+
+/**
+ * 把保存请求转发给已打开的界面。没有可用窗口时返回 false，
+ * 由 BrowserSaveBridge 映射为 E_APP_BUSY。
+ */
+function sendBrowserSaveRequest(request: BrowserSaveRequest): boolean {
+  const windows = BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed())
+  if (windows.length === 0) return false
+  for (const window of windows) {
+    window.webContents.send(IPC_EVENTS.browserSaveRequest, request)
+  }
+  return true
+}
 
 if (isNativeHostMode()) {
   // Chrome/Edge 启动的 Native Messaging host：只做 stdio 与命名管道之间的帧转发。
@@ -103,16 +118,22 @@ if (isNativeHostMode()) {
           )
         }
       })
+      const browserSave = new BrowserSaveBridge({ send: sendBrowserSaveRequest })
       registerIpcHandlers({
         session,
         clipboard: clipboardService,
         shell,
         settings: settingsService,
-        autoBackup: autoBackupScheduler
+        autoBackup: autoBackupScheduler,
+        browserSave
       })
       registerPowerLock(powerMonitor, session)
 
-      const bridge = createBrowserBridge({ session, hostVersion: app.getVersion() })
+      const bridge = createBrowserBridge({
+        session,
+        hostVersion: app.getVersion(),
+        save: (payload) => browserSave.delegate(payload)
+      })
       bridgeServer = new BridgeServer({
         infoPath: resolveBridgeInfoPath(app.getPath('userData')),
         handle: (message) => bridge.handle(message)

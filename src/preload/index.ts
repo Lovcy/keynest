@@ -65,11 +65,15 @@ export const workbenchApi: WorkbenchApi = {
     getInfo: () => ipcRenderer.invoke(IPC_CHANNELS.extensionGetInfo),
     reveal: () => ipcRenderer.invoke(IPC_CHANNELS.extensionReveal)
   },
+  browser: {
+    saveReply: (reply) => ipcRenderer.invoke(IPC_CHANNELS.browserSaveReply, reply)
+  },
   events: {
     onLocked: (listener) => subscribe(IPC_EVENTS.vaultLocked, listener),
     onLockPending: (listener) => subscribe(IPC_EVENTS.vaultLockPending, listener),
     onSaveError: (listener) => subscribe(IPC_EVENTS.vaultSaveError, listener),
-    onClipboardCleared: (listener) => subscribe(IPC_EVENTS.clipboardCleared, listener)
+    onClipboardCleared: (listener) => subscribe(IPC_EVENTS.clipboardCleared, listener),
+    onBrowserSaveRequest: (listener) => subscribe(IPC_EVENTS.browserSaveRequest, listener)
   }
 }
 

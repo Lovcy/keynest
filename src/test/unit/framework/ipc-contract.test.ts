@@ -40,4 +40,9 @@ describe('IPC 契约', () => {
     expect(IPC_CHANNELS.extensionGetInfo).toBe('extension:get-info')
     expect(IPC_CHANNELS.extensionReveal).toBe('extension:reveal')
   })
+
+  it('包含浏览器保存回执通道与事件', () => {
+    expect(IPC_CHANNELS.browserSaveReply).toBe('browser:save-reply')
+    expect(IPC_EVENTS.browserSaveRequest).toBe('browser:save-request')
+  })
 })

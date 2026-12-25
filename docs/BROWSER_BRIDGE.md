@@ -73,8 +73,17 @@ host 启动时读取同一文件；文件缺失或管道不可用时，host 对�
 | `GET_VAULT_STATUS` | 无 | `{ status, vaultName }` |
 | `GET_MATCHES` | `{ origin }` | `{ matches: [{ credentialId, name, type, username, itemCount }] }` |
 | `GET_FILL_DATA` | `{ credentialId, itemId? }` | `{ credentialName, itemName, username, password }` |
+| `GET_TAGS` | 无 | `{ tags: [{ id, name }] }` |
 
-限制：单条消息 ≤ 64 KiB、每秒 ≤ 30 条、等待主实例响应 ≤ 5 秒。
+写消息：
+
+| type | payload | data |
+| --- | --- | --- |
+| `SAVE_CREDENTIAL` | `{ name, type, username, password, url, tagNames }` | `{ outcome: 'created' \| 'merged', credentialId }` |
+
+`SAVE_CREDENTIAL` 不在主进程落盘：主实例把请求转发给已打开的桌面端界面，由界面合并进当前密码库并走既有保存链路，再按 `correlationId` 回执。界面是密码库的唯一写入者，因此桥接写入不会与界面编辑产生 revision 竞争。
+
+限制：单条消息 ≤ 64 KiB、每秒 ≤ 30 条、等待主实例响应 ≤ 5 秒。写消息的 5 秒覆盖「主实例 → 界面 → 落盘 → 回执」的完整往返；界面不可达返回 `E_APP_BUSY`，超时返回 `E_TIMEOUT`，同名冲突返回 `E_ACCOUNT_EXISTS`。
 
 ## 5. 手动 stdio 联调
 

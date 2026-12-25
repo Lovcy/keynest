@@ -66,6 +66,7 @@ function installApi(overrides: Record<string, unknown> = {}) {
           extensionDir: 'C:/repo/dist-extension',
           available: true,
           extensionId: 'mielldfebdgoddhhejpplibmmkooaink',
+          version: '0.2.0',
           hostRegistered: { chrome: true, edge: false }
         }
       })),
@@ -116,6 +117,7 @@ beforeEach(() => {
   useVaultStore.getState().setPayload(makePayload())
   useSettingsStore.getState().reset()
   useSettingsStore.getState().apply({ ...DEFAULT_APP_SETTINGS, recentVaults: [], theme: 'system' })
+  useSettingsStore.setState({ appVersion: '0.2.0' })
 })
 
 afterEach(() => {
@@ -332,5 +334,15 @@ describe('SettingsPage', () => {
     expect(await screen.findByText('浏览器扩展')).toBeInTheDocument()
     expect(await screen.findByText('C:/repo/dist-extension')).toBeInTheDocument()
     expect(api.extension.getInfo).toHaveBeenCalled()
+  })
+
+  it('关于卡片展示应用版本、扩展版本与一致性', async () => {
+    installApi()
+    renderSettings()
+
+    expect(await screen.findByText('关于')).toBeInTheDocument()
+    expect(await screen.findByTestId('about-app-version')).toHaveTextContent('0.2.0')
+    expect(await screen.findByTestId('about-extension-version')).toHaveTextContent('0.2.0')
+    expect(await screen.findByTestId('about-version-status')).toHaveTextContent('一致')
   })
 })

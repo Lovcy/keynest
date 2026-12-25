@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { BRIDGE_PROTOCOL_VERSION } from '@shared/constants'
+import type { SaveCredentialPayload, SaveCredentialResult } from '@shared/types/bridge'
 import type { VaultPayload } from '@shared/types/vault'
+import { BrowserSaveError } from '../../../main/services/browser-save-bridge'
 import { createBrowserBridge } from '../../../main/services/browser-bridge'
 import type { SessionService } from '../../../main/services/session'
 
@@ -96,8 +98,8 @@ function request(type: string, data?: unknown, protocolVersion = BRIDGE_PROTOCOL
 }
 
 describe('桥接协议校验', () => {
-  it('PING 返回协议版本、host 版本与运行状态', () => {
-    const response = createBridge(createSession()).handle(request('PING'))
+  it('PING 返回协议版本、host 版本与运行状态', async () => {
+    const response = await createBridge(createSession()).handle(request('PING'))
     expect(response).toEqual({
       protocolVersion: BRIDGE_PROTOCOL_VERSION,
       requestId: 'req-1',
@@ -110,24 +112,24 @@ describe('桥接协议校验', () => {
     })
   })
 
-  it('协议版本不匹配返回 E_PROTOCOL_VERSION', () => {
-    const response = createBridge(createSession()).handle(request('PING', undefined, 2))
+  it('协议版本不匹配返回 E_PROTOCOL_VERSION', async () => {
+    const response = await createBridge(createSession()).handle(request('PING', undefined, 2))
     expect(response.ok).toBe(false)
     expect(response.error?.code).toBe('E_PROTOCOL_VERSION')
   })
 
-  it('未知消息类型返回 E_UNKNOWN_TYPE', () => {
-    const response = createBridge(createSession()).handle(request('DELETE_VAULT'))
+  it('未知消息类型返回 E_UNKNOWN_TYPE', async () => {
+    const response = await createBridge(createSession()).handle(request('DELETE_VAULT'))
     expect(response.error?.code).toBe('E_UNKNOWN_TYPE')
   })
 
-  it('非法信封返回 E_INVALID_MESSAGE 且不带 requestId', () => {
-    const response = createBridge(createSession()).handle({ type: 'PING' })
+  it('非法信封返回 E_INVALID_MESSAGE 且不带 requestId', async () => {
+    const response = await createBridge(createSession()).handle({ type: 'PING' })
     expect(response.error?.code).toBe('E_INVALID_MESSAGE')
     expect(response.requestId).toBe('')
   })
 
-  it('超过每秒上限返回 E_RATE_LIMITED', () => {
+  it('超过每秒上限返回 E_RATE_LIMITED', async () => {
     let now = 0
     const bridge = createBrowserBridge({
       session: createSession(),
@@ -136,24 +138,24 @@ describe('桥接协议校验', () => {
       now: () => now
     })
 
-    expect(bridge.handle(request('PING')).ok).toBe(true)
-    expect(bridge.handle(request('PING')).ok).toBe(true)
-    expect(bridge.handle(request('PING')).error?.code).toBe('E_RATE_LIMITED')
+    expect((await bridge.handle(request('PING'))).ok).toBe(true)
+    expect((await bridge.handle(request('PING'))).ok).toBe(true)
+    expect((await bridge.handle(request('PING'))).error?.code).toBe('E_RATE_LIMITED')
 
     now = 1_000
-    expect(bridge.handle(request('PING')).ok).toBe(true)
+    expect((await bridge.handle(request('PING'))).ok).toBe(true)
   })
 })
 
 describe('GET_VAULT_STATUS', () => {
-  it('返回会话状态与密码库名称，不含文件路径', () => {
-    const response = createBridge(createSession()).handle(request('GET_VAULT_STATUS'))
+  it('返回会话状态与密码库名称，不含文件路径', async () => {
+    const response = await createBridge(createSession()).handle(request('GET_VAULT_STATUS'))
     expect(response.data).toEqual({ status: 'unlocked', vaultName: '测试密码库' })
     expect(JSON.stringify(response)).not.toContain('C:/vaults/mine.vault')
   })
 
-  it('锁定态返回 locked', () => {
-    const response = createBridge(createSession({ status: 'locked' })).handle(
+  it('锁定态返回 locked', async () => {
+    const response = await createBridge(createSession({ status: 'locked' })).handle(
       request('GET_VAULT_STATUS')
     )
     expect(response.data).toEqual({ status: 'locked', vaultName: '测试密码库' })
@@ -161,8 +163,8 @@ describe('GET_VAULT_STATUS', () => {
 })
 
 describe('GET_MATCHES', () => {
-  it('只返回匹配当前站点的凭据摘要', () => {
-    const response = createBridge(createSession()).handle(
+  it('只返回匹配当前站点的凭据摘要', async () => {
+    const response = await createBridge(createSession()).handle(
       request('GET_MATCHES', { origin: 'https://example.com' })
     )
 
@@ -180,8 +182,8 @@ describe('GET_MATCHES', () => {
     })
   })
 
-  it('摘要不含密码、备注与密码历史', () => {
-    const response = createBridge(createSession()).handle(
+  it('摘要不含密码、备注与密码历史', async () => {
+    const response = await createBridge(createSession()).handle(
       request('GET_MATCHES', { origin: 'https://example.com' })
     )
     const serialized = JSON.stringify(response)
@@ -190,20 +192,20 @@ describe('GET_MATCHES', () => {
     expect(serialized).not.toContain('passwordHistory')
   })
 
-  it('锁定态返回 E_LOCKED', () => {
-    const response = createBridge(createSession({ status: 'locked' })).handle(
+  it('锁定态返回 E_LOCKED', async () => {
+    const response = await createBridge(createSession({ status: 'locked' })).handle(
       request('GET_MATCHES', { origin: 'https://example.com' })
     )
     expect(response.error?.code).toBe('E_LOCKED')
   })
 
-  it('缺少 origin 返回 E_INVALID_MESSAGE', () => {
-    const response = createBridge(createSession()).handle(request('GET_MATCHES', {}))
+  it('缺少 origin 返回 E_INVALID_MESSAGE', async () => {
+    const response = await createBridge(createSession()).handle(request('GET_MATCHES', {}))
     expect(response.error?.code).toBe('E_INVALID_MESSAGE')
   })
 
-  it('站点不匹配时返回空列表', () => {
-    const response = createBridge(createSession()).handle(
+  it('站点不匹配时返回空列表', async () => {
+    const response = await createBridge(createSession()).handle(
       request('GET_MATCHES', { origin: 'https://unknown.test' })
     )
     expect(response.data).toEqual({ matches: [] })
@@ -211,8 +213,8 @@ describe('GET_MATCHES', () => {
 })
 
 describe('GET_FILL_DATA', () => {
-  it('返回选定账号项的用户名与密码', () => {
-    const response = createBridge(createSession()).handle(
+  it('返回选定账号项的用户名与密码', async () => {
+    const response = await createBridge(createSession()).handle(
       request('GET_FILL_DATA', { credentialId: 'c1' })
     )
     expect(response.data).toEqual({
@@ -223,17 +225,187 @@ describe('GET_FILL_DATA', () => {
     })
   })
 
-  it('未知凭据返回 E_NOT_FOUND', () => {
-    const response = createBridge(createSession()).handle(
+  it('未知凭据返回 E_NOT_FOUND', async () => {
+    const response = await createBridge(createSession()).handle(
       request('GET_FILL_DATA', { credentialId: 'missing' })
     )
     expect(response.error?.code).toBe('E_NOT_FOUND')
   })
 
-  it('锁定态返回 E_LOCKED', () => {
-    const response = createBridge(createSession({ status: 'locked' })).handle(
+  it('锁定态返回 E_LOCKED', async () => {
+    const response = await createBridge(createSession({ status: 'locked' })).handle(
       request('GET_FILL_DATA', { credentialId: 'c1' })
     )
     expect(response.error?.code).toBe('E_LOCKED')
+  })
+})
+
+describe('SAVE_CREDENTIAL', () => {
+  const savePayload: SaveCredentialPayload = {
+    name: '新站点',
+    type: 'website',
+    username: 'new@example.test',
+    password: '001234',
+    url: 'https://new.test',
+    tagNames: ['工作']
+  }
+
+  function createSavingBridge(
+    save: (payload: SaveCredentialPayload) => Promise<SaveCredentialResult>,
+    session: SessionService = createSession(),
+    maxMessagesPerSecond = 30
+  ) {
+    return createBrowserBridge({
+      session,
+      hostVersion: '0.2.0-test',
+      maxMessagesPerSecond,
+      save
+    })
+  }
+
+  it('委派给界面并返回保存结果', async () => {
+    const save = vi.fn().mockResolvedValue({ outcome: 'created', credentialId: 'c9' })
+    const response = await createSavingBridge(save).handle(request('SAVE_CREDENTIAL', savePayload))
+
+    expect(response).toEqual({
+      protocolVersion: BRIDGE_PROTOCOL_VERSION,
+      requestId: 'req-1',
+      ok: true,
+      data: { outcome: 'created', credentialId: 'c9' }
+    })
+    expect(save).toHaveBeenCalledWith(savePayload)
+  })
+
+  it('锁定态返回 E_LOCKED 且不委派', async () => {
+    const save = vi.fn()
+    const response = await createSavingBridge(save, createSession({ status: 'locked' })).handle(
+      request('SAVE_CREDENTIAL', savePayload)
+    )
+
+    expect(response.error?.code).toBe('E_LOCKED')
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('缺少必填字段返回 E_INVALID_MESSAGE 且不委派', async () => {
+    const save = vi.fn()
+    const incomplete: Record<string, unknown> = { ...savePayload }
+    delete incomplete.password
+
+    const response = await createSavingBridge(save).handle(request('SAVE_CREDENTIAL', incomplete))
+
+    expect(response.error?.code).toBe('E_INVALID_MESSAGE')
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('未知字段返回 E_INVALID_MESSAGE', async () => {
+    const response = await createSavingBridge(vi.fn()).handle(
+      request('SAVE_CREDENTIAL', { ...savePayload, extra: 'x' })
+    )
+    expect(response.error?.code).toBe('E_INVALID_MESSAGE')
+  })
+
+  it('非法网址返回 E_INVALID_MESSAGE', async () => {
+    const response = await createSavingBridge(vi.fn()).handle(
+      request('SAVE_CREDENTIAL', { ...savePayload, url: 'javascript:alert(1)' })
+    )
+    expect(response.error?.code).toBe('E_INVALID_MESSAGE')
+  })
+
+  it('未注入 save 时返回 E_APP_BUSY', async () => {
+    const response = await createBridge(createSession()).handle(
+      request('SAVE_CREDENTIAL', savePayload)
+    )
+    expect(response.error?.code).toBe('E_APP_BUSY')
+  })
+
+  it('界面不可达返回 E_APP_BUSY', async () => {
+    const save = vi.fn().mockRejectedValue(new BrowserSaveError('E_APP_BUSY'))
+    const response = await createSavingBridge(save).handle(request('SAVE_CREDENTIAL', savePayload))
+    expect(response.error?.code).toBe('E_APP_BUSY')
+  })
+
+  it('界面超时返回 E_TIMEOUT', async () => {
+    const save = vi.fn().mockRejectedValue(new BrowserSaveError('E_TIMEOUT'))
+    const response = await createSavingBridge(save).handle(request('SAVE_CREDENTIAL', savePayload))
+    expect(response.error?.code).toBe('E_TIMEOUT')
+  })
+
+  it('同名冲突返回 E_ACCOUNT_EXISTS', async () => {
+    const save = vi.fn().mockRejectedValue(new BrowserSaveError('E_ACCOUNT_EXISTS'))
+    const response = await createSavingBridge(save).handle(request('SAVE_CREDENTIAL', savePayload))
+    expect(response.error?.code).toBe('E_ACCOUNT_EXISTS')
+    expect(response.error?.message).toBe('该站点下已存在相同用户名的账号')
+  })
+
+  it('未知异常统一转为 E_INTERNAL', async () => {
+    const save = vi.fn().mockRejectedValue(new Error('boom'))
+    const response = await createSavingBridge(save).handle(request('SAVE_CREDENTIAL', savePayload))
+    expect(response.error?.code).toBe('E_INTERNAL')
+  })
+
+  it('限流同样作用于写消息', async () => {
+    let now = 0
+    const bridge = createBrowserBridge({
+      session: createSession(),
+      hostVersion: '0.2.0-test',
+      maxMessagesPerSecond: 1,
+      now: () => now,
+      save: vi.fn().mockResolvedValue({ outcome: 'created', credentialId: 'c9' })
+    })
+
+    expect((await bridge.handle(request('SAVE_CREDENTIAL', savePayload))).ok).toBe(true)
+    expect((await bridge.handle(request('SAVE_CREDENTIAL', savePayload))).error?.code).toBe(
+      'E_RATE_LIMITED'
+    )
+
+    now = 1_000
+    expect((await bridge.handle(request('SAVE_CREDENTIAL', savePayload))).ok).toBe(true)
+  })
+})
+
+describe('GET_TAGS', () => {
+  it('返回标签 id 与名称', async () => {
+    const session = createSession({
+      payload: {
+        ...payload(),
+        tags: [
+          { id: 't1', name: '工作' },
+          { id: 't2', name: '生活' }
+        ]
+      }
+    })
+
+    const response = await createBridge(session).handle(request('GET_TAGS', {}))
+
+    expect(response.data).toEqual({
+      tags: [
+        { id: 't1', name: '工作' },
+        { id: 't2', name: '生活' }
+      ]
+    })
+  })
+
+  it('不返回任何凭据内容', async () => {
+    const session = createSession({
+      payload: { ...payload(), tags: [{ id: 't1', name: '工作' }] }
+    })
+
+    const response = await createBridge(session).handle(request('GET_TAGS', {}))
+
+    const serialized = JSON.stringify(response)
+    expect(serialized).not.toContain('password-secret')
+    expect(serialized).not.toContain('user@example.test')
+  })
+
+  it('锁定态返回 E_LOCKED', async () => {
+    const response = await createBridge(createSession({ status: 'locked' })).handle(
+      request('GET_TAGS', {})
+    )
+    expect(response.error?.code).toBe('E_LOCKED')
+  })
+
+  it('payload 含未知字段返回 E_INVALID_MESSAGE', async () => {
+    const response = await createBridge(createSession()).handle(request('GET_TAGS', { extra: 1 }))
+    expect(response.error?.code).toBe('E_INVALID_MESSAGE')
   })
 })

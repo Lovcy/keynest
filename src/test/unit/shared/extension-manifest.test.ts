@@ -3,8 +3,10 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { BRIDGE_ALLOWED_ORIGINS, BRIDGE_EXTENSION_ID } from '@shared/constants'
+import { applyManifestVersion } from '../../../../vite.extension.config'
 
 const MANIFEST_PATH = resolve('extension/public/manifest.json')
+const BUILT_MANIFEST_PATH = resolve('dist-extension/manifest.json')
 const PACKAGE_PATH = resolve('package.json')
 
 interface ExtensionManifest {
@@ -23,6 +25,10 @@ function readManifest(): ExtensionManifest {
   return JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')) as ExtensionManifest
 }
 
+function packageVersion(): string {
+  return (JSON.parse(readFileSync(PACKAGE_PATH, 'utf8')) as { version: string }).version
+}
+
 /** 与 scripts/extension-id.mjs 保持同一套推导规则。 */
 function extensionIdFromKey(key: string): string {
   const hex = createHash('sha256').update(Buffer.from(key, 'base64')).digest('hex').slice(0, 32)
@@ -30,12 +36,28 @@ function extensionIdFromKey(key: string): string {
 }
 
 describe('扩展 manifest 契约', () => {
-  it('是 Manifest V3 且版本与 package.json 一致', () => {
+  it('是 Manifest V3，且模板不写死版本', () => {
     const manifest = readManifest()
-    const pkg = JSON.parse(readFileSync(PACKAGE_PATH, 'utf8')) as { version: string }
 
     expect(manifest.manifest_version).toBe(3)
-    expect(manifest.version).toBe(pkg.version)
+    // 版本单一来源是 package.json：模板里写死会让应用与扩展版本各自维护。
+    expect(manifest.version).toBeUndefined()
+  })
+
+  it('构建时把 package.json 版本注入 manifest', () => {
+    const injected = JSON.parse(applyManifestVersion('{"manifest_version":3}', '1.2.3')) as {
+      version?: string
+    }
+
+    expect(injected.version).toBe('1.2.3')
+  })
+
+  it('构建产物的 manifest 版本与 package.json 一致', () => {
+    if (!existsSync(BUILT_MANIFEST_PATH)) return
+
+    const built = JSON.parse(readFileSync(BUILT_MANIFEST_PATH, 'utf8')) as ExtensionManifest
+
+    expect(built.version).toBe(packageVersion())
   })
 
   it('权限只包含 nativeMessaging 与 scripting', () => {

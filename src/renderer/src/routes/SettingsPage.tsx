@@ -21,6 +21,7 @@ import { useSessionStore } from '../stores/session-store'
 import { useSettingsStore } from '../stores/settings-store'
 import { useUiStore } from '../stores/ui-store'
 import { useVaultStore } from '../stores/vault-store'
+import { AboutCard } from '../components/settings/AboutCard'
 import { ExtensionGuideCard } from '../components/settings/ExtensionGuideCard'
 
 const AUTO_LOCK_OPTIONS = [
@@ -410,6 +411,8 @@ export function SettingsPage() {
         <AppSettingsCard />
 
         <ExtensionGuideCard />
+
+        <AboutCard />
       </Space>
     </main>
   )

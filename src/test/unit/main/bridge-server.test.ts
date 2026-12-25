@@ -43,6 +43,21 @@ async function exchange(socket: Socket, message: unknown): Promise<BridgeRespons
   return (await received) as BridgeResponse
 }
 
+function receiveAll(socket: Socket, count: number): Promise<unknown[]> {
+  return new Promise((resolve) => {
+    const decoder = new BridgeFrameDecoder()
+    const messages: unknown[] = []
+    socket.on('data', (chunk: Buffer) => {
+      for (const result of decoder.push(chunk)) {
+        if (result.status === 'message') {
+          messages.push(result.message)
+          if (messages.length === count) resolve(messages)
+        }
+      }
+    })
+  })
+}
+
 beforeEach(async () => {
   directory = await fs.mkdtemp(join(tmpdir(), 'keynest-bridge-'))
   infoPath = bridgeInfoPath(directory)
@@ -105,6 +120,93 @@ describe('BridgeServer', () => {
     const response = (await received) as BridgeResponse
     expect(response.ok).toBe(false)
     expect(response.error?.code).toBe('E_INVALID_MESSAGE')
+  })
+
+  it('支持异步 handle 并返回其响应', async () => {
+    server = new BridgeServer({
+      infoPath,
+      pipeName,
+      handle: async (message) => {
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        return {
+          protocolVersion: BRIDGE_PROTOCOL_VERSION,
+          requestId: String((message as { requestId?: string }).requestId ?? ''),
+          ok: true,
+          data: { async: true }
+        }
+      }
+    })
+    await server.start()
+
+    socket = await connect(pipeName)
+    const response = await exchange(socket, {
+      protocolVersion: 1,
+      requestId: 'async-1',
+      type: 'SAVE_CREDENTIAL'
+    })
+    expect(response).toMatchObject({ ok: true, requestId: 'async-1', data: { async: true } })
+  })
+
+  it('同一连接上的帧按到达顺序串行处理', async () => {
+    const order: string[] = []
+    server = new BridgeServer({
+      infoPath,
+      pipeName,
+      handle: async (message) => {
+        const requestId = String((message as { requestId?: string }).requestId ?? '')
+        order.push(`start:${requestId}`)
+        if (requestId === 'slow') {
+          await new Promise((resolve) => setTimeout(resolve, 30))
+        }
+        order.push(`end:${requestId}`)
+        return { protocolVersion: BRIDGE_PROTOCOL_VERSION, requestId, ok: true }
+      }
+    })
+    await server.start()
+
+    socket = await connect(pipeName)
+    const received = receiveAll(socket, 2)
+    socket.write(
+      Buffer.from(
+        encodeBridgeFrame({ protocolVersion: 1, requestId: 'slow', type: 'SAVE_CREDENTIAL' })
+      )
+    )
+    socket.write(
+      Buffer.from(encodeBridgeFrame({ protocolVersion: 1, requestId: 'fast', type: 'PING' }))
+    )
+
+    const responses = (await received) as BridgeResponse[]
+    expect(responses.map((item) => item.requestId)).toEqual(['slow', 'fast'])
+    expect(order).toEqual(['start:slow', 'end:slow', 'start:fast', 'end:fast'])
+  })
+
+  it('handle 抛出异常时返回 E_INTERNAL 且不影响后续帧', async () => {
+    server = new BridgeServer({
+      infoPath,
+      pipeName,
+      handle: (message) => {
+        if ((message as { type?: string }).type === 'BOOM') throw new Error('boom')
+        return {
+          protocolVersion: BRIDGE_PROTOCOL_VERSION,
+          requestId: String((message as { requestId?: string }).requestId ?? ''),
+          ok: true
+        }
+      }
+    })
+    await server.start()
+
+    socket = await connect(pipeName)
+    const received = receiveAll(socket, 2)
+    socket.write(
+      Buffer.from(encodeBridgeFrame({ protocolVersion: 1, requestId: 'x', type: 'BOOM' }))
+    )
+    socket.write(
+      Buffer.from(encodeBridgeFrame({ protocolVersion: 1, requestId: 'y', type: 'PING' }))
+    )
+
+    const responses = (await received) as BridgeResponse[]
+    expect(responses[0]?.error?.code).toBe('E_INTERNAL')
+    expect(responses[1]).toMatchObject({ ok: true, requestId: 'y' })
   })
 
   it('停止后删除 bridge.json 并关闭管道', async () => {

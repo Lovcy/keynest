@@ -3,10 +3,11 @@
  *
  * 不直接引用 chrome.*，作用域通过参数注入，便于单测。
  */
-import { applyFill } from './fill-fields'
+import { applyFill, readLoginFields } from './fill-fields'
 import type { FillValues } from './fill-fields'
 
 export const FILL_MESSAGE_TYPE = 'KEYNEST_FILL'
+export const READ_LOGIN_FIELDS_MESSAGE_TYPE = 'KEYNEST_READ_LOGIN_FIELDS'
 export const CONTENT_SCRIPT_LOADED_FLAG = 'keynestContentScriptLoaded'
 
 export type FillFailureReason = 'NO_PASSWORD_FIELD' | 'FILL_FAILED'
@@ -16,10 +17,17 @@ export interface FillReply {
   reason?: FillFailureReason
 }
 
+/** 登录字段捕获结果；失败时不返回任何字段值。 */
+export interface LoginFieldsReply {
+  ok: boolean
+  username?: string
+  password?: string
+}
+
 export type ContentMessageListener = (
   message: unknown,
   sender: unknown,
-  sendResponse: (reply: FillReply) => void
+  sendResponse: (reply: FillReply | LoginFieldsReply) => void
 ) => void
 
 export interface ContentScriptScope {
@@ -37,6 +45,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function isFillMessage(message: unknown): boolean {
   return isRecord(message) && message['type'] === FILL_MESSAGE_TYPE
+}
+
+export function isReadLoginFieldsMessage(message: unknown): boolean {
+  return isRecord(message) && message['type'] === READ_LOGIN_FIELDS_MESSAGE_TYPE
+}
+
+/** 只读捕获当前页面登录字段；不修改页面。 */
+export function handleReadLoginFieldsMessage(message: unknown): LoginFieldsReply {
+  if (!isReadLoginFieldsMessage(message)) return { ok: false }
+
+  const fields = readLoginFields(document)
+  if (fields === null) return { ok: false }
+  return { ok: true, username: fields.username, password: fields.password }
 }
 
 export function handleFillMessage(message: unknown): FillReply {
@@ -63,8 +84,13 @@ export function registerContentScript(scope?: ContentScriptScope): ContentScript
   target[CONTENT_SCRIPT_LOADED_FLAG] = true
 
   target.chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-    if (!isFillMessage(message)) return
-    sendResponse(handleFillMessage(message))
+    if (isFillMessage(message)) {
+      sendResponse(handleFillMessage(message))
+      return
+    }
+    if (isReadLoginFieldsMessage(message)) {
+      sendResponse(handleReadLoginFieldsMessage(message))
+    }
   })
 
   return target

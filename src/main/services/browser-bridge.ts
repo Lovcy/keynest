@@ -4,7 +4,9 @@ import type { ErrorCode } from '@shared/error-codes'
 import {
   bridgeEnvelopeSchema,
   getFillDataPayloadSchema,
-  getMatchesPayloadSchema
+  getMatchesPayloadSchema,
+  getTagsPayloadSchema,
+  saveCredentialPayloadSchema
 } from '@shared/schemas/bridge'
 import { matchCredentials } from '@shared/site-matching'
 import type {
@@ -15,9 +17,13 @@ import type {
   FillDataResult,
   MatchesResult,
   PingResult,
+  SaveCredentialPayload,
+  SaveCredentialResult,
+  TagsResult,
   VaultStatusResult
 } from '@shared/types/bridge'
 import type { Credential } from '@shared/types/vault'
+import { BrowserSaveError } from './browser-save-bridge'
 import type { SessionService } from './session'
 
 export interface BrowserBridgeDeps {
@@ -26,17 +32,24 @@ export interface BrowserBridgeDeps {
   hostVersion: string
   now?: () => number
   maxMessagesPerSecond?: number
+  /**
+   * 把保存请求转给桌面端界面执行。未注入时写消息返回 E_APP_BUSY。
+   * 失败时抛出 `BrowserSaveError`，由桥接映射为固定错误码。
+   */
+  save?: (payload: SaveCredentialPayload) => Promise<SaveCredentialResult>
 }
 
 export interface BrowserBridge {
-  handle(message: unknown): BridgeResponse
+  handle(message: unknown): BridgeResponse | Promise<BridgeResponse>
 }
 
 const REQUEST_TYPES: readonly BridgeRequestType[] = [
   'PING',
   'GET_VAULT_STATUS',
   'GET_MATCHES',
-  'GET_FILL_DATA'
+  'GET_FILL_DATA',
+  'GET_TAGS',
+  'SAVE_CREDENTIAL'
 ]
 
 class RateLimiter {
@@ -126,6 +139,39 @@ export function createBrowserBridge(deps: BrowserBridgeDeps): BrowserBridge {
     return succeed(requestId, result)
   }
 
+  const handleGetTags = (requestId: string, request: BridgeRequest): BridgeResponse => {
+    const payload = deps.session.getUnlockedPayload()
+    if (!payload) return fail(requestId, 'E_LOCKED')
+
+    const parsed = getTagsPayloadSchema.safeParse(request.payload)
+    if (!parsed.success) return fail(requestId, 'E_INVALID_MESSAGE')
+
+    const result: TagsResult = {
+      tags: payload.tags.map((tag) => ({ id: tag.id, name: tag.name }))
+    }
+    return succeed(requestId, result)
+  }
+
+  const handleSaveCredential = async (
+    requestId: string,
+    request: BridgeRequest
+  ): Promise<BridgeResponse> => {
+    if (!deps.session.getUnlockedPayload()) return fail(requestId, 'E_LOCKED')
+
+    const parsed = saveCredentialPayloadSchema.safeParse(request.payload)
+    if (!parsed.success) return fail(requestId, 'E_INVALID_MESSAGE')
+
+    if (!deps.save) return fail(requestId, 'E_APP_BUSY')
+
+    try {
+      const result = await deps.save(parsed.data)
+      return succeed(requestId, result)
+    } catch (error) {
+      if (error instanceof BrowserSaveError) return fail(requestId, error.code)
+      return fail(requestId, 'E_INTERNAL')
+    }
+  }
+
   return {
     handle(message) {
       const envelope = bridgeEnvelopeSchema.safeParse(message)
@@ -161,6 +207,10 @@ export function createBrowserBridge(deps: BrowserBridgeDeps): BrowserBridge {
       }
 
       if (request.type === 'GET_MATCHES') return handleGetMatches(request.requestId, request)
+      if (request.type === 'GET_TAGS') return handleGetTags(request.requestId, request)
+      if (request.type === 'SAVE_CREDENTIAL') {
+        return handleSaveCredential(request.requestId, request)
+      }
       return handleGetFillData(request.requestId, request)
     }
   }

@@ -130,3 +130,170 @@ describe('PopupView', () => {
     )
   })
 })
+
+describe('保存表单', () => {
+  it('匹配列表提供保存入口', () => {
+    const { root, view } = setup()
+
+    view.showMatches([match()])
+
+    expect(root.querySelector('[data-testid="open-save-form"]')).not.toBeNull()
+  })
+
+  it('空状态也提供保存入口', () => {
+    const { root, view } = setup()
+
+    view.showEmpty()
+
+    expect(root.querySelector('[data-testid="empty"]')).not.toBeNull()
+    expect(root.querySelector('[data-testid="open-save-form"]')).not.toBeNull()
+  })
+
+  it('点击入口触发回调', () => {
+    const { root, view } = setup()
+    const onOpenSaveForm = vi.fn()
+    view.onOpenSaveForm = onOpenSaveForm
+
+    view.showEmpty()
+    click(root, 'open-save-form')
+
+    expect(onOpenSaveForm).toHaveBeenCalledTimes(1)
+  })
+
+  it('表单渲染全部字段且密码框默认遮挡', () => {
+    const { root, view } = setup()
+
+    view.showSaveForm(
+      {
+        name: '示例站点',
+        type: 'website',
+        username: 'alice',
+        password: 's3cret',
+        url: 'https://example.com',
+        tagNames: []
+      },
+      ['工作', '生活']
+    )
+
+    expect(root.querySelector('[data-testid="save-name"]')).not.toBeNull()
+    expect(root.querySelector('[data-testid="save-username"]')).not.toBeNull()
+    expect(root.querySelector('[data-testid="save-url"]')).not.toBeNull()
+
+    const password = root.querySelector('[data-testid="save-password"]') as HTMLInputElement
+    expect(password.type).toBe('password')
+    expect(password.value).toBe('s3cret')
+
+    const type = root.querySelector('[data-testid="save-type"]') as HTMLSelectElement
+    expect(type.value).toBe('website')
+    expect(type.querySelectorAll('option')).toHaveLength(6)
+
+    const tags = root.querySelector('[data-testid="save-tags"]') as HTMLInputElement
+    expect(tags.getAttribute('list')).toBe('save-tag-options')
+    expect(root.querySelectorAll('#save-tag-options option')).toHaveLength(2)
+  })
+
+  it('提交时回传表单值并拆分标签', () => {
+    const { root, view } = setup()
+    const onSubmitSave = vi.fn()
+    view.onSubmitSave = onSubmitSave
+
+    view.showSaveForm(
+      {
+        name: '',
+        type: 'website',
+        username: '',
+        password: '',
+        url: 'https://example.com',
+        tagNames: []
+      },
+      []
+    )
+
+    ;(root.querySelector('[data-testid="save-name"]') as HTMLInputElement).value = '新站点'
+    ;(root.querySelector('[data-testid="save-username"]') as HTMLInputElement).value = 'bob'
+    ;(root.querySelector('[data-testid="save-password"]') as HTMLInputElement).value = '001234'
+    ;(root.querySelector('[data-testid="save-tags"]') as HTMLInputElement).value =
+      '工作, 生活，临时'
+
+    const form = root.querySelector('form')
+    if (form === null) throw new Error('找不到保存表单')
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+
+    expect(onSubmitSave).toHaveBeenCalledTimes(1)
+    expect(view.saveFormValues).toEqual({
+      name: '新站点',
+      type: 'website',
+      username: 'bob',
+      password: '001234',
+      url: 'https://example.com',
+      tagNames: ['工作', '生活', '临时']
+    })
+  })
+
+  it('取消保存触发回调', () => {
+    const { root, view } = setup()
+    const onCancelSave = vi.fn()
+    view.onCancelSave = onCancelSave
+
+    view.showSaveForm(
+      { name: '', type: 'website', username: '', password: '', url: '', tagNames: [] },
+      []
+    )
+    click(root, 'save-cancel')
+
+    expect(onCancelSave).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('表单生命周期', () => {
+  it('离开表单视图后密码不再留在 DOM 中', () => {
+    const { root, view } = setup()
+
+    view.showSaveForm(
+      {
+        name: '站点',
+        type: 'website',
+        username: 'alice',
+        password: 's3cret',
+        url: '',
+        tagNames: []
+      },
+      []
+    )
+    expect((root.querySelector('[data-testid="save-password"]') as HTMLInputElement).value).toBe(
+      's3cret'
+    )
+
+    view.showResult(true, '已保存到钥匣')
+
+    expect(root.innerHTML).not.toContain('s3cret')
+    expect(view.saveFormValues).toBeNull()
+  })
+
+  it('重置后表单值与选中项都清空', () => {
+    const { root, view } = setup()
+
+    view.showMatches([match()])
+    view.showSaveForm(
+      {
+        name: '站点',
+        type: 'website',
+        username: 'alice',
+        password: 's3cret',
+        url: '',
+        tagNames: []
+      },
+      []
+    )
+
+    const form = root.querySelector('form')
+    if (form === null) throw new Error('找不到保存表单')
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    expect(view.saveFormValues?.password).toBe('s3cret')
+
+    view.reset()
+
+    expect(view.saveFormValues).toBeNull()
+    expect(view.selectedMatch).toBeNull()
+  })
+})

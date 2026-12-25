@@ -1,7 +1,6 @@
 {
   "manifest_version": 3,
   "name": "钥匣 KeyNest",
-  "version": "0.2.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwitP0Cs7r4yU8hXhZUBm/TQjo0X+nfuokG9N7wrGl6Lr5klaGraRKGVDHfn76IEcCPnSa59kCgiQdU0LzWwNiwrkCH1rN4huhdxO5KS2hlicHySrXVm2siijFofW4iVVungvQ2AuncDm3LojAocLGQBW936zuc+0/B7QYj8BZ9QsFxNXgsUGQXik8xfxvXanfzEU18Av8Yxi6PjTO37W2hPPLsUSE8rFigE8yBv77p18ODLBiOVo4iHMQOwAHmPiMOs860w6MMyBo2y6Iux2reAdVrWBZsNP95hXPfPf0PHS9cAG6my42IWJ+rMXi2KNUJdk7WfIRSRIRUNNjrDVGQIDAQAB",
   "description": "在浏览器登录页手动填充钥匣中的凭据，不自动填充、不保存任何数据。",
   "minimum_chrome_version": "114",

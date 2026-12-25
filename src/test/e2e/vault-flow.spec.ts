@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { launchApp } from './app-fixture'
 import { closeVault, createVault, fakePassword, openVaultFile, submitPassword } from './helpers'
@@ -49,6 +51,27 @@ test('修改主密码后自动锁定，旧密码失效且新密码可解锁', as
     await submitPassword(app, newPassword)
     await expect(app.page.getByRole('heading', { name: vaultName })).toBeVisible()
     await expect(app.page.getByText('主密码已修改，请使用新主密码解锁')).toHaveCount(0)
+  } finally {
+    await app.close()
+  }
+})
+
+test('设置页关于卡片显示应用版本与扩展版本', async () => {
+  const app = await launchApp()
+  const version = (JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as { version: string })
+    .version
+
+  try {
+    await createVault(app, {
+      path: app.pathFor('about.vault'),
+      name: '关于 E2E 密码库',
+      password: fakePassword()
+    })
+    await app.page.getByRole('link', { name: '设置' }).click()
+
+    await expect(app.page.getByTestId('about-app-version')).toHaveText(version)
+    await expect(app.page.getByTestId('about-extension-version')).toHaveText(version)
+    await expect(app.page.getByTestId('about-version-status')).toHaveText('一致')
   } finally {
     await app.close()
   }

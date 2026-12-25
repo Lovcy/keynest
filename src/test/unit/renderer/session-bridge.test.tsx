@@ -72,7 +72,8 @@ function installMockApi() {
         lockPendingListener = listener
         return () => undefined
       }),
-      onSaveError: vi.fn(() => () => undefined)
+      onSaveError: vi.fn(() => () => undefined),
+      onBrowserSaveRequest: vi.fn(() => () => undefined)
     }
   }
   Object.defineProperty(window, 'workbench', {

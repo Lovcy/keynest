@@ -2,7 +2,7 @@
 import { render } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { applyFill, findFillTargets } from '../../../../extension/lib/fill-fields'
+import { applyFill, findFillTargets, readLoginFields } from '../../../../extension/lib/fill-fields'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -131,5 +131,41 @@ describe('applyFill', () => {
     applyFill(document, { username: 'alice', password: 's3cret' })
 
     expect(onChange).toHaveBeenCalledWith('alice')
+  })
+})
+
+describe('readLoginFields', () => {
+  it('读取登录表单的用户名与密码', () => {
+    mount(
+      '<form><input type="text" value="user@example.test" /><input type="password" value="001234" /></form>'
+    )
+
+    expect(readLoginFields(document)).toEqual({
+      username: 'user@example.test',
+      password: '001234'
+    })
+  })
+
+  it('只有密码框时用户名为空字符串', () => {
+    mount('<form><input type="password" value="secret" /></form>')
+
+    expect(readLoginFields(document)).toEqual({ username: '', password: 'secret' })
+  })
+
+  it('没有密码框时返回 null', () => {
+    mount('<form><input type="text" value="u" /></form>')
+
+    expect(readLoginFields(document)).toBeNull()
+  })
+
+  it('不修改页面', () => {
+    const form = mount(
+      '<form><input type="text" value="u" /><input type="password" value="p" /></form>'
+    )
+    const before = form.innerHTML
+
+    readLoginFields(document)
+
+    expect(form.innerHTML).toBe(before)
   })
 })

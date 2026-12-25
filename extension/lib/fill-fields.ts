@@ -115,3 +115,23 @@ export function applyFill(doc: Document, values: FillValues): boolean {
   writeValue(targets.password, values.password)
   return true
 }
+
+export interface LoginFields {
+  username: string
+  password: string
+}
+
+/**
+ * 只读地读取当前页面登录表单的用户名与密码，供 popup 的保存表单预填。
+ *
+ * 与填充复用同一套字段定位规则；不修改页面、不派发事件。
+ * 找不到密码框时返回 null。
+ */
+export function readLoginFields(doc: Document): LoginFields | null {
+  const targets = findFillTargets(doc)
+  if (targets === null) return null
+  return {
+    username: targets.username?.value ?? '',
+    password: targets.password.value
+  }
+}

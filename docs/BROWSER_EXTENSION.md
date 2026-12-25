@@ -32,11 +32,20 @@
 
 **为什么是全站点主机权限**：Playwright 无法模拟点击浏览器工具栏图标，没有主机权限就拿不到 `chrome.scripting.executeScript` 的授权，自动 E2E 只能覆盖查询链路，填充环节只能人工验收。因此选择用主机权限换取完整链路可自动化。
 
-即使有主机权限，扩展**也不声明静态 `content_scripts`**：页面在用户点击「填充」之前不运行任何扩展脚本。扩展代码不读取页面内容，只在用户确认后写入用户名与密码两个字段。
+即使有主机权限，扩展**也不声明静态 `content_scripts`**：页面在用户点击扩展之前不运行任何扩展脚本。
+
+**已确认的边界例外（2026-12-25）**：扩展会在用户点击后读取当前页面**登录表单**的用户名与密码字段，用于「保存到钥匣」表单的预填。该读取：
+
+- 只在用户点击扩展图标后发生，页面加载时不读取；
+- 只读取登录表单字段（与填充复用同一套字段定位规则），不读取页面其他输入框或文本；
+- 不修改页面、不提交表单、不派发事件；
+- 捕获结果只存在于 popup 内存，popup 关闭即清除。
 
 不声明 `activeTab`、`tabs`、`<all_urls>`，也不声明 `externally_connectable`。
 
 ## 3. 使用步骤
+
+### 填充
 
 1. 在 http 或 https 登录页点击工具栏的钥匣图标。
 2. popup 显示当前站点匹配的凭据列表：凭据名称、类型、用户名、账号项数量。列表不含密码、PIN、卡号或备注。
@@ -45,6 +54,16 @@
 5. 点击「取消」或关闭 popup，页面保持不变。
 
 扩展**不会**提交表单，也不会触发登录请求。
+
+### 保存到钥匣
+
+1. 在 http 或 https 页面点击扩展图标，点击「保存到钥匣」（匹配列表与空状态都提供该入口）。
+2. 扩展读取当前页面登录表单的用户名与密码预填到表单，并请求 `GET_TAGS` 列出既有标签供选择。
+3. 填写名称、类型、用户名、密码、网站链接与标签。网站链接默认是当前页面 origin，密码框默认遮挡。
+4. 点击「保存到钥匣」。扩展发送 `SAVE_CREDENTIAL`，由桌面端界面按「站点 + 用户名」合并进当前密码库并落盘。
+5. 保存成功显示「已保存到钥匣」或「已合并到既有凭据」；同名冲突显示「该站点下已存在相同用户名的账号」。
+
+桌面端未运行或已锁定时保存会失败并显示固定提示，扩展不会缓存待保存的内容。
 
 ## 4. 最低浏览器版本
 
@@ -55,7 +74,7 @@
 - **跨域 iframe 内的登录表单不支持填充**。content script 只在顶层文档注入，popup 会显示固定提示。
 - 扩展图标使用项目 logo，`extension/public/icons/` 提供 16 / 32 / 48 / 128 四种尺寸；`manifest.json` 的 `icons` 与 `action.default_icon` 指向这些文件。
 - **不发布 Chrome Web Store / Edge Add-ons**，只随安装包提供 unpacked 目录；Chrome 可能提示「请停用以开发者模式运行的扩展程序」。
-- **不做「从浏览器保存到密码库」**，写操作留到后续阶段。
+- **保存依赖桌面端运行**：扩展不缓存待保存内容，桌面端未运行或已锁定时保存直接失败。
 - 每次打开 popup 都会重新连接 host 并重新查询，不复用上一次结果。
 
 ## 6. 开发与构建
@@ -72,11 +91,13 @@ node scripts/extension-id.mjs    # 从 manifest 的 key 推导扩展 ID
 - `vite.extension.config.ts` —— popup（HTML 入口）
 - `vite.extension-content.config.ts` —— content（IIFE，输出 `content.js`）
 
+**版本来源**：`extension/public/manifest.json` 里**不写 `version`**，由 `vite.extension.config.ts` 在构建时从 `package.json` 注入到 `dist-extension/manifest.json`。这样扩展版本与应用版本永远一致，不会出现「应用升级了、扩展还是旧版」的情况。设置页「关于」卡片会显示两者并标出是否一致。
+
 源码结构：
 
 ```text
 extension/
-  public/manifest.json      扩展清单（含固定 key）
+  public/manifest.json      扩展清单（含固定 key，不含 version）
   public/icons/             扩展图标（16 / 32 / 48 / 128）
   popup.html                popup 页面
   popup.ts                  popup 入口：解析标签页、连接 host、注入并填充

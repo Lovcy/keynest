@@ -30,7 +30,8 @@ export const IPC_CHANNELS = {
   settingsForgetRecent: 'settings:forget-recent',
   sessionTouch: 'session:touch',
   extensionGetInfo: 'extension:get-info',
-  extensionReveal: 'extension:reveal'
+  extensionReveal: 'extension:reveal',
+  browserSaveReply: 'browser:save-reply'
 } as const
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]
@@ -39,7 +40,8 @@ export const IPC_EVENTS = {
   vaultLocked: 'vault:locked',
   vaultLockPending: 'vault:lock-pending',
   vaultSaveError: 'vault:save-error',
-  clipboardCleared: 'clipboard:cleared'
+  clipboardCleared: 'clipboard:cleared',
+  browserSaveRequest: 'browser:save-request'
 } as const
 
 export type IpcEvent = (typeof IPC_EVENTS)[keyof typeof IPC_EVENTS]

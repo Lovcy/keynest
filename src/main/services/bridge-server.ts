@@ -10,6 +10,7 @@ import {
 import { ERROR_MESSAGES } from '@shared/error-codes'
 import type { ErrorCode } from '@shared/error-codes'
 import { BridgeFrameDecoder, encodeBridgeFrame } from '@shared/bridge-protocol'
+import type { BridgeFrameResult } from '@shared/bridge-protocol'
 import type { BridgeInfo, BridgeResponse } from '@shared/types/bridge'
 
 export interface BridgeServerOptions {
@@ -17,7 +18,11 @@ export interface BridgeServerOptions {
   infoPath: string
   /** 可注入管道名，便于测试；默认 `\\.\pipe\keynest-<uuid>`。 */
   pipeName?: string
-  handle: (message: unknown) => BridgeResponse
+  /**
+   * 处理一条消息。写消息需要等待「主进程 → 界面 → 落盘 → 回执」的往返，
+   * 因此允许返回 Promise；同一连接上的帧按到达顺序串行处理。
+   */
+  handle: (message: unknown) => BridgeResponse | Promise<BridgeResponse>
 }
 
 function errorResponse(code: ErrorCode): BridgeResponse {
@@ -46,24 +51,46 @@ export class BridgeServer {
     return this.pipeName
   }
 
+  /** 按顺序处理一批帧；单帧处理失败不影响后续帧。 */
+  private async writeResults(socket: Socket, results: BridgeFrameResult[]): Promise<void> {
+    for (const result of results) {
+      if (!socket.writable) return
+
+      if (result.status === 'error') {
+        this.write(socket, errorResponse(result.code))
+        continue
+      }
+
+      let response: BridgeResponse
+      try {
+        response = await this.options.handle(result.message)
+      } catch {
+        response = errorResponse('E_INTERNAL')
+      }
+      if (!socket.writable) return
+      this.write(socket, response)
+    }
+  }
+
+  private write(socket: Socket, response: BridgeResponse): void {
+    try {
+      socket.write(Buffer.from(encodeBridgeFrame(response)))
+    } catch {
+      // 连接已不可写时忽略；错误由 close/error 事件处理。
+    }
+  }
+
   async start(): Promise<void> {
     const server = createServer((socket) => {
       this.sockets.add(socket)
       const decoder = new BridgeFrameDecoder()
+      // 同一连接上的帧串行处理：解码同步进行，写入按到达顺序排队，
+      // 避免异步响应（写消息）导致响应乱序。
+      let queue: Promise<void> = Promise.resolve()
 
       socket.on('data', (chunk: Buffer) => {
-        for (const result of decoder.push(chunk)) {
-          if (!socket.writable) return
-          if (result.status === 'error') {
-            socket.write(Buffer.from(encodeBridgeFrame(errorResponse(result.code))))
-            continue
-          }
-          try {
-            socket.write(Buffer.from(encodeBridgeFrame(this.options.handle(result.message))))
-          } catch {
-            socket.write(Buffer.from(encodeBridgeFrame(errorResponse('E_INTERNAL'))))
-          }
-        }
+        const results = decoder.push(chunk)
+        queue = queue.then(() => this.writeResults(socket, results)).catch(() => undefined)
       })
 
       socket.on('error', () => {

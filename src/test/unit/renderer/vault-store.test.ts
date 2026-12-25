@@ -499,3 +499,95 @@ describe('分类与标签 action', () => {
     })
   })
 })
+
+describe('applyBrowserSave', () => {
+  const base = {
+    name: '新站点',
+    type: 'website' as const,
+    username: 'new@example.test',
+    password: '001234',
+    url: 'https://new.test',
+    tagNames: [] as string[]
+  }
+
+  it('没有匹配凭据时新建并只递增一次 revision', () => {
+    const before = useVaultStore.getState().payload?.vault.revision
+    const outcome = useVaultStore.getState().applyBrowserSave(base)
+
+    expect(outcome.status).toBe('saved')
+    if (outcome.status !== 'saved') return
+    expect(outcome.result.outcome).toBe('created')
+
+    const state = useVaultStore.getState()
+    expect(state.payload?.vault.revision).toBe((before ?? 0) + 1)
+    const created = state.payload?.credentials.find(
+      (entry) => entry.id === outcome.result.credentialId
+    )
+    expect(created?.name).toBe('新站点')
+    // 与表单保存一致：网址按既有规则规范化（补全协议与末尾斜杠）。
+    expect(created?.url).toBe('https://new.test/')
+    expect(created?.items).toHaveLength(1)
+    expect(created?.items[0]?.username).toBe('new@example.test')
+    expect(created?.items[0]?.password).toBe('001234')
+    expect(created?.items[0]?.isDefault).toBe(true)
+  })
+
+  it('同站点不同用户名时并入既有凭据', () => {
+    useVaultStore
+      .getState()
+      .addCredential(credential({ id: 'c2', name: '站点', url: 'https://site.test' }))
+
+    const outcome = useVaultStore.getState().applyBrowserSave({
+      ...base,
+      name: '站点',
+      url: 'https://site.test',
+      username: 'second@example.test'
+    })
+
+    expect(outcome.status).toBe('saved')
+    if (outcome.status !== 'saved') return
+    expect(outcome.result.outcome).toBe('merged')
+    expect(outcome.result.credentialId).toBe('c2')
+
+    const merged = useVaultStore.getState().payload?.credentials.find((entry) => entry.id === 'c2')
+    expect(merged?.items).toHaveLength(1)
+    expect(merged?.items[0]?.username).toBe('second@example.test')
+  })
+
+  it('同站点同用户名时判定重复且不改变密码库', () => {
+    useVaultStore
+      .getState()
+      .addCredential(credential({ id: 'c2', name: '站点', url: 'https://site.test' }))
+    useVaultStore.getState().applyBrowserSave({
+      ...base,
+      name: '站点',
+      url: 'https://site.test',
+      username: 'same@example.test'
+    })
+
+    const before = JSON.stringify(useVaultStore.getState().payload)
+    const outcome = useVaultStore.getState().applyBrowserSave({
+      ...base,
+      name: '站点',
+      url: 'https://site.test',
+      username: 'same@example.test'
+    })
+
+    expect(outcome.status).toBe('duplicate')
+    expect(JSON.stringify(useVaultStore.getState().payload)).toBe(before)
+  })
+
+  it('复用既有标签且不新建同名标签', () => {
+    useVaultStore.getState().applyBrowserSave({ ...base, tagNames: ['  内部  ', '内部'] })
+
+    const state = useVaultStore.getState()
+    expect(state.payload?.tags.filter((tag) => tag.name === '内部')).toHaveLength(1)
+    const created = state.payload?.credentials.find((entry) => entry.name === '新站点')
+    expect(created?.tagIds).toEqual(['tag-1'])
+  })
+
+  it('密码库未解锁时返回 locked', () => {
+    useVaultStore.getState().clear()
+    expect(useVaultStore.getState().applyBrowserSave(base)).toEqual({ status: 'locked' })
+  })
+})

@@ -23,6 +23,7 @@ describe('preload 窄接口', () => {
     expect(Object.keys(workbenchApi).sort()).toEqual([
       'app',
       'backup',
+      'browser',
       'clipboard',
       'dialog',
       'events',
@@ -151,5 +152,38 @@ describe('preload 窄接口', () => {
 
     unsubscribe()
     expect(mocks.removeListener).toHaveBeenCalledWith('vault:locked', wrapped)
+  })
+
+  it('浏览器保存回执透传到固定 IPC 通道', async () => {
+    const reply = {
+      correlationId: 'corr-1',
+      result: { outcome: 'created' as const, credentialId: 'c1' }
+    }
+    await workbenchApi.browser.saveReply(reply)
+    expect(mocks.invoke).toHaveBeenCalledWith('browser:save-reply', reply)
+  })
+
+  it('浏览器保存请求事件可订阅并可取消订阅', () => {
+    const listener = vi.fn()
+    const unsubscribe = workbenchApi.events.onBrowserSaveRequest(listener)
+
+    expect(mocks.on).toHaveBeenCalledWith('browser:save-request', expect.any(Function))
+    const wrapped = mocks.on.mock.calls[0][1] as (event: unknown, payload: unknown) => void
+    const request = {
+      correlationId: 'corr-1',
+      payload: {
+        name: '站点',
+        type: 'website',
+        username: 'u',
+        password: 'p',
+        url: '',
+        tagNames: []
+      }
+    }
+    wrapped({}, request)
+    expect(listener).toHaveBeenCalledWith(request)
+
+    unsubscribe()
+    expect(mocks.removeListener).toHaveBeenCalledWith('browser:save-request', wrapped)
   })
 })

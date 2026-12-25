@@ -65,7 +65,8 @@ describe('startPopup', () => {
       root,
       client,
       resolveTarget: async () => null,
-      injectAndFill: async () => ({ ok: true })
+      injectAndFill: async () => ({ ok: true }),
+      captureLoginFields: async () => null
     })
 
     await vi.waitFor(() => {
@@ -85,7 +86,8 @@ describe('startPopup', () => {
       root,
       client,
       resolveTarget: async () => TARGET,
-      injectAndFill: async () => ({ ok: true })
+      injectAndFill: async () => ({ ok: true }),
+      captureLoginFields: async () => null
     })
 
     await vi.waitFor(() => {
@@ -101,7 +103,8 @@ describe('startPopup', () => {
       root,
       client,
       resolveTarget: async () => TARGET,
-      injectAndFill: async () => ({ ok: true })
+      injectAndFill: async () => ({ ok: true }),
+      captureLoginFields: async () => null
     })
 
     await vi.waitFor(() => {
@@ -124,7 +127,13 @@ describe('startPopup', () => {
     )
     const injectAndFill = vi.fn(async (): Promise<FillOutcome> => ({ ok: true }))
 
-    startPopup({ root, client, resolveTarget: async () => TARGET, injectAndFill })
+    startPopup({
+      root,
+      client,
+      resolveTarget: async () => TARGET,
+      injectAndFill,
+      captureLoginFields: async () => null
+    })
 
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="match-button"]')).not.toBeNull()
@@ -154,7 +163,8 @@ describe('startPopup', () => {
       root,
       client,
       resolveTarget: async () => TARGET,
-      injectAndFill: async () => ({ ok: false, reason: 'NO_PASSWORD_FIELD' })
+      injectAndFill: async () => ({ ok: false, reason: 'NO_PASSWORD_FIELD' }),
+      captureLoginFields: async () => null
     })
 
     await vi.waitFor(() => {
@@ -170,5 +180,192 @@ describe('startPopup', () => {
     expect(root.querySelector('[data-testid="result-failure"]')?.textContent).toBe(
       '当前页面找不到密码输入框'
     )
+  })
+})
+
+describe('保存到钥匣', () => {
+  function saveClient(handler: (type: BridgeRequestType, payload: unknown) => Result<unknown>) {
+    return recordingClient((type, payload) => {
+      if (type === 'GET_MATCHES') return { ok: true, data: { matches: [MATCH] } }
+      return handler(type, payload)
+    })
+  }
+
+  it('点击保存入口时捕获登录字段并请求标签列表', async () => {
+    const root = setupRoot()
+    const client = saveClient(() => ({ ok: true, data: { tags: [{ id: 't1', name: '工作' }] } }))
+    const captureLoginFields = vi.fn(async () => ({
+      username: 'alice',
+      password: 's3cret'
+    }))
+
+    startPopup({
+      root,
+      client,
+      resolveTarget: async () => TARGET,
+      injectAndFill: async () => ({ ok: true }),
+      captureLoginFields
+    })
+
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="open-save-form"]')).not.toBeNull()
+    })
+    click(root, 'open-save-form')
+
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="save-form"]')).not.toBeNull()
+    })
+
+    expect(captureLoginFields).toHaveBeenCalledWith(TARGET)
+    expect(client.calls.map((call) => call.type)).toEqual(['GET_MATCHES', 'GET_TAGS'])
+
+    expect((root.querySelector('[data-testid="save-username"]') as HTMLInputElement).value).toBe(
+      'alice'
+    )
+    expect((root.querySelector('[data-testid="save-password"]') as HTMLInputElement).value).toBe(
+      's3cret'
+    )
+    expect((root.querySelector('[data-testid="save-url"]') as HTMLInputElement).value).toBe(
+      'https://example.com'
+    )
+  })
+
+  it('页面没有登录表单时表单留空且仍打开', async () => {
+    const root = setupRoot()
+    const client = saveClient(() => ({ ok: true, data: { tags: [] } }))
+
+    startPopup({
+      root,
+      client,
+      resolveTarget: async () => TARGET,
+      injectAndFill: async () => ({ ok: true }),
+      captureLoginFields: async () => null
+    })
+
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="open-save-form"]')).not.toBeNull()
+    })
+    click(root, 'open-save-form')
+
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="save-form"]')).not.toBeNull()
+    })
+    expect((root.querySelector('[data-testid="save-username"]') as HTMLInputElement).value).toBe('')
+  })
+
+  it('提交后请求 SAVE_CREDENTIAL 并显示成功', async () => {
+    const root = setupRoot()
+    const client = saveClient((type) => {
+      if (type === 'GET_TAGS') return { ok: true, data: { tags: [] } }
+      if (type === 'SAVE_CREDENTIAL') {
+        return { ok: true, data: { outcome: 'created', credentialId: 'c9' } }
+      }
+      return { ok: false, error: { code: 'E_INTERNAL', message: '' } }
+    })
+
+    startPopup({
+      root,
+      client,
+      resolveTarget: async () => TARGET,
+      injectAndFill: async () => ({ ok: true }),
+      captureLoginFields: async () => null
+    })
+
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="open-save-form"]')).not.toBeNull()
+    })
+    click(root, 'open-save-form')
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="save-form"]')).not.toBeNull()
+    })
+
+    ;(root.querySelector('[data-testid="save-name"]') as HTMLInputElement).value = '新站点'
+    ;(root.querySelector('[data-testid="save-username"]') as HTMLInputElement).value = 'bob'
+    ;(root.querySelector('[data-testid="save-password"]') as HTMLInputElement).value = '001234'
+    ;(root.querySelector('[data-testid="save-tags"]') as HTMLInputElement).value = '工作'
+
+    const form = root.querySelector('form')
+    if (form === null) throw new Error('找不到保存表单')
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="result-success"]')).not.toBeNull()
+    })
+
+    const saveCall = client.calls.find((call) => call.type === 'SAVE_CREDENTIAL')
+    expect(saveCall?.payload).toEqual({
+      name: '新站点',
+      type: 'website',
+      username: 'bob',
+      password: '001234',
+      url: 'https://example.com',
+      tagNames: ['工作']
+    })
+    expect(root.querySelector('[data-testid="result-success"]')?.textContent).toBe('已保存到钥匣')
+  })
+
+  it('同名冲突时显示固定文案', async () => {
+    const root = setupRoot()
+    const client = saveClient((type) => {
+      if (type === 'GET_TAGS') return { ok: true, data: { tags: [] } }
+      return {
+        ok: false,
+        error: { code: 'E_ACCOUNT_EXISTS', message: '该站点下已存在相同用户名的账号' }
+      }
+    })
+
+    startPopup({
+      root,
+      client,
+      resolveTarget: async () => TARGET,
+      injectAndFill: async () => ({ ok: true }),
+      captureLoginFields: async () => null
+    })
+
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="open-save-form"]')).not.toBeNull()
+    })
+    click(root, 'open-save-form')
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="save-form"]')).not.toBeNull()
+    })
+
+    ;(root.querySelector('[data-testid="save-name"]') as HTMLInputElement).value = '新站点'
+    ;(root.querySelector('[data-testid="save-username"]') as HTMLInputElement).value = 'bob'
+
+    const form = root.querySelector('form')
+    if (form === null) throw new Error('找不到保存表单')
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="error"]')?.textContent).toBe(
+        '该站点下已存在相同用户名的账号'
+      )
+    })
+  })
+
+  it('取消保存回到匹配列表', async () => {
+    const root = setupRoot()
+    const client = saveClient(() => ({ ok: true, data: { tags: [] } }))
+
+    startPopup({
+      root,
+      client,
+      resolveTarget: async () => TARGET,
+      injectAndFill: async () => ({ ok: true }),
+      captureLoginFields: async () => null
+    })
+
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="open-save-form"]')).not.toBeNull()
+    })
+    click(root, 'open-save-form')
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="save-form"]')).not.toBeNull()
+    })
+
+    click(root, 'save-cancel')
+
+    expect(root.querySelector('[data-testid="match-list"]')).not.toBeNull()
   })
 })

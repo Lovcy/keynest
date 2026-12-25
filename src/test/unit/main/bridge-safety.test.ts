@@ -13,6 +13,7 @@ function stripComments(source: string): string {
 
 const BRIDGE_SOURCES = [
   'src/main/services/browser-bridge.ts',
+  'src/main/services/browser-save-bridge.ts',
   'src/main/services/bridge-server.ts',
   'src/main/services/native-manifest.ts',
   'src/main/native-host/index.ts',
@@ -65,6 +66,19 @@ describe('浏览器桥接安全边界', () => {
           `${path} 不应把 ${field} 写进日志`
         ).toBe(false)
       }
+    }
+  })
+
+  it('保存委派不把提交内容写入日志或文件', () => {
+    for (const path of [
+      'src/main/services/browser-save-bridge.ts',
+      'src/main/services/browser-bridge.ts'
+    ]) {
+      const source = stripComments(readSource(path))
+      expect(source, `${path} 不应写日志`).not.toMatch(
+        /logger|logEvent|console\.(log|info|warn|error)/
+      )
+      expect(source, `${path} 不应落盘`).not.toMatch(/writeFile|appendFile|createWriteStream/)
     }
   })
 

@@ -1,7 +1,8 @@
 import type { FillDataResult } from '@shared/types/bridge'
-import { FILL_MESSAGE_TYPE } from './lib/content-script'
-import type { FillReply } from './lib/content-script'
+import { FILL_MESSAGE_TYPE, READ_LOGIN_FIELDS_MESSAGE_TYPE } from './lib/content-script'
+import type { FillReply, LoginFieldsReply } from './lib/content-script'
 import { createBridgeClient } from './lib/bridge-client'
+import type { LoginFields } from './lib/fill-fields'
 import { startPopup } from './lib/popup-controller'
 import type { FillOutcome, PopupTarget } from './lib/popup-controller'
 import { originOf, pickTargetTab } from './lib/tab-target'
@@ -40,8 +41,22 @@ async function injectAndFill(target: PopupTarget, values: FillDataResult): Promi
   }
 }
 
+async function captureLoginFields(target: PopupTarget): Promise<LoginFields | null> {
+  try {
+    await chrome.scripting.executeScript({ target: { tabId: target.tabId }, files: ['content.js'] })
+    const reply = (await chrome.tabs.sendMessage(target.tabId, {
+      type: READ_LOGIN_FIELDS_MESSAGE_TYPE
+    })) as LoginFieldsReply | undefined
+
+    if (reply?.ok !== true) return null
+    return { username: reply.username ?? '', password: reply.password ?? '' }
+  } catch {
+    return null
+  }
+}
+
 window.addEventListener('unload', () => {
   client.dispose()
 })
 
-startPopup({ root, client, resolveTarget, injectAndFill })
+startPopup({ root, client, resolveTarget, injectAndFill, captureLoginFields })

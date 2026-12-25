@@ -2,6 +2,7 @@ import type { ErrorCode } from '../error-codes'
 import type { MigrationMeta } from '../migrations'
 import type { PasswordGeneratorOptions } from '../password-generator'
 import type { BackupInfo, BackupPathInput, BackupRestoreResult, BackupVerifyResult } from './backup'
+import type { BrowserSaveReply, BrowserSaveRequest } from './bridge'
 import type { Result } from './common'
 import type { AppSettings } from './settings'
 import type { AutoLockMinutes, VaultMeta, VaultPayload } from './vault'
@@ -179,6 +180,8 @@ export interface ExtensionInfo {
   extensionDir: string
   available: boolean
   extensionId: string
+  /** 扩展 manifest 中的版本；清单缺失或无法解析时为 null。 */
+  version: string | null
   hostRegistered: ExtensionHostRegistration
 }
 
@@ -239,10 +242,15 @@ export interface WorkbenchApi {
     getInfo(): Promise<Result<ExtensionInfo>>
     reveal(): Promise<Result<void>>
   }
+  browser: {
+    /** 界面回执一次浏览器保存请求。 */
+    saveReply(reply: BrowserSaveReply): Promise<Result<void>>
+  }
   events: {
     onLocked(listener: (event: LockedEvent) => void): () => void
     onLockPending(listener: (event: LockPendingEvent) => void): () => void
     onSaveError(listener: (event: SaveErrorEvent) => void): () => void
     onClipboardCleared(listener: (event: ClipboardClearedEvent) => void): () => void
+    onBrowserSaveRequest(listener: (request: BrowserSaveRequest) => void): () => void
   }
 }

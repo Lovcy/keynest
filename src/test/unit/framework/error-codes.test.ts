@@ -42,4 +42,12 @@ describe('错误码契约', () => {
     }
     expect(ERROR_MESSAGES.E_APP_NOT_RUNNING).toBe('应用未运行，请先打开钥匣')
   })
+
+  it('包含浏览器保存错误码', () => {
+    for (const code of ['E_ACCOUNT_EXISTS', 'E_APP_BUSY']) {
+      expect(ERROR_CODES).toContain(code)
+    }
+    expect(ERROR_MESSAGES.E_ACCOUNT_EXISTS).toBe('该站点下已存在相同用户名的账号')
+    expect(ERROR_MESSAGES.E_APP_BUSY).toBe('应用正忙，请稍后重试')
+  })
 })

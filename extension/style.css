@@ -89,3 +89,57 @@ button {
 [data-testid='error'] {
   color: #cf1322;
 }
+
+[data-testid='open-save-form'] {
+  margin-top: 8px;
+  width: 100%;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #1677ff;
+  background: transparent;
+  color: #1677ff;
+}
+
+[data-testid='save-form'] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+[data-testid='save-field'] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+[data-testid='save-field'] span {
+  font-size: 12px;
+  color: #8c8c8c;
+}
+
+[data-testid='save-field'] input,
+[data-testid='save-type'] {
+  padding: 4px 6px;
+  border: 1px solid #d9d9d9;
+  border-radius: 4px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+}
+
+[data-testid='save-submit'] {
+  margin-top: 4px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 6px;
+  background: #1677ff;
+  color: #fff;
+}
+
+[data-testid='save-cancel'] {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #d9d9d9;
+  background: transparent;
+  color: inherit;
+}

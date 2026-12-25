@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { SAVE_DEBOUNCE_MS } from '@shared/constants'
+import { planBrowserSave } from '@shared/browser-save'
 import { normalizeDefaultItems } from '@shared/credentials'
 import type { ErrorCode } from '@shared/error-codes'
 import { pruneUnusedImages } from '@shared/payload-integrity'
@@ -14,6 +15,7 @@ import {
   normalizeTaxonomyName,
   sanitizeTaxonomyName
 } from '@shared/taxonomy'
+import type { SaveCredentialPayload, SaveCredentialResult } from '@shared/types/bridge'
 import type { Category, Credential, ImageAsset, Tag, VaultPayload } from '@shared/types/vault'
 import { TRASH_LIMIT } from '@shared/types/vault'
 
@@ -27,6 +29,13 @@ export interface CredentialSaveOptions {
   newTagNames?: string[]
 }
 
+/** 浏览器保存的应用结果；`failed` 时具体错误码取 store 的 saveError。 */
+export type BrowserSaveOutcome =
+  | { status: 'saved'; result: SaveCredentialResult }
+  | { status: 'duplicate' }
+  | { status: 'locked' }
+  | { status: 'failed' }
+
 interface VaultState {
   payload: VaultPayload | null
   dirty: boolean
@@ -36,6 +45,7 @@ interface VaultState {
   updatePayload: (updater: (payload: VaultPayload) => VaultPayload) => void
   addCredential: (credential: Credential, options?: CredentialSaveOptions) => boolean
   updateCredential: (credential: Credential, options?: CredentialSaveOptions) => boolean
+  applyBrowserSave: (input: SaveCredentialPayload) => BrowserSaveOutcome
   restoreItemPassword: (credentialId: string, itemId: string, entryId: string) => boolean
   deleteCredential: (credentialId: string) => boolean
   restoreTrashEntry: (entryId: string) => boolean
@@ -235,6 +245,31 @@ export const useVaultStore = create<VaultState>((set, get) => ({
     next = withImageAsset(next, options.imageAsset)
     get().updatePayload(() => pruneUnusedImages(next))
     return true
+  },
+  applyBrowserSave: (input) => {
+    const payload = get().payload
+    if (!payload) return { status: 'locked' }
+
+    const plan = planBrowserSave(payload, input, {
+      newId: () => crypto.randomUUID(),
+      now: () => nowIso()
+    })
+
+    if (plan.status === 'duplicate' || plan.credential === null) {
+      return { status: 'duplicate' }
+    }
+
+    const options: CredentialSaveOptions = { newTagNames: plan.tagNames }
+    const applied =
+      plan.status === 'created'
+        ? get().addCredential(plan.credential, options)
+        : get().updateCredential(plan.credential, options)
+
+    if (!applied) return { status: 'failed' }
+    return {
+      status: 'saved',
+      result: { outcome: plan.status, credentialId: plan.credentialId }
+    }
   },
   restoreItemPassword: (credentialId, itemId, entryId) => {
     const payload = get().payload

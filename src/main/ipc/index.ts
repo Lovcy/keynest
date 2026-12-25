@@ -7,6 +7,7 @@ import { ERROR_MESSAGES } from '@shared/error-codes'
 import type { ErrorCode } from '@shared/error-codes'
 import { IPC_CHANNELS, IPC_EVENTS } from '@shared/ipc-channels'
 import type { IpcChannel } from '@shared/ipc-channels'
+import { browserSaveReplySchema } from '@shared/schemas/bridge'
 import { pickNewVaultPathInputSchema } from '@shared/schemas/vault'
 import type { Result } from '@shared/types/common'
 import type { AppBootstrap, ExtensionInfo, PathSelection } from '@shared/types/ipc'
@@ -16,6 +17,7 @@ import { createVaultHandlers, parseInput } from './handlers'
 import { createSettingsHandlers } from './settings-handlers'
 import { createTransferHandlers } from './transfer-handlers'
 import type { ClipboardService } from '../services/clipboard'
+import type { BrowserSaveBridge } from '../services/browser-save-bridge'
 import type { AutoBackupScheduler } from '../services/auto-backup'
 import { VaultError } from '../services/errors'
 import {
@@ -77,6 +79,8 @@ export function registerIpcHandlers(deps: {
   shell: ShellOpener
   settings: SettingsService
   autoBackup?: AutoBackupScheduler
+  /** 浏览器保存委派；未注入时界面回执被丢弃。 */
+  browserSave?: BrowserSaveBridge
 }): void {
   const autoBackup = deps.autoBackup
   const handlers = createVaultHandlers(deps.session, {
@@ -108,6 +112,7 @@ export function registerIpcHandlers(deps: {
 
   deps.session.events.on(SESSION_EVENTS.locked, async ({ reason }) => {
     autoBackup?.cancel()
+    deps.browserSave?.failAll('E_LOCKED')
     try {
       await deps.clipboard.clearIfOwned()
     } finally {
@@ -247,6 +252,11 @@ export function registerIpcHandlers(deps: {
   handle(IPC_CHANNELS.backupCreate, () => backupHandlers.create())
   handle(IPC_CHANNELS.backupVerify, (input) => backupHandlers.verify(input))
   handle(IPC_CHANNELS.backupRestore, (input) => backupHandlers.restore(input))
+  handle<unknown, void>(IPC_CHANNELS.browserSaveReply, (input) => {
+    const parsed = browserSaveReplySchema.safeParse(input)
+    if (!parsed.success) throw new VaultError('E_INVALID_INPUT')
+    deps.browserSave?.reply(parsed.data)
+  })
 }
 
 function exportDateStamp(): string {
