@@ -28,7 +28,9 @@ export const IPC_CHANNELS = {
   settingsGet: 'settings:get',
   settingsUpdate: 'settings:update',
   settingsForgetRecent: 'settings:forget-recent',
-  sessionTouch: 'session:touch'
+  sessionTouch: 'session:touch',
+  extensionGetInfo: 'extension:get-info',
+  extensionReveal: 'extension:reveal'
 } as const
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

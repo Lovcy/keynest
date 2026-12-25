@@ -1,5 +1,6 @@
 import type { IpcMainInvokeEvent } from 'electron'
-import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { existsSync } from 'node:fs'
 import { extname } from 'node:path'
 import { EXTERNAL_IMPORT_EXTENSION } from '@shared/constants'
 import { ERROR_MESSAGES } from '@shared/error-codes'
@@ -8,7 +9,7 @@ import { IPC_CHANNELS, IPC_EVENTS } from '@shared/ipc-channels'
 import type { IpcChannel } from '@shared/ipc-channels'
 import { pickNewVaultPathInputSchema } from '@shared/schemas/vault'
 import type { Result } from '@shared/types/common'
-import type { AppBootstrap, PathSelection } from '@shared/types/ipc'
+import type { AppBootstrap, ExtensionInfo, PathSelection } from '@shared/types/ipc'
 import { createActionHandlers, type ShellOpener } from './actions'
 import { createBackupHandlers } from './backup-handlers'
 import { createVaultHandlers, parseInput } from './handlers'
@@ -17,6 +18,12 @@ import { createTransferHandlers } from './transfer-handlers'
 import type { ClipboardService } from '../services/clipboard'
 import type { AutoBackupScheduler } from '../services/auto-backup'
 import { VaultError } from '../services/errors'
+import {
+  buildExtensionInfo,
+  extensionManifestPath,
+  resolveExtensionDir
+} from '../services/extension-distribution'
+import { readNativeManifestRegistration } from '../services/native-manifest'
 import { grantVaultPath, isVaultFilePath, suggestVaultPath } from '../services/paths'
 import { SESSION_EVENTS } from '../services/session'
 import type { SessionService } from '../services/session'
@@ -88,6 +95,12 @@ export function registerIpcHandlers(deps: {
     appVersion: app.getVersion()
   })
   const backupHandlers = createBackupHandlers({ session: deps.session })
+  const currentExtensionDir = (): string =>
+    resolveExtensionDir({
+      isPackaged: app.isPackaged,
+      resourcesPath: process.resourcesPath,
+      appPath: app.getAppPath()
+    })
 
   deps.clipboard.setClearedListener((event) => {
     broadcast(IPC_EVENTS.clipboardCleared, event)
@@ -204,6 +217,18 @@ export function registerIpcHandlers(deps: {
     await deps.clipboard.clearIfOwned()
   })
   handle(IPC_CHANNELS.sessionTouch, () => handlers.touch())
+  handle<unknown, ExtensionInfo>(IPC_CHANNELS.extensionGetInfo, async () => {
+    const extensionDir = currentExtensionDir()
+    const manifestExists = existsSync(extensionManifestPath(extensionDir))
+    const hostRegistered = await readNativeManifestRegistration()
+    return buildExtensionInfo({ extensionDir, manifestExists, hostRegistered })
+  })
+  handle<unknown, void>(IPC_CHANNELS.extensionReveal, () => {
+    // 不接受渲染进程传入的路径，只定位随应用分发的扩展目录。
+    const manifestPath = extensionManifestPath(currentExtensionDir())
+    if (!existsSync(manifestPath)) throw new VaultError('E_INVALID_INPUT')
+    shell.showItemInFolder(manifestPath)
+  })
   handle(IPC_CHANNELS.clipboardCopy, (input) => actions.copy(input))
   handle(IPC_CHANNELS.clipboardClear, () => actions.clear())
   handle(IPC_CHANNELS.passwordGenerate, (input) => actions.generate(input))

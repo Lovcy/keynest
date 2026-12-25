@@ -4,19 +4,14 @@
 
 ## 1. 安装
 
-扩展以「已解压的扩展程序」方式加载，不发布商店。
+扩展随安装包与便携版分发，位于 `<安装目录>/resources/extension`，以「已解压的扩展程序」方式加载，不发布商店。
 
-1. 构建扩展：
-
-   ```powershell
-   npm run build:extension
-   ```
-
-   产物在 `dist-extension/`。
-
-2. 启动钥匣桌面应用并解锁密码库。应用启动时会自动注册 Native Messaging host（写入 `HKCU` 下 Chrome 与 Edge 的 `NativeMessagingHosts\com.keynest.app.bridge`）。
-3. Chrome 打开 `chrome://extensions`（Edge 打开 `edge://extensions`），开启「开发者模式」，点击「加载已解压的扩展程序」，选择 `dist-extension/` 目录。
+1. 安装钥匣并启动，解锁密码库。应用启动时会自动注册 Native Messaging host（写入 `HKCU` 下 Chrome 与 Edge 的 `NativeMessagingHosts\com.keynest.app.bridge`）。
+2. 在「设置 → 浏览器扩展」卡片查看扩展目录与可用状态，点击「打开扩展目录」可直接在资源管理器中定位。
+3. Chrome 打开 `chrome://extensions`（Edge 打开 `edge://extensions`），开启「开发者模式」，点击「加载已解压的扩展程序」，选择 `<安装目录>/resources/extension` 目录。
 4. 扩展 ID 固定为 `mielldfebdgoddhhejpplibmmkooaink`，由 `extension/public/manifest.json` 的 `key` 字段推导。ID 必须与 `src/shared/constants.ts` 的 `BRIDGE_EXTENSION_ID` 一致，否则 host 会拒绝连接。host 的 `allowed_origins` 写作 `chrome-extension://<扩展 ID>/*`：Chrome 把该字段当 match pattern 解析，必须带路径段。
+
+源码开发时，`npm run build:extension` 会把扩展构建到仓库根 `dist-extension/`；`npm run dist` 与 `npm run dist:portable` 会先构建扩展再打包，安装包因此始终携带最新扩展。
 
 ## 2. 权限
 
@@ -58,8 +53,8 @@
 ## 5. 已知限制
 
 - **跨域 iframe 内的登录表单不支持填充**。content script 只在顶层文档注入，popup 会显示固定提示。
-- **没有扩展图标**，沿用浏览器默认图标。发布阶段（阶段 8）补齐。
-- **不发布 Chrome Web Store / Edge Add-ons**，只提供 unpacked 目录。
+- 扩展图标使用项目 logo，`extension/public/icons/` 提供 16 / 32 / 48 / 128 四种尺寸；`manifest.json` 的 `icons` 与 `action.default_icon` 指向这些文件。
+- **不发布 Chrome Web Store / Edge Add-ons**，只随安装包提供 unpacked 目录；Chrome 可能提示「请停用以开发者模式运行的扩展程序」。
 - **不做「从浏览器保存到密码库」**，写操作留到后续阶段。
 - 每次打开 popup 都会重新连接 host 并重新查询，不复用上一次结果。
 
@@ -67,6 +62,7 @@
 
 ```powershell
 npm run build:extension          # 构建扩展到 dist-extension/
+npm run dist                     # 先构建扩展，再打包安装包与便携版
 npm run typecheck                # 含 tsconfig.extension.json
 node scripts/extension-id.mjs    # 从 manifest 的 key 推导扩展 ID
 ```
@@ -81,6 +77,7 @@ node scripts/extension-id.mjs    # 从 manifest 的 key 推导扩展 ID
 ```text
 extension/
   public/manifest.json      扩展清单（含固定 key）
+  public/icons/             扩展图标（16 / 32 / 48 / 128）
   popup.html                popup 页面
   popup.ts                  popup 入口：解析标签页、连接 host、注入并填充
   content.ts                content script 入口

@@ -9,6 +9,10 @@
 - 统一暖色设计系统，重构工作台布局与凭据卡片。
 - 完善筛选计数、收藏反馈与凭据详情页。
 - 开源仓库合规化：补充 README、LICENSE、SECURITY、CHANGELOG、CI 与依赖更新配置；清理历史中的内部文档与个人信息。
+- 浏览器扩展随安装包与便携版分发到 `resources/extension`，`npm run dist` 会先构建扩展再打包。
+- 扩展图标改用钥匣 logo，`extension/public/icons/` 提供 16 / 32 / 48 / 128 四种尺寸，`manifest.json` 的 `icons` 与 `action.default_icon` 指向这些文件。
+- 设置页新增「浏览器扩展」安装引导：扩展目录、打开目录、Chrome/Edge 安装步骤与桥接注册状态。
+- 新增 `extension:get-info` 与 `extension:reveal` IPC，均不接收渲染进程构造的路径。
 
 ## [0.2.0] - 2026-12-19
 

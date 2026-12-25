@@ -35,4 +35,9 @@ describe('IPC 契约', () => {
     expect(IPC_CHANNELS.backupVerify).toBe('backup:verify')
     expect(IPC_CHANNELS.backupRestore).toBe('backup:restore')
   })
+
+  it('包含扩展分发通道', () => {
+    expect(IPC_CHANNELS.extensionGetInfo).toBe('extension:get-info')
+    expect(IPC_CHANNELS.extensionReveal).toBe('extension:reveal')
+  })
 })

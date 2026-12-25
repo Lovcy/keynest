@@ -99,3 +99,40 @@ export async function unregisterNativeManifest(deps: NativeManifestDeps = {}): P
     await run('reg', ['delete', key, '/f']).catch(() => undefined)
   }
 }
+
+export interface NativeManifestRegistration {
+  chrome: boolean
+  edge: boolean
+}
+
+export interface RegistrationQueryDeps {
+  run?: (file: string, args: string[]) => Promise<unknown>
+  platform?: NodeJS.Platform
+}
+
+/**
+ * 读取 Chrome 与 Edge 的 Native Messaging host 注册状态。
+ *
+ * 查询失败按未注册处理：manifest 文件可能存在，但注册表项可能缺失或指向旧安装位置。
+ */
+export async function readNativeManifestRegistration(
+  deps: RegistrationQueryDeps = {}
+): Promise<NativeManifestRegistration> {
+  if ((deps.platform ?? process.platform) !== 'win32') {
+    return { chrome: false, edge: false }
+  }
+
+  const run =
+    deps.run ?? ((file: string, args: string[]) => execFileAsync(file, args, { timeout: 3_000 }))
+  const check = async (key: string): Promise<boolean> => {
+    try {
+      await run('reg', ['query', key, '/ve'])
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  const [chrome, edge] = await Promise.all(NATIVE_MESSAGING_REGISTRY_KEYS.map(check))
+  return { chrome, edge }
+}

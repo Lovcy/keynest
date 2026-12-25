@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { BRIDGE_ALLOWED_ORIGINS, BRIDGE_EXTENSION_ID } from '@shared/constants'
@@ -15,7 +15,8 @@ interface ExtensionManifest {
   host_permissions?: unknown
   content_scripts?: unknown
   externally_connectable?: unknown
-  action?: { default_popup?: string }
+  icons?: Record<string, string>
+  action?: { default_popup?: string; default_icon?: Record<string, string> }
 }
 
 function readManifest(): ExtensionManifest {
@@ -54,6 +55,22 @@ describe('扩展 manifest 契约', () => {
 
   it('popup 指向 popup.html', () => {
     expect(readManifest().action?.default_popup).toBe('popup.html')
+  })
+
+  it('声明 16/32/48/128 图标且文件存在', () => {
+    const icons = readManifest().icons ?? {}
+
+    expect(Object.keys(icons).sort()).toEqual(['128', '16', '32', '48'])
+    for (const path of Object.values(icons)) {
+      expect(existsSync(resolve('extension/public', path))).toBe(true)
+    }
+  })
+
+  it('工具栏图标指向 16 与 32 图标', () => {
+    expect(readManifest().action?.default_icon).toEqual({
+      '16': 'icons/icon-16.png',
+      '32': 'icons/icon-32.png'
+    })
   })
 
   it('固定 key 推导出的扩展 ID 与白名单一致', () => {

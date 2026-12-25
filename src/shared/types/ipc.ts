@@ -169,6 +169,19 @@ export interface ClipboardClearedEvent {
   cleared: boolean
 }
 
+export interface ExtensionHostRegistration {
+  chrome: boolean
+  edge: boolean
+}
+
+/** 随应用分发的扩展信息；不含任何凭据内容。 */
+export interface ExtensionInfo {
+  extensionDir: string
+  available: boolean
+  extensionId: string
+  hostRegistered: ExtensionHostRegistration
+}
+
 /**
  * preload 通过 contextBridge 暴露的唯一 API 面。
  * 渲染进程不得直接访问 ipcRenderer、Node 或文件系统。
@@ -221,6 +234,10 @@ export interface WorkbenchApi {
   }
   session: {
     touch(): Promise<Result<void>>
+  }
+  extension: {
+    getInfo(): Promise<Result<ExtensionInfo>>
+    reveal(): Promise<Result<void>>
   }
   events: {
     onLocked(listener: (event: LockedEvent) => void): () => void

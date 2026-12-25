@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_APP_SETTINGS } from '@shared/constants'
 import type { Result } from '@shared/types/common'
 import type { SaveVaultResult, SettingsResult, WorkbenchApi } from '@shared/types/ipc'
-import type { SaveVaultInput } from '@shared/types/ipc'
+import type { ExtensionInfo, SaveVaultInput } from '@shared/types/ipc'
 import type { AppSettings } from '@shared/types/settings'
 import type { VaultPayload } from '@shared/types/vault'
 import { VaultShell } from '../../../renderer/src/components/layout/VaultShell'
@@ -58,6 +58,19 @@ function installApi(overrides: Record<string, unknown> = {}) {
         }
       })),
       ...((overrides.settings as object) ?? {})
+    },
+    extension: {
+      getInfo: vi.fn(async (): Promise<Result<ExtensionInfo>> => ({
+        ok: true as const,
+        data: {
+          extensionDir: 'C:/repo/dist-extension',
+          available: true,
+          extensionId: 'mielldfebdgoddhhejpplibmmkooaink',
+          hostRegistered: { chrome: true, edge: false }
+        }
+      })),
+      reveal: vi.fn(async (): Promise<Result<void>> => ({ ok: true as const, data: undefined })),
+      ...((overrides.extension as object) ?? {})
     }
   }
   Object.defineProperty(window, 'workbench', {
@@ -310,5 +323,14 @@ describe('SettingsPage', () => {
     const expectedExport = new Date(lastExportedAt).toLocaleString('zh-CN', { hour12: false })
     expect(screen.getByText(expectedUpdate)).toBeInTheDocument()
     expect(screen.getByText(expectedExport)).toBeInTheDocument()
+  })
+
+  it('展示浏览器扩展安装引导与扩展目录', async () => {
+    const api = installApi()
+    renderSettings()
+
+    expect(await screen.findByText('浏览器扩展')).toBeInTheDocument()
+    expect(await screen.findByText('C:/repo/dist-extension')).toBeInTheDocument()
+    expect(api.extension.getInfo).toHaveBeenCalled()
   })
 })

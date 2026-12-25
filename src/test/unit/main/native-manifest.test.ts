@@ -8,6 +8,7 @@ import {
   buildNativeManifest,
   manifestFilePath,
   NATIVE_MESSAGING_REGISTRY_KEYS,
+  readNativeManifestRegistration,
   registerNativeManifest,
   unregisterNativeManifest,
   validateAllowedOrigins,
@@ -167,5 +168,48 @@ describe('注册表注册与卸载', () => {
 
     await expect(unregisterNativeManifest({ run, platform: 'win32' })).resolves.toBeUndefined()
     expect(run).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('readNativeManifestRegistration', () => {
+  it('两个注册表项都存在时返回均已注册', async () => {
+    const run = vi.fn(async () => undefined)
+
+    await expect(readNativeManifestRegistration({ run, platform: 'win32' })).resolves.toEqual({
+      chrome: true,
+      edge: true
+    })
+    expect(run).toHaveBeenNthCalledWith(1, 'reg', [
+      'query',
+      NATIVE_MESSAGING_REGISTRY_KEYS[0],
+      '/ve'
+    ])
+    expect(run).toHaveBeenNthCalledWith(2, 'reg', [
+      'query',
+      NATIVE_MESSAGING_REGISTRY_KEYS[1],
+      '/ve'
+    ])
+  })
+
+  it('单个注册表项缺失时只标记对应浏览器未注册', async () => {
+    const run = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('not found'))
+
+    await expect(readNativeManifestRegistration({ run, platform: 'win32' })).resolves.toEqual({
+      chrome: true,
+      edge: false
+    })
+  })
+
+  it('非 Windows 平台不查询注册表', async () => {
+    const run = vi.fn(async () => undefined)
+
+    await expect(readNativeManifestRegistration({ run, platform: 'darwin' })).resolves.toEqual({
+      chrome: false,
+      edge: false
+    })
+    expect(run).not.toHaveBeenCalled()
   })
 })

@@ -26,6 +26,7 @@ describe('preload 窄接口', () => {
       'clipboard',
       'dialog',
       'events',
+      'extension',
       'password',
       'session',
       'settings',
@@ -129,6 +130,14 @@ describe('preload 窄接口', () => {
     expect(mocks.invoke).toHaveBeenCalledWith('settings:forget-recent', {
       path: 'C:/vaults/a.vault'
     })
+  })
+
+  it('扩展通道透传到固定 IPC 通道', async () => {
+    await workbenchApi.extension.getInfo()
+    expect(mocks.invoke).toHaveBeenCalledWith('extension:get-info')
+
+    await workbenchApi.extension.reveal()
+    expect(mocks.invoke).toHaveBeenCalledWith('extension:reveal')
   })
 
   it('锁定事件可订阅并可取消订阅', () => {

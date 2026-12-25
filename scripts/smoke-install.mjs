@@ -195,6 +195,7 @@ async function main() {
     vaultSizeBytes: 0,
     backupFiles: [],
     installed: false,
+    extensionBundled: false,
     upgraded: false,
     uninstalled: false,
     vaultPreserved: false,
@@ -208,6 +209,13 @@ async function main() {
     // 1. 真实安装
     const executablePath = runInstaller(installerPath, installDir)
     result.installed = true
+
+    // 扩展必须随安装包落到 asar 之外，Chrome 才能作为已解压扩展加载。
+    const extensionManifest = join(installDir, 'resources', 'extension', 'manifest.json')
+    if (!existsSync(extensionManifest)) {
+      throw new Error(`安装后未找到扩展目录：${extensionManifest}`)
+    }
+    result.extensionBundled = true
 
     app = await launchInstalledApp({ executablePath, userDataDir, appDataDir, localAppDataDir })
     result.version = await app.evaluate(({ app: electronApp }) => electronApp.getVersion())

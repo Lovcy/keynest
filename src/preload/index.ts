@@ -61,6 +61,10 @@ export const workbenchApi: WorkbenchApi = {
   session: {
     touch: () => ipcRenderer.invoke(IPC_CHANNELS.sessionTouch)
   },
+  extension: {
+    getInfo: () => ipcRenderer.invoke(IPC_CHANNELS.extensionGetInfo),
+    reveal: () => ipcRenderer.invoke(IPC_CHANNELS.extensionReveal)
+  },
   events: {
     onLocked: (listener) => subscribe(IPC_EVENTS.vaultLocked, listener),
     onLockPending: (listener) => subscribe(IPC_EVENTS.vaultLockPending, listener),

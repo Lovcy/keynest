@@ -12,6 +12,7 @@ KeyNest 把全部凭据保存在你自己选择的 `.vault` 文件中，用主�
 - **图片附件**：为凭据附加 PNG / JPEG / WebP / SVG 图片。
 - **会话安全**：自动锁定（5 / 15 / 30 分钟或关闭）、剪贴板定时清除、锁定即丢弃明文。
 - **加密转移**：加密导出与导入，支持备份提醒。
+- **浏览器扩展**：随安装包分发，在 Chrome / Edge 登录页手动填充凭据；不自动填充、不提交表单、不保存数据。
 - **界面**：中文界面，浅色 / 跟随系统主题。
 
 ## 安全模型
@@ -131,6 +132,8 @@ npm run benchmark      # 500 条凭据性能基准
 
 ## 文档
 
+- [docs/BROWSER_EXTENSION.md](docs/BROWSER_EXTENSION.md)：浏览器扩展实现、安装与权限
+- [docs/USER_MANUAL.md](docs/USER_MANUAL.md)：面向使用者的完整手册
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：分层、目录与工程约束
 - [REQUIREMENTS.md](REQUIREMENTS.md)：产品需求与验收标准
 - [TECHNICAL_DESIGN.md](TECHNICAL_DESIGN.md)：技术设计
@@ -146,7 +149,7 @@ npm run benchmark      # 500 条凭据性能基准
 - 仅验证 Windows x64；未在 macOS / Linux 构建。
 - 产物未签名，首次运行有 SmartScreen 提示。
 - 不含自动更新，需从 Releases 手动下载安装包。
-- 不提供云同步、多人协作、浏览器扩展与自动填充。
+- 不提供云同步与多人协作；浏览器扩展只做手动填充，不自动填充、不提交表单。
 
 ## 许可证
 
