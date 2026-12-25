@@ -62,8 +62,16 @@ export const workbenchTheme: ThemeConfig = {
     colorLink: uiTokens.color.brandHover,
     colorLinkHover: uiTokens.color.brandActive,
     colorSuccess: uiTokens.color.success,
+    // 状态底色与边框显式取设计 Token：antd 默认由 colorSuccess 推导，
+    // 会得到 #afbab2 这类灰绿，而不是设计系统里的淡绿。
+    colorSuccessBg: uiTokens.color.successBg,
+    colorSuccessBorder: uiTokens.color.successBorder,
     colorWarning: uiTokens.color.warning,
+    colorWarningBg: uiTokens.color.warningBg,
+    colorWarningBorder: uiTokens.color.warningBorder,
     colorError: uiTokens.color.danger,
+    colorErrorBg: uiTokens.color.dangerBg,
+    colorErrorBorder: uiTokens.color.dangerBorder,
     colorBgLayout: uiTokens.color.page,
     colorBgContainer: uiTokens.color.surface,
     colorBgElevated: uiTokens.color.surface,
