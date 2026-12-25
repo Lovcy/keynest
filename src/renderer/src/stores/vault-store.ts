@@ -16,10 +16,10 @@ import {
   sanitizeTaxonomyName
 } from '@shared/taxonomy'
 import type { SaveCredentialPayload, SaveCredentialResult } from '@shared/types/bridge'
-import type { Category, Credential, ImageAsset, Tag, VaultPayload } from '@shared/types/vault'
+import type { Credential, ImageAsset, Tag, VaultPayload } from '@shared/types/vault'
 import { TRASH_LIMIT } from '@shared/types/vault'
 
-export type TaxonomyFailureReason = 'invalid' | 'duplicate' | 'builtin' | 'not-found'
+export type TaxonomyFailureReason = 'invalid' | 'duplicate' | 'not-found'
 
 export type TaxonomyMutationResult =
   { ok: true; id: string } | { ok: false; reason: TaxonomyFailureReason }
@@ -54,9 +54,6 @@ interface VaultState {
   toggleFavorite: (credentialId: string) => void
   togglePinned: (credentialId: string) => void
   markCredentialUsed: (credentialId: string) => void
-  createCategory: (name: string) => TaxonomyMutationResult
-  renameCategory: (id: string, name: string) => TaxonomyMutationResult
-  deleteCategory: (id: string) => TaxonomyMutationResult
   createTag: (name: string) => TaxonomyMutationResult
   renameTag: (id: string, name: string) => TaxonomyMutationResult
   deleteTag: (id: string) => TaxonomyMutationResult
@@ -340,10 +337,7 @@ export const useVaultStore = create<VaultState>((set, get) => ({
         id: current.credentials.some((item) => item.id === restored.credential.id)
           ? crypto.randomUUID()
           : restored.credential.id,
-        // 分类/标签可能已被删除，恢复时降级为未分类/忽略缺失标签。
-        categoryId: current.categories.some((item) => item.id === restored.credential.categoryId)
-          ? restored.credential.categoryId
-          : null,
+        // 标签可能已被删除，恢复时忽略缺失标签。
         tagIds: restored.credential.tagIds.filter((tagId) =>
           current.tags.some((tag) => tag.id === tagId)
         ),
@@ -405,60 +399,6 @@ export const useVaultStore = create<VaultState>((set, get) => ({
         entry.id === credentialId ? { ...entry, lastUsedAt: usedAt } : entry
       )
     }))
-  },
-  createCategory: (name) => {
-    const payload = get().payload
-    if (!payload) return { ok: false, reason: 'not-found' }
-    const sanitized = sanitizeTaxonomyName(name)
-    if (!isValidTaxonomyName(sanitized)) return { ok: false, reason: 'invalid' }
-    if (hasDuplicateTaxonomyName(payload.categories, sanitized)) {
-      return { ok: false, reason: 'duplicate' }
-    }
-
-    const category: Category = {
-      id: crypto.randomUUID(),
-      name: sanitized,
-      builtin: false,
-      order: payload.categories.reduce((max, entry) => Math.max(max, entry.order), -1) + 1
-    }
-    get().updatePayload((current) => ({
-      ...current,
-      categories: [...current.categories, category]
-    }))
-    return { ok: true, id: category.id }
-  },
-  renameCategory: (id, name) => {
-    const payload = get().payload
-    const category = payload?.categories.find((entry) => entry.id === id)
-    if (!payload || !category) return { ok: false, reason: 'not-found' }
-    const sanitized = sanitizeTaxonomyName(name)
-    if (!isValidTaxonomyName(sanitized)) return { ok: false, reason: 'invalid' }
-    if (hasDuplicateTaxonomyName(payload.categories, sanitized, id)) {
-      return { ok: false, reason: 'duplicate' }
-    }
-
-    get().updatePayload((current) => ({
-      ...current,
-      categories: current.categories.map((entry) =>
-        entry.id === id ? { ...entry, name: sanitized } : entry
-      )
-    }))
-    return { ok: true, id }
-  },
-  deleteCategory: (id) => {
-    const payload = get().payload
-    const category = payload?.categories.find((entry) => entry.id === id)
-    if (!payload || !category) return { ok: false, reason: 'not-found' }
-    if (category.builtin) return { ok: false, reason: 'builtin' }
-
-    get().updatePayload((current) => ({
-      ...current,
-      categories: current.categories.filter((entry) => entry.id !== id),
-      credentials: current.credentials.map((entry) =>
-        entry.categoryId === id ? { ...entry, categoryId: null, updatedAt: nowIso() } : entry
-      )
-    }))
-    return { ok: true, id }
   },
   createTag: (name) => {
     const payload = get().payload

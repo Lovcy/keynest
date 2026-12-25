@@ -1,6 +1,6 @@
 import type { IsoDateTime } from './common'
 
-export const VAULT_SCHEMA_VERSION = 4
+export const VAULT_SCHEMA_VERSION = 5
 
 /** 回收站最多保留的凭据条数；满时删除返回失败，提示用户先清理。 */
 export const TRASH_LIMIT = 5000
@@ -23,13 +23,6 @@ export interface VaultMeta {
   revision: number
   lastExportedAt: IsoDateTime | null
   settings: VaultSettings
-}
-
-export interface Category {
-  id: string
-  name: string
-  builtin: boolean
-  order: number
 }
 
 export interface Tag {
@@ -73,7 +66,6 @@ export interface Credential {
   url: string
   typeFields: Record<string, string>
   imageId: string | null
-  categoryId: string | null
   tagIds: string[]
   notes: string
   favorite: boolean
@@ -91,11 +83,10 @@ export interface TrashEntry {
   deletedAt: IsoDateTime
 }
 
-/** v0.2 修订：sites/accounts 已被 credentials/items 取代；v0.2.1 起 schemaVersion = 4（新增 passwordHistory 与 trash）。 */
+/** v0.2 修订：sites/accounts 已被 credentials/items 取代；v0.2.1 起 schemaVersion = 4（新增 passwordHistory 与 trash）；v0.2.2 起 schemaVersion = 5（移除分类，只保留标签）。 */
 export interface VaultPayload {
   schemaVersion: typeof VAULT_SCHEMA_VERSION
   vault: VaultMeta
-  categories: Category[]
   tags: Tag[]
   images: Record<string, ImageAsset>
   credentials: Credential[]

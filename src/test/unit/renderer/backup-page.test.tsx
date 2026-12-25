@@ -34,7 +34,7 @@ const STATS: BackupStats = { credentials: 3, items: 5, images: 1 }
 function makePayload(): VaultPayload {
   return {
     trash: [],
-    schemaVersion: 4,
+    schemaVersion: 5,
     vault: {
       id: 'vault-current',
       name: '当前密码库',
@@ -44,7 +44,6 @@ function makePayload(): VaultPayload {
       lastExportedAt: null,
       settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 }
     },
-    categories: [],
     tags: [],
     images: {},
     credentials: []
@@ -276,7 +275,6 @@ describe('BackupPage', () => {
         url: 'https://example.test',
         typeFields: {},
         imageId: null,
-        categoryId: null,
         tagIds: [],
         notes: '',
         favorite: false,

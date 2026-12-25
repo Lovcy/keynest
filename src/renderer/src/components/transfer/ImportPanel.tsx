@@ -438,7 +438,7 @@ export function ImportPanel() {
           message={source === 'external' ? '解析结果' : '导入文件摘要'}
           description={
             source === 'external'
-              ? `凭据 ${incomingStats.credentials} 条 · 账号项 ${incomingStats.items} 个 · 分类 ${incomingPayload.categories.length} 个 · 失败 ${failures.length} 行`
+              ? `凭据 ${incomingStats.credentials} 条 · 账号项 ${incomingStats.items} 个 · 失败 ${failures.length} 行`
               : `凭据 ${incomingStats.credentials} 条 · 账号项 ${incomingStats.items} 个 · 图片 ${incomingStats.images} 张`
           }
         />

@@ -294,14 +294,13 @@ describe('SessionBridge', () => {
 
     useUiStore.getState().setSearchQuery('secret query')
     useUiStore.getState().setTypeFilter('game')
-    useUiStore.getState().setFilters({ categoryId: 'cat-1', tagIds: ['tag-1'] })
+    useUiStore.getState().setFilters({ tagIds: ['tag-1'] })
 
     act(() => lockedListener?.({ reason: 'manual' }))
 
     expect(useUiStore.getState()).toMatchObject({
       searchQuery: '',
       typeFilter: null,
-      categoryId: null,
       tagIds: []
     })
   })
@@ -309,7 +308,7 @@ describe('SessionBridge', () => {
   it('引导到非解锁状态时清空搜索与筛选', async () => {
     installMockApi()
     useUiStore.getState().setSearchQuery('secret query')
-    useUiStore.getState().setFilters({ categoryId: 'cat-1', tagIds: ['tag-1'] })
+    useUiStore.getState().setFilters({ tagIds: ['tag-1'] })
 
     render(
       <MemoryRouter>
@@ -323,7 +322,6 @@ describe('SessionBridge', () => {
     expect(useUiStore.getState()).toMatchObject({
       searchQuery: '',
       typeFilter: null,
-      categoryId: null,
       tagIds: []
     })
   })

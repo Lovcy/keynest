@@ -96,9 +96,7 @@ test('第三方 CSV 导入先预览再合并，失败行可见', async () => {
 
     await app.page.getByRole('button', { name: '解析并预览' }).click()
     await expect(app.page.getByText('解析结果')).toBeVisible()
-    await expect(
-      app.page.getByText(/凭据 1 条 · 账号项 1 个 · 分类 0 个 · 失败 1 行/)
-    ).toBeVisible()
+    await expect(app.page.getByText(/凭据 1 条 · 账号项 1 个 · 失败 1 行/)).toBeVisible()
     await expect(app.page.getByTestId('import-failures')).toContainText('字段数量与表头不一致')
     await expect(app.page.getByText('第三方导入只合并到当前密码库')).toBeVisible()
 

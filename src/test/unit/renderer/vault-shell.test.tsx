@@ -17,7 +17,7 @@ const NOW = '2026-12-21T00:00:00.000Z'
 function makePayload(): VaultPayload {
   return {
     trash: [],
-    schemaVersion: 4,
+    schemaVersion: 5,
     vault: {
       id: 'vault-shell',
       name: '我的密码库',
@@ -27,7 +27,6 @@ function makePayload(): VaultPayload {
       lastExportedAt: null,
       settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 }
     },
-    categories: [],
     tags: [],
     images: {},
     credentials: []
@@ -91,7 +90,7 @@ describe('VaultShell', () => {
     expect(brandLogo).toHaveAttribute('aria-hidden', 'true')
     expect(within(rail).getByRole('button', { name: '添加凭据' })).toBeInTheDocument()
     expect(within(rail).getByRole('link', { name: '工作台' })).toBeInTheDocument()
-    expect(within(rail).getByRole('button', { name: '分类与标签' })).toBeInTheDocument()
+    expect(within(rail).getByRole('button', { name: '标签管理' })).toBeInTheDocument()
     expect(within(rail).getByRole('button', { name: /导入 \/ 导出/ })).toBeInTheDocument()
 
     const footer = rail.querySelector('.vault-rail-footer')
@@ -123,15 +122,15 @@ describe('VaultShell', () => {
     expect(dialog).toHaveTextContent('添加凭据')
   })
 
-  it('点击分类与标签打开管理弹窗', async () => {
+  it('点击标签管理打开管理弹窗', async () => {
     installMockApi()
     useVaultStore.getState().setPayload(makePayload())
     renderShell()
 
-    fireEvent.click(screen.getByRole('button', { name: '分类与标签' }))
+    fireEvent.click(screen.getByRole('button', { name: '标签管理' }))
 
     const dialog = await screen.findByRole('dialog')
-    expect(dialog).toHaveTextContent('分类')
+    expect(dialog).toHaveTextContent('标签')
   })
 
   it('点击锁定清空内存数据并进入锁定页', async () => {

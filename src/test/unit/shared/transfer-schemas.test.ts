@@ -8,7 +8,7 @@ import {
 
 function validPayload() {
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     vault: {
       id: randomUUID(),
       name: '测试密码库',
@@ -18,7 +18,6 @@ function validPayload() {
       lastExportedAt: null,
       settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 }
     },
-    categories: [],
     tags: [],
     images: {},
     credentials: [],

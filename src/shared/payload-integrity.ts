@@ -43,7 +43,6 @@ function hasValidImages(payload: VaultPayload): boolean {
 }
 
 function hasValidCredentials(payload: VaultPayload): boolean {
-  const categoryIds = new Set(payload.categories.map((category) => category.id))
   const tagIds = new Set(payload.tags.map((tag) => tag.id))
   const imageIds = new Set(Object.keys(payload.images))
 
@@ -51,7 +50,6 @@ function hasValidCredentials(payload: VaultPayload): boolean {
 
   return payload.credentials.every((credential) => {
     if (normalizeOptionalUrl(credential.url) === null) return false
-    if (credential.categoryId !== null && !categoryIds.has(credential.categoryId)) return false
     if (credential.imageId !== null && !imageIds.has(credential.imageId)) return false
 
     if (credential.tagIds.length > 20) return false
@@ -69,9 +67,7 @@ function hasValidCredentials(payload: VaultPayload): boolean {
 }
 
 export function validatePayloadConsistency(payload: VaultPayload): boolean {
-  if (hasDuplicateIds(payload.categories)) return false
   if (hasDuplicateIds(payload.tags)) return false
-  if (hasDuplicateNames(payload.categories)) return false
   if (hasDuplicateNames(payload.tags)) return false
   if (!hasValidImages(payload)) return false
   if (!hasValidCredentials(payload)) return false

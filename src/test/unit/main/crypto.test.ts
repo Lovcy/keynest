@@ -24,7 +24,7 @@ function makePayload(vaultId: string, name = '测试密码库'): VaultPayload {
   const now = '2026-12-17T00:00:00.000Z'
   return {
     trash: [],
-    schemaVersion: 4,
+    schemaVersion: 5,
     vault: {
       id: vaultId,
       name,
@@ -34,7 +34,6 @@ function makePayload(vaultId: string, name = '测试密码库'): VaultPayload {
       lastExportedAt: null,
       settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 }
     },
-    categories: [],
     tags: [],
     images: {},
     credentials: []
@@ -172,8 +171,8 @@ describe('payload 迁移', () => {
     registerMigration(1, (input) => ({ ...(input as object), schemaVersion: 2 }))
     try {
       const unlocked = await unlockVaultContainer(bytes, PASSWORD)
-      expect(unlocked.migration).toEqual({ performed: true, fromVersion: 1, toVersion: 4 })
-      expect(unlocked.payload.schemaVersion).toBe(4)
+      expect(unlocked.migration).toEqual({ performed: true, fromVersion: 1, toVersion: 5 })
+      expect(unlocked.payload.schemaVersion).toBe(5)
       expect(unlocked.payload.vault.id).toBe(created.header.vaultId)
     } finally {
       resetMigrationsForTests()
@@ -186,7 +185,7 @@ describe('payload 迁移', () => {
     try {
       const unlocked = await unlockVaultContainer(created.bytes, PASSWORD)
       expect(unlocked.migration.performed).toBe(false)
-      expect(unlocked.migration.fromVersion).toBe(4)
+      expect(unlocked.migration.fromVersion).toBe(5)
     } finally {
       created.dek.fill(0)
     }

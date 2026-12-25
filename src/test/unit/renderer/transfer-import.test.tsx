@@ -16,7 +16,6 @@ function credential(overrides: Partial<Credential> = {}): Credential {
     url: 'https://example.test/login',
     typeFields: {},
     imageId: null,
-    categoryId: null,
     tagIds: [],
     notes: '',
     favorite: false,
@@ -43,7 +42,7 @@ function credential(overrides: Partial<Credential> = {}): Credential {
 
 function payload(overrides: Partial<VaultPayload['vault']> = {}, credentials: Credential[] = []) {
   return {
-    schemaVersion: 4 as const,
+    schemaVersion: 5 as const,
     vault: {
       id: 'vault-current',
       name: '当前密码库',
@@ -54,7 +53,6 @@ function payload(overrides: Partial<VaultPayload['vault']> = {}, credentials: Cr
       settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 },
       ...overrides
     },
-    categories: [],
     tags: [],
     images: {},
     credentials,
@@ -124,10 +122,9 @@ function installApi(
 
 function externalResult(
   credentials: Credential[],
-  failures: ExternalImportResult['failures'] = [],
-  categories: VaultPayload['categories'] = []
+  failures: ExternalImportResult['failures'] = []
 ): ExternalImportResult {
-  const incoming = { ...payload({ id: 'vault-external' }, credentials), categories }
+  const incoming = payload({ id: 'vault-external' }, credentials)
   return {
     payload: incoming,
     stats: statsFor(incoming),
@@ -306,11 +303,10 @@ describe('ImportPanel', () => {
     expect(screen.getByText('第三方导入只合并到当前密码库')).toBeInTheDocument()
   })
 
-  it('CSV 预览展示凭据、账号项、分类与失败行数', async () => {
+  it('CSV 预览展示凭据、账号项与失败行数', async () => {
     const incoming = externalResult(
-      [credential({ id: 'cred-csv', categoryId: 'cat-1' })],
-      [{ line: 4, reason: 'E_IMPORT_ROW_FIELDS' }],
-      [{ id: 'cat-1', name: '工作', builtin: false, order: 0 }]
+      [credential({ id: 'cred-csv' })],
+      [{ line: 4, reason: 'E_IMPORT_ROW_FIELDS' }]
     )
     installApi(payload({}, [credential()]), {}, incoming)
     render(<ImportPanel />)
@@ -318,7 +314,7 @@ describe('ImportPanel', () => {
     await parseCsv()
 
     expect(await screen.findByText('解析结果')).toBeInTheDocument()
-    expect(screen.getByText(/凭据 1 条 · 账号项 1 个 · 分类 1 个 · 失败 1 行/)).toBeInTheDocument()
+    expect(screen.getByText(/凭据 1 条 · 账号项 1 个 · 失败 1 行/)).toBeInTheDocument()
     expect(screen.getByTestId('import-failures')).toHaveTextContent('字段数量与表头不一致')
     expect(screen.getByTestId('import-failures')).toHaveTextContent('4')
   })

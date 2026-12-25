@@ -9,7 +9,7 @@ const NOW = Date.parse('2026-12-19T00:00:00.000Z')
 function payload(updatedAt: string, lastExportedAt: string | null): VaultPayload {
   return {
     trash: [],
-    schemaVersion: 4,
+    schemaVersion: 5,
     vault: {
       id: '0f6c2c3e-8a1b-4c9e-9f7a-2b1d3e4f5a6b',
       name: '提醒测试库',
@@ -19,7 +19,6 @@ function payload(updatedAt: string, lastExportedAt: string | null): VaultPayload
       lastExportedAt,
       settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 }
     },
-    categories: [],
     tags: [],
     images: {},
     credentials: []

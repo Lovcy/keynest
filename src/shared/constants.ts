@@ -43,16 +43,6 @@ export const BRIDGE_INFO_FILE_NAME = 'bridge.json'
 /** 覆盖 bridge.json 路径的环境变量；供 E2E 与便携场景使用。 */
 export const BRIDGE_INFO_PATH_ENV = 'KEYNEST_BRIDGE_INFO_PATH'
 
-export const DEFAULT_CATEGORY_NAMES = [
-  '办公',
-  '财务',
-  '客服',
-  '运营',
-  '开发',
-  '邮箱',
-  '其他'
-] as const
-
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   theme: 'system',
   openLastVaultOnStart: true,

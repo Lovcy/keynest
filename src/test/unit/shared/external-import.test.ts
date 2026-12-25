@@ -23,8 +23,7 @@ describe('parseExternalImport', () => {
         url: 'https://example.com',
         username: 'alice',
         password: 'secret',
-        notes: '工作账号',
-        folder: null
+        notes: '工作账号'
       }
     ])
     expect(result.failures).toEqual([])
@@ -39,8 +38,7 @@ describe('parseExternalImport', () => {
         url: 'https://example.com',
         username: 'alice',
         password: 'secret',
-        notes: '',
-        folder: null
+        notes: ''
       }
     ])
   })
@@ -169,8 +167,7 @@ describe('buildExternalImportPayload', () => {
           url: 'https://example.com',
           username: 'alice',
           password: 'secret',
-          notes: '备注',
-          folder: null
+          notes: '备注'
         }
       ],
       { newId, now, vaultName: '导入' }
@@ -181,8 +178,7 @@ describe('buildExternalImportPayload', () => {
       name: '示例站点',
       type: 'website',
       url: 'https://example.com',
-      notes: '备注',
-      categoryId: null
+      notes: '备注'
     })
     expect(payload.credentials[0]?.items).toHaveLength(1)
     expect(payload.credentials[0]?.items[0]).toMatchObject({
@@ -201,58 +197,11 @@ describe('buildExternalImportPayload', () => {
           url: 'https://example.com',
           username: 'alice',
           password: '4111111111111111',
-          notes: '',
-          folder: null
+          notes: ''
         }
       ],
       { newId, now, vaultName: '导入' }
     )
     expect(payload.credentials[0]?.type).toBe('website')
-  })
-
-  it('同名文件夹复用同一个分类', () => {
-    const payload = buildExternalImportPayload(
-      [
-        {
-          name: 'A',
-          url: 'https://a.test',
-          username: 'a',
-          password: 'a',
-          notes: '',
-          folder: '工作'
-        },
-        {
-          name: 'B',
-          url: 'https://b.test',
-          username: 'b',
-          password: 'b',
-          notes: '',
-          folder: ' 工作 '
-        }
-      ],
-      { newId, now, vaultName: '导入' }
-    )
-
-    expect(payload.categories).toHaveLength(1)
-    expect(payload.credentials[0]?.categoryId).toBe(payload.categories[0]?.id)
-    expect(payload.credentials[1]?.categoryId).toBe(payload.categories[0]?.id)
-  })
-
-  it('没有文件夹列的行不产生分类', () => {
-    const payload = buildExternalImportPayload(
-      [
-        {
-          name: 'A',
-          url: 'https://a.test',
-          username: 'a',
-          password: 'a',
-          notes: '',
-          folder: null
-        }
-      ],
-      { newId, now, vaultName: '导入' }
-    )
-    expect(payload.categories).toEqual([])
-    expect(payload.credentials[0]?.categoryId).toBeNull()
   })
 })

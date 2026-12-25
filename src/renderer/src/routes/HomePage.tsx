@@ -72,7 +72,6 @@ export function HomePage() {
   const saveError = useVaultStore((state) => state.saveError)
   const searchQuery = useUiStore((state) => state.searchQuery)
   const typeFilter = useUiStore((state) => state.typeFilter)
-  const categoryId = useUiStore((state) => state.categoryId)
   const tagIds = useUiStore((state) => state.tagIds)
   const setSearchQuery = useUiStore((state) => state.setSearchQuery)
   const setTypeFilter = useUiStore((state) => state.setTypeFilter)
@@ -106,18 +105,14 @@ export function HomePage() {
     return () => clearTimeout(timer)
   }, [searchInput, searchQuery, setSearchQuery])
 
-  const categories = payload?.categories ?? []
   const tags = payload?.tags ?? []
 
   useEffect(() => {
     if (!payload) return
-    if (categoryId && !payload.categories.some((category) => category.id === categoryId)) {
-      setFilters({ categoryId: null })
-    }
     if (tagIds.some((tagId) => !payload.tags.some((tag) => tag.id === tagId))) {
       setFilters({ tagIds: tagIds.filter((tagId) => payload.tags.some((tag) => tag.id === tagId)) })
     }
-  }, [payload, categoryId, tagIds, setFilters])
+  }, [payload, tagIds, setFilters])
 
   const handleClearAll = (): void => {
     setSearchInput('')
@@ -138,16 +133,14 @@ export function HomePage() {
         ? searchCredentials(searchIndex, {
             query: searchQuery,
             type: typeFilter,
-            categoryId,
             tagIds
           })
         : [],
-    [searchIndex, searchQuery, typeFilter, categoryId, tagIds]
+    [searchIndex, searchQuery, typeFilter, tagIds]
   )
   const hasCriteria = hasSearchCriteria({
     query: searchQuery,
     type: typeFilter,
-    categoryId,
     tagIds
   })
   const showBackupReminder = payload
@@ -159,7 +152,6 @@ export function HomePage() {
       })
     : false
 
-  const categoryNames = new Map(categories.map((category) => [category.id, category.name]))
   const tagNames = new Map(tags.map((tag) => [tag.id, tag.name]))
   const credentialById = new Map(allCredentials.map((credential) => [credential.id, credential]))
 
@@ -217,9 +209,6 @@ export function HomePage() {
       key={credential.id}
       credential={credential}
       layout={viewMode}
-      categoryName={
-        credential.categoryId ? (categoryNames.get(credential.categoryId) ?? null) : null
-      }
       tagNames={credential.tagIds
         .map((tagId) => tagNames.get(tagId))
         .filter((name): name is string => Boolean(name))}
@@ -309,25 +298,6 @@ export function HomePage() {
                 </>
               )}
               onChange={(value?: CredentialType) => setTypeFilter(value ?? null)}
-            />
-            <Select<string, FilterOption<string>>
-              allowClear
-              aria-label="筛选分类"
-              placeholder="全部分类"
-              style={{ width: 136 }}
-              popupMatchSelectWidth={false}
-              value={categoryId ?? undefined}
-              options={categories.map((category) => ({
-                value: category.id,
-                label: category.name,
-                count: facetCounts.byCategory[category.id] ?? 0
-              }))}
-              optionRender={(option) => (
-                <>
-                  {option.label} ({option.data.count})
-                </>
-              )}
-              onChange={(value?: string) => setFilters({ categoryId: value ?? null })}
             />
             <Select<string[], FilterOption<string>>
               allowClear

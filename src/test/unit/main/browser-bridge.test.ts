@@ -11,7 +11,7 @@ const NOW = '2026-12-24T00:00:00.000Z'
 function payload(): VaultPayload {
   return {
     trash: [],
-    schemaVersion: 4,
+    schemaVersion: 5,
     vault: {
       id: 'vault-1',
       name: '测试密码库',
@@ -21,7 +21,6 @@ function payload(): VaultPayload {
       lastExportedAt: null,
       settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 }
     },
-    categories: [],
     tags: [],
     images: {},
     credentials: [
@@ -32,7 +31,6 @@ function payload(): VaultPayload {
         url: 'https://example.com',
         typeFields: {},
         imageId: null,
-        categoryId: null,
         tagIds: [],
         notes: 'notes-secret',
         favorite: false,
@@ -61,7 +59,6 @@ function payload(): VaultPayload {
         url: 'https://other.test',
         typeFields: {},
         imageId: null,
-        categoryId: null,
         tagIds: [],
         notes: '',
         favorite: false,

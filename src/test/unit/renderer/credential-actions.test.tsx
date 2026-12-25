@@ -37,7 +37,6 @@ function credential(overrides: Partial<Credential> = {}): Credential {
     url: '',
     typeFields: {},
     imageId: null,
-    categoryId: null,
     tagIds: [],
     notes: '',
     favorite: false,
@@ -53,7 +52,7 @@ function credential(overrides: Partial<Credential> = {}): Credential {
 function payload(credentials: Credential[]): VaultPayload {
   return {
     trash: [],
-    schemaVersion: 4,
+    schemaVersion: 5,
     vault: {
       id: 'vault-1',
       name: '测试密码库',
@@ -63,7 +62,6 @@ function payload(credentials: Credential[]): VaultPayload {
       lastExportedAt: null,
       settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 }
     },
-    categories: [],
     tags: [],
     images: {},
     credentials
@@ -123,9 +121,7 @@ function renderCard(entry: Credential) {
         <Routes>
           <Route
             path="/vault"
-            element={
-              <CredentialCard credential={entry} categoryName={null} tagNames={[]} image={null} />
-            }
+            element={<CredentialCard credential={entry} tagNames={[]} image={null} />}
           />
           <Route path="/vault/credentials/:credentialId" element={<div>detail-page</div>} />
         </Routes>
@@ -269,6 +265,18 @@ describe('首页卡片快捷操作', () => {
     expect(screen.queryByRole('button', { name: /打开网站/ })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '收藏 示例凭据' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /更多操作/ })).toBeInTheDocument()
+    // 没有网址时用占位元素顶住打开网站按钮的位置，保证各行图标对齐。
+    expect(document.querySelector('.credential-card-action-slot')).not.toBeNull()
+  })
+
+  it('有网址时不渲染占位元素', () => {
+    installWorkbench()
+    const entry = credential({ url: 'https://example.test/login' })
+    useVaultStore.getState().setPayload(payload([entry]))
+    renderCard(entry)
+
+    expect(screen.getByRole('button', { name: /打开网站/ })).toBeInTheDocument()
+    expect(document.querySelector('.credential-card-action-slot')).toBeNull()
   })
 
   it('置顶从更多菜单切换且不进入详情', async () => {

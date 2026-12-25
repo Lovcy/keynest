@@ -29,7 +29,6 @@ function credential(name: string): Credential {
     url: 'https://example.test',
     typeFields: {},
     imageId: null,
-    categoryId: null,
     tagIds: [],
     notes: '',
     favorite: false,

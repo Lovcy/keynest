@@ -7,16 +7,15 @@ beforeEach(() => {
 })
 
 describe('首页 UI 状态', () => {
-  it('分别更新搜索词、类型、分类与标签', () => {
+  it('分别更新搜索词、类型与标签', () => {
     const state = useUiStore.getState()
     state.setSearchQuery('alpha')
     state.setTypeFilter('bank-card')
-    state.setFilters({ categoryId: 'cat-1', tagIds: ['tag-1', 'tag-2'] })
+    state.setFilters({ tagIds: ['tag-1', 'tag-2'] })
 
     expect(useUiStore.getState()).toMatchObject({
       searchQuery: 'alpha',
       typeFilter: 'bank-card',
-      categoryId: 'cat-1',
       tagIds: ['tag-1', 'tag-2']
     })
   })
@@ -24,14 +23,13 @@ describe('首页 UI 状态', () => {
   it('整体重置搜索与筛选', () => {
     useUiStore.getState().setSearchQuery('alpha')
     useUiStore.getState().setTypeFilter('game')
-    useUiStore.getState().setFilters({ categoryId: 'cat-1', tagIds: ['tag-1'] })
+    useUiStore.getState().setFilters({ tagIds: ['tag-1'] })
 
     useUiStore.getState().resetFilters()
 
     expect(useUiStore.getState()).toMatchObject({
       searchQuery: '',
       typeFilter: null,
-      categoryId: null,
       tagIds: []
     })
   })

@@ -16,7 +16,7 @@ import type { ReactNode } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { APP_NAME } from '@shared/constants'
 import appIcon from '../../assets/icon.png'
-import { CategoryTagManagerModal } from '../credentials/CategoryTagManagerModal'
+import { TagManagerModal } from '../credentials/TagManagerModal'
 import { CredentialFormDrawer } from '../credentials/CredentialFormDrawer'
 import { TransferDialog } from '../transfer/TransferDialog'
 import { useSessionStore } from '../../stores/session-store'
@@ -62,7 +62,7 @@ export function VaultShell() {
   const status = useSessionStore((state) => state.status)
   const vaultName = useSessionStore((state) => state.vaultName)
   const credentialFormOpen = useUiStore((state) => state.credentialFormOpen)
-  const categoryManagerOpen = useUiStore((state) => state.categoryManagerOpen)
+  const tagManagerOpen = useUiStore((state) => state.tagManagerOpen)
   const transferOpen = useUiStore((state) => state.transferOpen)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -148,9 +148,9 @@ export function VaultShell() {
           </NavLink>
           <RailAction
             icon={<TagsOutlined aria-hidden />}
-            onClick={() => useUiStore.getState().openCategoryManager()}
+            onClick={() => useUiStore.getState().openTagManager()}
           >
-            分类与标签
+            标签管理
           </RailAction>
           <RailAction
             icon={<SwapOutlined aria-hidden />}
@@ -209,9 +209,9 @@ export function VaultShell() {
         initial={null}
         onClose={() => useUiStore.getState().closeCredentialForm()}
       />
-      <CategoryTagManagerModal
-        open={categoryManagerOpen}
-        onClose={() => useUiStore.getState().closeCategoryManager()}
+      <TagManagerModal
+        open={tagManagerOpen}
+        onClose={() => useUiStore.getState().closeTagManager()}
       />
       <TransferDialog open={transferOpen} onClose={() => useUiStore.getState().closeTransfer()} />
 

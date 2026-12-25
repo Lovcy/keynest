@@ -113,8 +113,8 @@ describe('会话生命周期', () => {
     const unlocked = await session.unlock(PASSWORD)
     expect(unlocked.migration).toEqual({
       performed: false,
-      fromVersion: 4,
-      toVersion: 4
+      fromVersion: 5,
+      toVersion: 5
     })
   })
 
@@ -188,8 +188,7 @@ describe('保存完整性', () => {
           url: '',
           typeFields: {},
           imageId: null,
-          categoryId: randomUUID(),
-          tagIds: [],
+          tagIds: [randomUUID()],
           notes: '',
           favorite: false,
           pinned: false,
@@ -243,7 +242,6 @@ describe('保存完整性', () => {
           url: '',
           typeFields: { bankName: '示例银行', cardNumber: '00001234', holder: '张三' },
           imageId,
-          categoryId: created.payload.categories[0].id,
           tagIds: [],
           notes: '仅用于测试',
           favorite: true,

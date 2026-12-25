@@ -33,13 +33,6 @@ export const vaultMetaSchema = z.object({
   settings: vaultSettingsSchema
 })
 
-export const categorySchema = z.object({
-  id: uuidSchema,
-  name: z.string().trim().min(1).max(32),
-  builtin: z.boolean(),
-  order: z.number().int().nonnegative()
-})
-
 export const tagSchema = z.object({
   id: uuidSchema,
   name: z.string().trim().min(1).max(32)
@@ -88,7 +81,6 @@ export const credentialSchema = z.object({
   url: z.string().max(2048),
   typeFields: z.record(z.string()),
   imageId: sha256Schema.nullable(),
-  categoryId: uuidSchema.nullable(),
   tagIds: z.array(uuidSchema).max(20),
   notes: z.string().max(10000),
   favorite: z.boolean(),
@@ -106,9 +98,8 @@ export const trashEntrySchema = z.object({
 })
 
 export const vaultPayloadSchema = z.object({
-  schemaVersion: z.literal(4),
+  schemaVersion: z.literal(5),
   vault: vaultMetaSchema,
-  categories: z.array(categorySchema),
   tags: z.array(tagSchema),
   images: z.record(imageAssetSchema),
   credentials: z.array(credentialSchema).max(5000),

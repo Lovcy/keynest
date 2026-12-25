@@ -6,9 +6,8 @@
  */
 import { EXTERNAL_IMPORT_MAX_BYTES, EXTERNAL_IMPORT_MAX_ROWS } from '../constants'
 import type { ErrorCode } from '../error-codes'
-import { normalizeTaxonomyName } from '../taxonomy'
 import { VAULT_SCHEMA_VERSION } from '../types/vault'
-import type { Category, Credential, CredentialItem, VaultPayload } from '../types/vault'
+import type { Credential, CredentialItem, VaultPayload } from '../types/vault'
 import { parseCsv } from './csv'
 
 /** 导入文件名称缺失且网址也无法推导时使用的固定名称。 */
@@ -31,7 +30,6 @@ export interface ExternalImportRow {
   username: string
   password: string
   notes: string
-  folder: string | null
 }
 
 export interface ExternalImportSuccess {
@@ -56,8 +54,7 @@ const COLUMN_ALIASES = {
   username: ['username'],
   password: ['password'],
   name: ['name', 'title'],
-  notes: ['note', 'notes'],
-  folder: ['folder', 'collection']
+  notes: ['note', 'notes']
 } as const
 
 function normalizeHeader(column: string): string {
@@ -87,11 +84,6 @@ function hostOf(url: string): string | null {
 function resolveName(raw: string, url: string): string {
   if (raw !== '') return raw
   return hostOf(url) ?? EXTERNAL_IMPORT_FALLBACK_NAME
-}
-
-function resolveFolder(raw: string): string | null {
-  const trimmed = raw.trim()
-  return trimmed === '' ? null : trimmed
 }
 
 function failed(
@@ -145,7 +137,6 @@ export function parseExternalImport(input: {
 
   const nameIndex = findColumn(columns, COLUMN_ALIASES.name)
   const notesIndex = findColumn(columns, COLUMN_ALIASES.notes)
-  const folderIndex = findColumn(columns, COLUMN_ALIASES.folder)
 
   const dataRows = parsed.slice(1)
   if (dataRows.length === 0) return failed('E_IMPORT_EMPTY')
@@ -177,8 +168,7 @@ export function parseExternalImport(input: {
       url,
       username,
       password,
-      notes: fieldAt(entry.fields, notesIndex),
-      folder: resolveFolder(fieldAt(entry.fields, folderIndex))
+      notes: fieldAt(entry.fields, notesIndex)
     })
   }
 
@@ -190,27 +180,14 @@ export function parseExternalImport(input: {
 /**
  * 把解析出的行转换为可交给 `mergePayload` 的 payload。
  *
- * 文件夹按规范化名称去重后映射为分类；凭据类型一律 `website`；
+ * 文件夹列不导入；凭据类型一律 `website`；
  * 账号项名称留空，沿用应用内新建账号项时的约定。
  */
 export function buildExternalImportPayload(
   rows: readonly ExternalImportRow[],
   options: { newId: () => string; now: string; vaultName: string }
 ): VaultPayload {
-  const categories: Category[] = []
-  const categoryIdByKey = new Map<string, string>()
-
-  for (const row of rows) {
-    if (row.folder === null) continue
-    const key = normalizeTaxonomyName(row.folder)
-    if (categoryIdByKey.has(key)) continue
-    const id = options.newId()
-    categoryIdByKey.set(key, id)
-    categories.push({ id, name: row.folder, builtin: false, order: categories.length })
-  }
-
   const credentials: Credential[] = rows.map((row) => {
-    const categoryKey = row.folder === null ? null : normalizeTaxonomyName(row.folder)
     const item: CredentialItem = {
       id: options.newId(),
       name: '',
@@ -229,7 +206,6 @@ export function buildExternalImportPayload(
       url: row.url,
       typeFields: {},
       imageId: null,
-      categoryId: categoryKey === null ? null : (categoryIdByKey.get(categoryKey) ?? null),
       tagIds: [],
       notes: row.notes,
       favorite: false,
@@ -252,7 +228,6 @@ export function buildExternalImportPayload(
       lastExportedAt: null,
       settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 }
     },
-    categories,
     tags: [],
     images: {},
     credentials,

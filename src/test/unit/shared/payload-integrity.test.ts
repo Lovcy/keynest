@@ -4,7 +4,6 @@ import type { VaultPayload } from '@shared/types/vault'
 
 const NOW = '2026-12-17T00:00:00.000Z'
 const IMAGE_ID = 'a'.repeat(64)
-const CATEGORY_ID = '11111111-1111-4111-8111-111111111111'
 const TAG_ID = '22222222-2222-4222-8222-222222222222'
 const CREDENTIAL_ID = '33333333-3333-4333-8333-333333333333'
 const ITEM_ID = '44444444-4444-4444-8444-444444444444'
@@ -12,7 +11,7 @@ const ITEM_ID = '44444444-4444-4444-8444-444444444444'
 function validPayload(): VaultPayload {
   return {
     trash: [],
-    schemaVersion: 4,
+    schemaVersion: 5,
     vault: {
       id: '55555555-5555-4555-8555-555555555555',
       name: '测试密码库',
@@ -22,7 +21,6 @@ function validPayload(): VaultPayload {
       lastExportedAt: null,
       settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 }
     },
-    categories: [{ id: CATEGORY_ID, name: '办公', builtin: false, order: 0 }],
     tags: [{ id: TAG_ID, name: '内部' }],
     images: {
       [IMAGE_ID]: {
@@ -42,7 +40,6 @@ function validPayload(): VaultPayload {
         url: 'https://example.test/',
         typeFields: {},
         imageId: IMAGE_ID,
-        categoryId: CATEGORY_ID,
         tagIds: [TAG_ID],
         notes: '',
         favorite: false,
@@ -77,11 +74,7 @@ describe('payload 一致性校验', () => {
     expect(validatePayloadConsistency(validPayload())).toBe(true)
   })
 
-  it('拒绝悬空的分类、标签与图片引用', () => {
-    const category = clone(validPayload())
-    category.credentials[0].categoryId = '99999999-9999-4999-8999-999999999999'
-    expect(validatePayloadConsistency(category)).toBe(false)
-
+  it('拒绝悬空的标签与图片引用', () => {
     const tag = clone(validPayload())
     tag.credentials[0].tagIds = ['99999999-9999-4999-8999-999999999999']
     expect(validatePayloadConsistency(tag)).toBe(false)
@@ -111,19 +104,10 @@ describe('payload 一致性校验', () => {
     expect(validatePayloadConsistency(item)).toBe(false)
   })
 
-  it('拒绝重复标签、重复分类名与不适用类型字段', () => {
+  it('拒绝重复标签名与不适用类型字段', () => {
     const duplicateTag = clone(validPayload())
     duplicateTag.credentials[0].tagIds.push(TAG_ID)
     expect(validatePayloadConsistency(duplicateTag)).toBe(false)
-
-    const duplicateName = clone(validPayload())
-    duplicateName.categories.push({
-      id: '77777777-7777-4777-8777-777777777777',
-      name: '  办公 ',
-      builtin: false,
-      order: 1
-    })
-    expect(validatePayloadConsistency(duplicateName)).toBe(false)
 
     const typeField = clone(validPayload())
     typeField.credentials[0].typeFields = { platform: 'Steam' }

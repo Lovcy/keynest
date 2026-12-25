@@ -1,7 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
-import { DEFAULT_CATEGORY_NAMES } from '@shared/constants'
 import { VAULT_TARGET_SCHEMA_VERSION, type MigrationMeta } from '@shared/migrations'
 import type { VaultPayload } from '@shared/types/vault'
 import {
@@ -112,12 +111,6 @@ export function createEmptyPayload(
         clipboardClearSeconds: 30
       }
     },
-    categories: DEFAULT_CATEGORY_NAMES.map((categoryName, index) => ({
-      id: randomUUID(),
-      name: categoryName,
-      builtin: true,
-      order: index
-    })),
     tags: [],
     images: {},
     credentials: [],

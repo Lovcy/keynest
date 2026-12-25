@@ -39,7 +39,6 @@ function credential(overrides: Partial<Credential> = {}): Credential {
     url: '',
     typeFields: {},
     imageId: null,
-    categoryId: null,
     tagIds: [],
     notes: '',
     favorite: false,
@@ -55,7 +54,7 @@ function credential(overrides: Partial<Credential> = {}): Credential {
 function payload(credentials: Credential[]): VaultPayload {
   return {
     trash: [],
-    schemaVersion: 4,
+    schemaVersion: 5,
     vault: {
       id: 'vault-1',
       name: '测试密码库',
@@ -65,7 +64,6 @@ function payload(credentials: Credential[]): VaultPayload {
       lastExportedAt: null,
       settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 }
     },
-    categories: [],
     tags: [],
     images: {},
     credentials

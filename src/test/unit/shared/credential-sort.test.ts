@@ -12,7 +12,6 @@ function credential(overrides: Partial<Credential> = {}): Credential {
     url: '',
     typeFields: {},
     imageId: null,
-    categoryId: null,
     tagIds: [],
     notes: '',
     favorite: false,

@@ -7,6 +7,7 @@ import {
 } from '../../../shared/migrations'
 import { migrateV2ToV3 } from '../../../shared/migrations/v2-to-v3'
 import { migrateV3ToV4 } from '../../../shared/migrations/v3-to-v4'
+import { migrateV4ToV5 } from '../../../shared/migrations/v4-to-v5'
 import type { VaultPayload } from '../../../shared/types/vault'
 
 const VAULT_ID = '11111111-1111-4111-8111-111111111111'
@@ -14,7 +15,7 @@ const VAULT_ID = '11111111-1111-4111-8111-111111111111'
 function makePayload(overrides: Partial<VaultPayload> = {}): VaultPayload {
   const now = '2026-12-24T00:00:00.000Z'
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     vault: {
       id: VAULT_ID,
       name: '测试密码库',
@@ -24,7 +25,6 @@ function makePayload(overrides: Partial<VaultPayload> = {}): VaultPayload {
       lastExportedAt: null,
       settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 }
     },
-    categories: [],
     tags: [],
     images: {},
     credentials: [],
@@ -137,7 +137,6 @@ describe('v2 → v3 迁移', () => {
         url: 'https://example.test',
         typeFields: {},
         imageId: null,
-        categoryId: null,
         tagIds: [],
         notes: '',
         favorite: false,
@@ -230,7 +229,6 @@ describe('v3 → v4 迁移', () => {
         url: '',
         typeFields: {},
         imageId: null,
-        categoryId: null,
         tagIds: [],
         notes: '',
         favorite: false,
@@ -263,8 +261,101 @@ describe('v3 → v4 迁移', () => {
     const result = migrateAndValidatePayload(withoutTrash)
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.payload.schemaVersion).toBe(4)
+    expect(result.payload.schemaVersion).toBe(VAULT_TARGET_SCHEMA_VERSION)
     expect(result.payload.trash).toEqual([])
-    expect(result.migration).toEqual({ performed: true, fromVersion: 3, toVersion: 4 })
+    expect(result.migration).toEqual({
+      performed: true,
+      fromVersion: 3,
+      toVersion: VAULT_TARGET_SCHEMA_VERSION
+    })
+  })
+})
+
+describe('v4 → v5 迁移', () => {
+  type MigratedPayload = {
+    schemaVersion: number
+    categories?: unknown
+    credentials: Array<Record<string, unknown>>
+    trash: Array<{ credential: Record<string, unknown> }>
+  }
+
+  const v4Payload = {
+    ...makePayload(),
+    schemaVersion: 4,
+    categories: [{ id: 'cat-1', name: '办公', builtin: true, order: 0 }],
+    credentials: [
+      {
+        id: '33333333-3333-4333-8333-333333333333',
+        name: '示例凭据',
+        type: 'website',
+        url: '',
+        typeFields: {},
+        imageId: null,
+        categoryId: 'cat-1',
+        tagIds: [],
+        notes: '',
+        favorite: false,
+        pinned: false,
+        items: [],
+        createdAt: '2026-12-24T00:00:00.000Z',
+        updatedAt: '2026-12-24T00:00:00.000Z',
+        lastUsedAt: null
+      }
+    ],
+    trash: [
+      {
+        id: '55555555-5555-4555-8555-555555555555',
+        credential: {
+          id: '44444444-4444-4444-8444-444444444444',
+          name: '已删除',
+          type: 'website',
+          url: '',
+          typeFields: {},
+          imageId: null,
+          categoryId: 'cat-1',
+          tagIds: [],
+          notes: '',
+          favorite: false,
+          pinned: false,
+          items: [],
+          createdAt: '2026-12-24T00:00:00.000Z',
+          updatedAt: '2026-12-24T00:00:00.000Z',
+          lastUsedAt: null
+        },
+        deletedAt: '2026-12-24T00:00:00.000Z'
+      }
+    ]
+  }
+
+  it('丢弃 categories 与凭据上的 categoryId', () => {
+    const migrated = migrateV4ToV5(v4Payload) as MigratedPayload
+    expect(migrated.schemaVersion).toBe(5)
+    expect(migrated.categories).toBeUndefined()
+    expect(migrated.credentials[0]).not.toHaveProperty('categoryId')
+    expect(migrated.trash[0]?.credential).not.toHaveProperty('categoryId')
+  })
+
+  it('迁移幂等：同一输入执行两次结果一致', () => {
+    const first = migrateV4ToV5(v4Payload)
+    const second = migrateV4ToV5(first)
+    expect(second).toEqual(first)
+  })
+
+  it('非对象输入原样返回', () => {
+    expect(migrateV4ToV5(null)).toBeNull()
+    expect(migrateV4ToV5('nope')).toBe('nope')
+  })
+
+  it('迁移后通过目标版本 schema 并标记 performed', () => {
+    const result = migrateAndValidatePayload(v4Payload)
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.payload.schemaVersion).toBe(VAULT_TARGET_SCHEMA_VERSION)
+    expect(result.payload.credentials[0]).not.toHaveProperty('categoryId')
+    expect(result.migration).toEqual({
+      performed: true,
+      fromVersion: 4,
+      toVersion: VAULT_TARGET_SCHEMA_VERSION
+    })
   })
 })

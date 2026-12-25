@@ -45,7 +45,6 @@ describe('创建与打开', () => {
     const created = await createVault()
 
     expect(created.payload.vault.name).toBe(NAME)
-    expect(created.payload.categories).toHaveLength(7)
     expect(created.dek).toHaveLength(32)
 
     const discovered = await openVaultHeader(vaultPath)
@@ -232,7 +231,6 @@ function makeCredential(overrides: Partial<Credential> = {}): Credential {
     url: '',
     typeFields: {},
     imageId: null,
-    categoryId: null,
     tagIds: [],
     notes: '',
     favorite: false,
@@ -265,7 +263,7 @@ describe('保存前数据一致性校验', () => {
     const dangling = {
       ...created.payload,
       vault: { ...created.payload.vault, revision: 2 },
-      credentials: [makeCredential({ categoryId: randomUUID() })]
+      credentials: [makeCredential({ tagIds: [randomUUID()] })]
     } satisfies VaultPayload
 
     const dualDefaultCredential = makeCredential()

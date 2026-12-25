@@ -14,7 +14,6 @@ export interface CredentialSearchEntry {
   name: string
   normalizedName: string
   type: CredentialType
-  categoryId: string | null
   tagIds: readonly string[]
   normalizedText: string
   items: readonly CredentialSearchItem[]
@@ -27,7 +26,6 @@ export interface CredentialSearchIndex {
 export interface CredentialSearchFilters {
   query?: string
   type?: CredentialType | null
-  categoryId?: string | null
   tagIds?: readonly string[]
 }
 
@@ -39,7 +37,6 @@ export interface CredentialSearchMatch {
 
 export interface CredentialFacetCounts {
   byType: Record<CredentialType, number>
-  byCategory: Record<string, number>
   byTag: Record<string, number>
 }
 
@@ -49,20 +46,16 @@ export function countCredentialFacets(credentials: readonly Credential[]): Crede
     CredentialType,
     number
   >
-  const byCategory: Record<string, number> = {}
   const byTag: Record<string, number> = {}
 
   for (const credential of credentials) {
     byType[credential.type] += 1
-    if (credential.categoryId) {
-      byCategory[credential.categoryId] = (byCategory[credential.categoryId] ?? 0) + 1
-    }
     for (const tagId of credential.tagIds) {
       byTag[tagId] = (byTag[tagId] ?? 0) + 1
     }
   }
 
-  return { byType, byCategory, byTag }
+  return { byType, byTag }
 }
 
 const SCORE_EXACT_NAME = 4
@@ -88,13 +81,9 @@ function buildItemText(item: Credential['items'][number]): string {
 }
 
 export function buildSearchIndex(payload: VaultPayload): CredentialSearchIndex {
-  const categoryNames = new Map(payload.categories.map((category) => [category.id, category.name]))
   const tagNames = new Map(payload.tags.map((tag) => [tag.id, tag.name]))
 
   const entries = payload.credentials.map((credential) => {
-    const categoryName = credential.categoryId
-      ? (categoryNames.get(credential.categoryId) ?? '')
-      : ''
     const tagNamesForCredential = credential.tagIds.map((tagId) => tagNames.get(tagId) ?? '')
     const normalizedName = normalizeSearchText(credential.name)
 
@@ -103,7 +92,6 @@ export function buildSearchIndex(payload: VaultPayload): CredentialSearchIndex {
       name: credential.name,
       normalizedName,
       type: credential.type,
-      categoryId: credential.categoryId,
       tagIds: credential.tagIds,
       normalizedText: joinSearchText([
         credential.name,
@@ -112,7 +100,6 @@ export function buildSearchIndex(payload: VaultPayload): CredentialSearchIndex {
         credential.typeFields.platform ?? '',
         credential.typeFields.bankName ?? '',
         credential.notes,
-        categoryName,
         ...tagNamesForCredential
       ]),
       items: credential.items.map((item) => ({
@@ -166,7 +153,6 @@ export function searchCredentials(
 
   for (const entry of index.entries) {
     if (filters.type && entry.type !== filters.type) continue
-    if (filters.categoryId && entry.categoryId !== filters.categoryId) continue
     if (selectedTagIds.some((tagId) => !entry.tagIds.includes(tagId))) continue
 
     if (tokens.length > 0) {
@@ -204,7 +190,6 @@ export function hasSearchCriteria(filters: CredentialSearchFilters): boolean {
   return (
     tokenizeQuery(filters.query ?? '').length > 0 ||
     Boolean(filters.type) ||
-    Boolean(filters.categoryId) ||
     (filters.tagIds?.length ?? 0) > 0
   )
 }

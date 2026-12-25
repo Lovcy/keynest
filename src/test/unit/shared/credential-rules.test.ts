@@ -36,7 +36,6 @@ function credential(overrides: Partial<Credential> = {}): Credential {
     url: '',
     typeFields: {},
     imageId: null,
-    categoryId: null,
     tagIds: [],
     notes: '',
     favorite: false,
@@ -120,6 +119,16 @@ describe('凭据摘要', () => {
     expect(getCredentialSummary(credential({ url: 'https://Example.com:8443/login' }))).toBe(
       'example.com:8443'
     )
+  })
+
+  it('没有网址且无类型专属摘要时返回空字符串，不重复类型名', () => {
+    expect(getCredentialSummary(credential({ url: '' }))).toBe('')
+    expect(getCredentialSummary(credential({ type: 'email', url: '' }))).toBe('')
+    expect(getCredentialSummary(credential({ type: 'software', url: '' }))).toBe('')
+  })
+
+  it('游戏没有平台时返回空字符串', () => {
+    expect(getCredentialSummary(credential({ type: 'game', url: '' }))).toBe('')
   })
 
   it('银行卡只显示银行名称或末四位', () => {

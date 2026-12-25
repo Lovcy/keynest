@@ -23,7 +23,6 @@ import {
 } from '@shared/credentials'
 import { isValidTaxonomyName, normalizeTaxonomyName, sanitizeTaxonomyName } from '@shared/taxonomy'
 import type {
-  Category,
   Credential,
   CredentialItem,
   CredentialType,
@@ -41,7 +40,6 @@ export interface CredentialFormDrawerProps {
   onClose: () => void
 }
 
-const EMPTY_CATEGORIES: Category[] = []
 const EMPTY_TAGS: Tag[] = []
 const EMPTY_IMAGES: Record<string, ImageAsset> = {}
 
@@ -58,7 +56,6 @@ function createDraft(): Credential {
     url: '',
     typeFields: {},
     imageId: null,
-    categoryId: null,
     tagIds: [],
     notes: '',
     favorite: false,
@@ -126,7 +123,6 @@ export function CredentialFormDrawer({ open, initial, onClose }: CredentialFormD
   const addCredential = useVaultStore((state) => state.addCredential)
   const updateCredential = useVaultStore((state) => state.updateCredential)
 
-  const categories = payload?.categories ?? EMPTY_CATEGORIES
   const tags = payload?.tags ?? EMPTY_TAGS
   const images = payload?.images ?? EMPTY_IMAGES
 
@@ -439,22 +435,6 @@ export function CredentialFormDrawer({ open, initial, onClose }: CredentialFormD
 
           <section className="form-section">
             <h3 className="form-section-title">组织与识别</h3>
-
-            <Form.Item label="分类">
-              <Select
-                aria-label="分类"
-                allowClear
-                value={draft.categoryId ?? undefined}
-                placeholder="未分类"
-                options={categories.map((category: Category) => ({
-                  value: category.id,
-                  label: category.name
-                }))}
-                onChange={(value) =>
-                  updateDraft((current) => ({ ...current, categoryId: value ?? null }))
-                }
-              />
-            </Form.Item>
 
             <Form.Item
               label="标签"

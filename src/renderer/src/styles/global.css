@@ -822,6 +822,13 @@ body {
 }
 
 /* 统一图标按钮：32px 点击区、圆角悬停底，提示由 AntD Tooltip 提供。 */
+.credential-card-action-slot {
+  display: inline-block;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+}
+
 .icon-action-button.ant-btn {
   display: inline-flex;
   align-items: center;

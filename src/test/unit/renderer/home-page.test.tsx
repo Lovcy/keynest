@@ -16,7 +16,7 @@ function makePayload(overrides: Partial<VaultPayload['vault']> = {}): VaultPaylo
   const now = '2026-12-17T00:00:00.000Z'
   return {
     trash: [],
-    schemaVersion: 4,
+    schemaVersion: 5,
     vault: {
       id: '0f6c2c3e-8a1b-4c9e-9f7a-2b1d3e4f5a6b',
       name: '我的密码库',
@@ -27,7 +27,6 @@ function makePayload(overrides: Partial<VaultPayload['vault']> = {}): VaultPaylo
       settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 },
       ...overrides
     },
-    categories: [],
     tags: [],
     images: {},
     credentials: []

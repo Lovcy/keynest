@@ -42,13 +42,12 @@ describe('旧版本密码库格式兼容', () => {
 
     const unlocked = await unlockVaultFile(path, PASSWORD)
     try {
-      expect(unlocked.payload.schemaVersion).toBe(4)
+      expect(unlocked.payload.schemaVersion).toBe(5)
       expect(unlocked.payload.vault.name).toBe(NAME)
       expect(unlocked.payload.vault.settings).toEqual({
         autoLockMinutes: 15,
         clipboardClearSeconds: 30
       })
-      expect(unlocked.payload.categories).toHaveLength(7)
     } finally {
       unlocked.dek.fill(0)
     }

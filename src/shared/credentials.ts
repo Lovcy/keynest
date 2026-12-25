@@ -121,7 +121,7 @@ export function getMaskedCardNumber(cardNumber: string): string {
   return lastFour === '' ? '卡号已设置' : `•••• ${lastFour}`
 }
 
-/** 只返回可用于卡片摘要的非敏感信息。 */
+/** 只返回可用于卡片摘要的非敏感信息；没有可展示的摘要时返回空字符串。 */
 export function getCredentialSummary(credential: Credential): string {
   const host = getUrlHost(credential.url)
   if (host !== '') return host
@@ -136,7 +136,8 @@ export function getCredentialSummary(credential: Credential): string {
     const platform = credential.typeFields.platform?.trim()
     if (platform) return platform
   }
-  return getCredentialTypeLabel(credential.type)
+  // 类型已由卡片上的类型标签展示，没有网址时摘要不再重复类型名。
+  return ''
 }
 
 export function compareCredentialsForHome(first: Credential, second: Credential): number {

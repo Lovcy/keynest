@@ -54,7 +54,6 @@ describe('密码库完整生命周期', () => {
       password: PASSWORD,
       autoLockMinutes: 15
     })
-    expect(created.payload.categories).toHaveLength(7)
 
     const saved = await first.save(renamePayload(created.payload, RENAMED, 2))
     expect(saved.revision).toBe(2)

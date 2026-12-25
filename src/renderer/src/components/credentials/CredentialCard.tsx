@@ -7,8 +7,7 @@ import {
   PushpinFilled,
   PushpinOutlined,
   StarFilled,
-  StarOutlined,
-  TeamOutlined
+  StarOutlined
 } from '@ant-design/icons'
 import { App, Button, Card, Dropdown, Modal, Space, Tag, Tooltip } from 'antd'
 import type { MenuProps } from 'antd'
@@ -34,7 +33,6 @@ import { CredentialAvatar } from './CredentialAvatar'
 
 export interface CredentialCardProps {
   credential: Credential
-  categoryName: string | null
   tagNames: string[]
   image: ImageAsset | null
   matchedItemName?: string | null
@@ -45,7 +43,6 @@ type PendingAction = { type: 'copy'; kind: CopyKind }
 
 export function CredentialCard({
   credential,
-  categoryName,
   tagNames,
   image,
   matchedItemName = null,
@@ -186,7 +183,10 @@ export function CredentialCard({
                 icon={<GlobalOutlined />}
                 onClick={() => void actions.openUrl(credential.id, openableUrl)}
               />
-            ) : null}
+            ) : (
+              // 没有网址时占住同样的 32px，让收藏与更多按钮在各行之间保持对齐。
+              <span className="credential-card-action-slot" aria-hidden="true" />
+            )}
             <IconButton
               tooltip={credential.favorite ? '取消收藏' : '收藏'}
               label={`${credential.favorite ? '取消收藏' : '收藏'} ${credential.name}`}
@@ -211,11 +211,6 @@ export function CredentialCard({
             <Tag bordered={false} className="credential-chip is-type">
               {getCredentialTypeLabel(credential.type)}
             </Tag>
-            {categoryName ? (
-              <Tag bordered={false} className="credential-chip">
-                {categoryName}
-              </Tag>
-            ) : null}
             {tagNames.slice(0, 2).map((tagName) => (
               <Tag key={tagName} bordered={false} className="credential-chip">
                 {tagName}
@@ -232,8 +227,12 @@ export function CredentialCard({
               </Tag>
             ) : null}
           </div>
-          <div className="credential-card-summary" title={summary}>
-            {credential.url !== '' ? <GlobalOutlined aria-hidden /> : null}
+          <div className="credential-card-summary" title={summary || undefined}>
+            {/* 没有网址时图标留白占位，让摘要文字与有网址的行左对齐。 */}
+            <GlobalOutlined
+              aria-hidden
+              style={credential.url === '' ? { visibility: 'hidden' } : undefined}
+            />
             <span className="credential-card-summary-text">{summary}</span>
             {showCardNumber ? (
               <span className="credential-card-card-number">{maskedCardNumber}</span>
@@ -242,9 +241,6 @@ export function CredentialCard({
         </div>
 
         <div className="credential-card-footer">
-          <span className="credential-card-meta">
-            <TeamOutlined aria-hidden /> {credential.items.length} 个账号项
-          </span>
           <span className="credential-card-meta">
             <CalendarOutlined aria-hidden /> 创建于 {formatDate(credential.createdAt)}
           </span>

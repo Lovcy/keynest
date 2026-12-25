@@ -18,7 +18,6 @@ function makeCredential(overrides: Partial<Credential> = {}): Credential {
     url: '',
     typeFields: {},
     imageId: null,
-    categoryId: null,
     tagIds: [],
     notes: '',
     favorite: false,
@@ -34,7 +33,7 @@ function makeCredential(overrides: Partial<Credential> = {}): Credential {
 function makePayload(credentials: Credential[] = []): VaultPayload {
   return {
     trash: [],
-    schemaVersion: 4,
+    schemaVersion: 5,
     vault: {
       id: 'vault-1',
       name: '测试密码库',
@@ -44,7 +43,6 @@ function makePayload(credentials: Credential[] = []): VaultPayload {
       lastExportedAt: null,
       settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 }
     },
-    categories: [{ id: 'cat-1', name: '办公', builtin: true, order: 0 }],
     tags: [{ id: 'tag-1', name: '内部' }],
     images: {},
     credentials
@@ -87,13 +85,13 @@ afterEach(() => {
 })
 
 describe('CredentialFormDrawer', () => {
-  it('创建无网址凭据并支持分类与标签', async () => {
+  it('创建无网址凭据并支持标签', async () => {
     useVaultStore.getState().setPayload(makePayload())
     const onClose = vi.fn()
     render(<CredentialFormDrawer open initial={null} onClose={onClose} />)
 
     fireEvent.change(screen.getByLabelText('凭据名称'), { target: { value: '公司后台' } })
-    await chooseOption('分类', '办公')
+    await chooseOption('标签', '内部')
     fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }))
 
     await waitFor(() => expect(onClose).toHaveBeenCalled())
@@ -102,7 +100,7 @@ describe('CredentialFormDrawer', () => {
       name: '公司后台',
       url: '',
       type: 'website',
-      categoryId: 'cat-1'
+      tagIds: ['tag-1']
     })
   })
 

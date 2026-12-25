@@ -33,7 +33,6 @@ function credential(overrides: Partial<Credential> = {}): Credential {
     url: '',
     typeFields: {},
     imageId: null,
-    categoryId: null,
     tagIds: [],
     notes: '',
     favorite: false,
@@ -49,7 +48,7 @@ function credential(overrides: Partial<Credential> = {}): Credential {
 function payload(credentials: Credential[]): VaultPayload {
   return {
     trash: [],
-    schemaVersion: 4,
+    schemaVersion: 5,
     vault: {
       id: 'vault-1',
       name: '测试密码库',
@@ -59,10 +58,6 @@ function payload(credentials: Credential[]): VaultPayload {
       lastExportedAt: null,
       settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 }
     },
-    categories: [
-      { id: 'cat-office', name: '办公', builtin: true, order: 0 },
-      { id: 'cat-finance', name: '财务', builtin: false, order: 1 }
-    ],
     tags: [
       { id: 'tag-internal', name: '内部' },
       { id: 'tag-important', name: '重要' }
@@ -86,7 +81,6 @@ describe('搜索索引字段范围', () => {
       type: 'bank-card',
       url: 'https://bank.example.test/login',
       typeFields: { bankName: '示例银行', cardNumber: '6225880000001234', holder: '张三' },
-      categoryId: 'cat-office',
       tagIds: ['tag-internal'],
       notes: '运维备用',
       items: [
@@ -110,7 +104,6 @@ describe('搜索索引字段范围', () => {
       '银行卡',
       'bank.example.test',
       '示例银行',
-      '办公',
       '内部',
       '运维备用',
       '主号',
@@ -173,13 +166,11 @@ describe('筛选数量统计', () => {
     const bank = credential({
       id: 'bank',
       type: 'bank-card',
-      categoryId: 'cat-office',
       tagIds: ['tag-internal', 'tag-important']
     })
     const site = credential({
       id: 'site',
       type: 'website',
-      categoryId: 'cat-finance',
       tagIds: ['tag-internal']
     })
 
@@ -193,46 +184,42 @@ describe('筛选数量统计', () => {
       'bank-card': 1,
       other: 0
     })
-    expect(counts.byCategory).toEqual({ 'cat-office': 1, 'cat-finance': 1 })
     expect(counts.byTag).toEqual({ 'tag-internal': 2, 'tag-important': 1 })
   })
 
-  it('空列表时所有类型为 0，分类与标签为空', () => {
+  it('空列表时所有类型为 0，标签为空', () => {
     const counts = countCredentialFacets([])
 
     expect(Object.values(counts.byType)).toEqual([0, 0, 0, 0, 0, 0])
-    expect(counts.byCategory).toEqual({})
     expect(counts.byTag).toEqual({})
   })
 })
 
-describe('类型、分类与标签筛选', () => {
+describe('类型与标签筛选', () => {
   const bank = credential({
     id: 'bank',
     type: 'bank-card',
-    categoryId: 'cat-office',
     tagIds: ['tag-internal', 'tag-important']
   })
   const site = credential({
     id: 'site',
     type: 'website',
-    categoryId: 'cat-finance',
     tagIds: ['tag-internal']
   })
   const game = credential({
     id: 'game',
     type: 'game',
-    categoryId: 'cat-office',
     tagIds: ['tag-important']
   })
   const index = buildSearchIndex(payload([bank, site, game]))
 
-  it('类型与分类组合', () => {
+  it('类型筛选', () => {
     expect(
       searchCredentials(index, { type: 'bank-card' }).map((match) => match.credentialId)
     ).toEqual(['bank'])
-    expect(searchCredentials(index, { categoryId: 'cat-finance' })).toHaveLength(1)
-    expect(searchCredentials(index, { type: 'game', categoryId: 'cat-finance' })).toEqual([])
+    expect(searchCredentials(index, { type: 'game' }).map((match) => match.credentialId)).toEqual([
+      'game'
+    ])
   })
 
   it('多个标签全部命中', () => {

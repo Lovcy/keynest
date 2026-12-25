@@ -6,14 +6,7 @@ import {
   mergePayload,
   normalizeAccountKey
 } from '@shared/merge'
-import type {
-  Category,
-  Credential,
-  CredentialItem,
-  ImageAsset,
-  Tag,
-  VaultPayload
-} from '@shared/types/vault'
+import type { Credential, CredentialItem, ImageAsset, Tag, VaultPayload } from '@shared/types/vault'
 
 const NOW = '2026-12-19T00:00:00.000Z'
 
@@ -40,7 +33,6 @@ function credential(overrides: Partial<Credential> = {}): Credential {
     url: 'https://example.test/login',
     typeFields: {},
     imageId: null,
-    categoryId: null,
     tagIds: [],
     notes: '',
     favorite: false,
@@ -51,10 +43,6 @@ function credential(overrides: Partial<Credential> = {}): Credential {
     lastUsedAt: null,
     ...overrides
   }
-}
-
-function category(id: string, name: string): Category {
-  return { id, name, builtin: true, order: 0 }
 }
 
 function tag(id: string, name: string): Tag {
@@ -75,7 +63,7 @@ function image(id: string): ImageAsset {
 function payload(overrides: Partial<VaultPayload> = {}): VaultPayload {
   return {
     trash: [],
-    schemaVersion: 4,
+    schemaVersion: 5,
     vault: {
       id: 'vault-1',
       name: '当前密码库',
@@ -85,7 +73,6 @@ function payload(overrides: Partial<VaultPayload> = {}): VaultPayload {
       lastExportedAt: null,
       settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 }
     },
-    categories: [category('cat-current', '办公')],
     tags: [tag('tag-current', '工作')],
     images: {},
     credentials: [credential()],
@@ -234,16 +221,14 @@ describe('applyOverwrite', () => {
 })
 
 describe('mergePayload', () => {
-  it('无冲突时生成新 ID 并复用分类、标签与图片', () => {
+  it('无冲突时生成新 ID 并复用标签与图片', () => {
     const incoming = payload({
-      categories: [category('cat-incoming', ' 办公 ')],
       tags: [tag('tag-incoming', '工作')],
       images: { ['a'.repeat(64)]: image('a'.repeat(64)) },
       credentials: [
         credential({
           id: 'incoming',
           url: 'https://other.test/login',
-          categoryId: 'cat-incoming',
           tagIds: ['tag-incoming'],
           imageId: 'a'.repeat(64),
           items: [item({ id: 'incoming-item' })]
@@ -268,9 +253,7 @@ describe('mergePayload', () => {
     const added = result.payload.credentials[1]
     expect(added.id).not.toBe('incoming')
     expect(added.items[0].id).not.toBe('incoming-item')
-    expect(added.categoryId).toBe('cat-current')
     expect(added.tagIds).toEqual(['tag-current'])
-    expect(result.payload.categories).toHaveLength(1)
     expect(result.payload.tags).toHaveLength(1)
     expect(result.payload.images['a'.repeat(64)]).toBeDefined()
     expect(result.payload.vault.revision).toBe(2)

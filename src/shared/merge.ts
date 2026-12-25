@@ -5,7 +5,6 @@ import {
   shouldRecordPasswordHistory
 } from './password-history'
 import type {
-  Category,
   Credential,
   CredentialItem,
   CredentialType,
@@ -159,7 +158,6 @@ export function applyOverwrite(
       revision: current.vault.revision + 1,
       lastExportedAt
     },
-    categories: incoming.categories,
     tags: incoming.tags,
     images: incoming.images,
     credentials: incoming.credentials,
@@ -183,11 +181,6 @@ export function mergePayload(
     addedImages: 0
   }
 
-  const { categories, categoryMap } = mergeCategories(
-    current.categories,
-    incoming.categories,
-    newId
-  )
   const { tags, tagMap } = mergeTags(current.tags, incoming.tags, newId)
   const { images, addedImages } = mergeImages(current.images, incoming.images)
   stats.addedImages = addedImages
@@ -207,7 +200,6 @@ export function mergePayload(
       ...credential,
       id,
       imageId: credential.imageId,
-      categoryId: credential.categoryId ? (categoryMap.get(credential.categoryId) ?? null) : null,
       tagIds: credential.tagIds
         .map((tagId) => tagMap.get(tagId))
         .filter((tagId): tagId is string => Boolean(tagId)),
@@ -248,7 +240,6 @@ export function mergePayload(
       newId,
       now,
       stats,
-      categoryMap,
       tagMap
     )
     credentials[existingIndex] = merged
@@ -264,7 +255,6 @@ export function mergePayload(
         revision: current.vault.revision + 1,
         lastExportedAt: laterTimestamp(current.vault.lastExportedAt, incoming.vault.lastExportedAt)
       },
-      categories,
       tags,
       images,
       credentials,
@@ -283,7 +273,6 @@ function mergeCredential(
   newId: () => string,
   now: string,
   stats: ImportApplyStats,
-  categoryMap: Map<string, string>,
   tagMap: Map<string, string>
 ): Credential {
   const items = [...existing.items]
@@ -356,7 +345,6 @@ function mergeCredential(
     url: incoming.url,
     typeFields: incoming.typeFields,
     imageId: incoming.imageId,
-    categoryId: incoming.categoryId ? (categoryMap.get(incoming.categoryId) ?? null) : null,
     tagIds: incoming.tagIds
       .map((tagId) => tagMap.get(tagId))
       .filter((tagId): tagId is string => Boolean(tagId)),
@@ -366,28 +354,6 @@ function mergeCredential(
     items: normalizedItems,
     updatedAt: now
   }
-}
-
-function mergeCategories(
-  current: Category[],
-  incoming: Category[],
-  newId: () => string
-): { categories: Category[]; categoryMap: Map<string, string> } {
-  const categories = [...current]
-  const categoryMap = new Map<string, string>()
-  for (const category of incoming) {
-    const existing = categories.find(
-      (entry) => normalizeTaxonomyName(entry.name) === normalizeTaxonomyName(category.name)
-    )
-    if (existing) {
-      categoryMap.set(category.id, existing.id)
-      continue
-    }
-    const added = { ...category, id: newId() }
-    categories.push(added)
-    categoryMap.set(category.id, added.id)
-  }
-  return { categories, categoryMap }
 }
 
 function mergeTags(

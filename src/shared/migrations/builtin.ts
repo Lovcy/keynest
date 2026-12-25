@@ -10,8 +10,10 @@
 import type { MigrationFunction } from './index'
 import { migrateV2ToV3 } from './v2-to-v3'
 import { migrateV3ToV4 } from './v3-to-v4'
+import { migrateV4ToV5 } from './v4-to-v5'
 
 export const BUILTIN_MIGRATIONS: ReadonlyArray<readonly [number, MigrationFunction]> = [
   [2, migrateV2ToV3],
-  [3, migrateV3ToV4]
+  [3, migrateV3ToV4],
+  [4, migrateV4ToV5]
 ]

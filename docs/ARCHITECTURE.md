@@ -81,7 +81,7 @@ src/
 │  ├─ credentials.ts        凭据类型、字段白名单、默认项与摘要规则
 │  ├─ images.ts             图片内容识别、体积限制与 SVG 黑名单
 │  ├─ payload-integrity.ts  引用/唯一性/默认项校验与未引用图片清理
-│  ├─ taxonomy.ts           分类/标签名称规范化与判重
+│  ├─ taxonomy.ts           标签名称规范化与判重
 │  ├─ url.ts                可选网址规范化与摘要
 │  ├─ search.ts            搜索索引、关键词匹配、筛选与结果排序（纯函数）
 │  ├─ merge.ts             导入冲突判定、覆盖与合并（纯函数）
@@ -161,7 +161,7 @@ payload 调 `src/shared/security-audit.ts` 的 `auditPayload(payload, Date.now()
 **回收站**：侧边栏「回收站」进入 `/vault/trash` → `TrashPage` 读取 `payload.trash`，按
 `deletedAt` 倒序展示凭据名称、删除时间与账号项数量。删除凭据（`vault-store.deleteCredential`）
 把整条凭据搬到 `trash` 头部而不是移除；`restoreTrashEntry` 恢复时同 id 已存在则生成新 id、
-原分类已删除置未分类、原标签已删除忽略；`purgeTrashEntry` / `emptyTrash` 永久删除。
+原标签已删除忽略；`purgeTrashEntry` / `emptyTrash` 永久删除。
 `pruneUnusedImages` 的图片引用扫描同时纳入 `trash[].credential`，因此回收站中的图片不会被
 提前清理，只有永久删除后才参与清理。回收站最多 5000 条，满时删除返回 `false` 并提示先清理；
 默认不自动清理。回收站内容不进入首页、搜索、最近使用、安全检测、导出与导入。
@@ -176,7 +176,7 @@ DEK 与 salt 调 `createVaultContainer` 重新加密 payload → `writeFileAtomi
 判定网站/账号冲突并在内存中生成覆盖或合并后的 payload；确认后先调
 `vault:create-safety-backup` 创建 `pre-import` 备份，备份失败即中止，再由 `vault:save`
 原子写入。覆盖保留当前 `vault.id`、`createdAt`、`settings` 与主密码；合并按规范化 URL、
-账号名、分类/标签名称与图片哈希复用或新建，`vaultId` 相同仅允许覆盖。
+账号名、标签名称与图片哈希复用或新建，`vaultId` 相同仅允许覆盖。
 
 **第三方 CSV 导入**：`dialog:pick-external-import-file` 授权 `.csv` 路径 → `vault:parse-external-import`
 → Main 用 `fs.stat` 先校验大小上限（16 MiB）、读文件、调用 `src/shared/import/` 纯函数解析，
@@ -288,7 +288,7 @@ Chrome 与 Edge 的 `NativeMessagingHosts` 注册表项；卸载时 NSIS 的 `cu
 按队列返回临时路径的替身，不进入业务 handler。核心流程覆盖创建、关闭重开、错误/正确解锁、
 凭据 CRUD/收藏/搜索/删除、锁定清理与加密导入导出；运行方式见 `docs/E2E.md`。
 
-性能基准使用同一启动方式，在临时密码库中构造 500 条凭据、1,000 个账号项、分类、标签与
+性能基准使用同一启动方式，在临时密码库中构造 500 条凭据、1,000 个账号项、标签与
 1 张图片引用，重新解锁后测量首页首屏与搜索。首页列表按窗口滚动做行虚拟化
 （`@tanstack/react-virtual`），按容器宽度计算响应式列数，只挂载可见行与少量 overscan；
 搜索仍由 `src/shared/search.ts` 纯函数完成。基线、结果与阈值判定见 `docs/PERFORMANCE.md`，
@@ -347,16 +347,16 @@ IPC handler、preload 契约、导入导出与合并冲突、
 - 原子保存、mtime/size 外部修改检测、路径授权。
 - 六类凭据与账号项 CRUD、类型切换确认、默认项、删除确认。
 - PNG/JPEG/WebP/SVG 图片校验、SHA-256 内容寻址、未引用图片清理。
-- 分类/标签管理、收藏/置顶、首页卡片与详情明文显示（FR-012）。
+- 标签管理、收藏/置顶、首页卡片与详情明文显示（FR-012）。
 - 保存前引用存在性、ID 唯一性、默认项唯一性和图片内容完整性校验。
-- 本地全文搜索、类型/分类/标签筛选、命中账号项标注与结果空态。
+- 本地全文搜索、类型/标签筛选、命中账号项标注与结果空态。
 - 首页收藏预览、按创建时间倒序的默认排序与最近使用记录写入。
 - 详情与卡片按字段复制账号/邮箱地址/密码/PIN，完整卡号只在详情复制。
 - 打开网站与快捷登录（打开网站并复制用户名，不复制密码、不自动填充）。
 - 剪贴板按 `clipboardClearSeconds` 到期清理，锁定、关闭、退出时清理本应用内容。
 - 加密导出（自定义密码或重新输入主密码，新 DEK/salt）、解密导入预览与非敏感统计。
 - 覆盖导入（保留当前 vaultId/createdAt/settings/名称可选）与合并导入（规范化 URL/账号、
-  分类/标签/图片复用、三种站点与账号冲突策略、批量与逐项选择）。
+  标签/图片复用、三种站点与账号冲突策略、批量与逐项选择）。
 - 同源备份识别与合并阻断、导入前 `pre-import` 备份、改密前 `pre-rekey` 备份、迁移前
   `pre-migration` 备份、每会话一次 `.bak` 兜底备份（各备份保留最近 3 份）。
 - 修改主密码：验证旧密码与会话 DEK，复用 DEK 更新 salt/KEK，保持当前会话解锁。
@@ -390,7 +390,7 @@ IPC handler、preload 契约、导入导出与合并冲突、
   恢复前二次确认、超过 5 条折叠）。
 - 回收站：`VaultPayload.trash`（`TrashEntry = { id, credential, deletedAt }`，上限 5000）、
   payload `schemaVersion = 4` 与内置 3→4 迁移、删除改软删除、恢复（同 id 换新 id、
-  分类/标签缺失降级）、永久删除与清空、`/vault/trash` 页面、图片引用扫描纳入回收站、
+  标签缺失降级）、永久删除与清空、`/vault/trash` 页面、图片引用扫描纳入回收站、
   导出与导入剥离回收站。
 
 仍为占位或后续增量：

@@ -64,7 +64,6 @@ test('500 条凭据性能基准', async () => {
         }))
         payload.tags.push(...tags)
         payload.images[benchmarkImage.id] = benchmarkImage
-        const categoryIds = payload.categories.map((category) => category.id)
 
         payload.credentials = Array.from({ length: 500 }, (_, index) => {
           const sequence = index + 1
@@ -90,7 +89,6 @@ test('500 条凭据性能基准', async () => {
             url: `https://site${serial}.example.test/login`,
             typeFields: {},
             imageId: sequence <= 25 ? benchmarkImage.id : null,
-            categoryId: categoryIds.length > 0 ? categoryIds[index % categoryIds.length] : null,
             tagIds: [tags[index % tags.length].id, tags[(index + 1) % tags.length].id],
             notes: `基准测试 ${serial} 的备注，仅用于性能测量。`,
             favorite: false,
@@ -116,7 +114,6 @@ test('500 条凭据性能基准', async () => {
             (total, credential) => total + credential.items.length,
             0
           ),
-          categories: payload.categories.length,
           tags: payload.tags.length,
           images: Object.keys(payload.images).length
         }
@@ -127,11 +124,9 @@ test('500 条凭据性能基准', async () => {
     expect(dataset).toEqual({
       credentials: CREDENTIAL_COUNT,
       items: ITEM_COUNT,
-      categories: expect.any(Number),
       tags: 5,
       images: 1
     })
-    expect(dataset.categories).toBeGreaterThan(0)
     await expect(app.page.getByPlaceholder('输入主密码')).toBeVisible()
 
     const iterations: Array<{

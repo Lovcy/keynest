@@ -110,7 +110,6 @@ export function planBrowserSave(
       url,
       typeFields: {},
       imageId: null,
-      categoryId: null,
       tagIds: [],
       notes: '',
       favorite: false,

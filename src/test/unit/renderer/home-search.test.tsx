@@ -35,7 +35,6 @@ function credential(overrides: Partial<Credential> = {}): Credential {
     url: '',
     typeFields: {},
     imageId: null,
-    categoryId: null,
     tagIds: [],
     notes: '',
     favorite: false,
@@ -51,7 +50,7 @@ function credential(overrides: Partial<Credential> = {}): Credential {
 function payload(credentials: Credential[]): VaultPayload {
   return {
     trash: [],
-    schemaVersion: 4,
+    schemaVersion: 5,
     vault: {
       id: 'vault-1',
       name: '测试密码库',
@@ -61,10 +60,6 @@ function payload(credentials: Credential[]): VaultPayload {
       lastExportedAt: null,
       settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 }
     },
-    categories: [
-      { id: 'cat-1', name: '办公', builtin: true, order: 0 },
-      { id: 'cat-2', name: '个人', builtin: true, order: 1 }
-    ],
     tags: [
       { id: 'tag-1', name: '工作' },
       { id: 'tag-2', name: '重要' }
@@ -219,20 +214,20 @@ describe('HomePage 搜索', () => {
 })
 
 describe('HomePage 筛选', () => {
-  it('类型与分类同时生效', async () => {
+  it('类型与标签同时生效', async () => {
     useVaultStore
       .getState()
       .setPayload(
         payload([
-          credential({ id: 'c1', name: '办公网站', type: 'website', categoryId: 'cat-1' }),
-          credential({ id: 'c2', name: '办公银行卡', type: 'bank-card', categoryId: 'cat-1' }),
-          credential({ id: 'c3', name: '个人银行卡', type: 'bank-card', categoryId: 'cat-2' })
+          credential({ id: 'c1', name: '办公网站', type: 'website', tagIds: ['tag-1'] }),
+          credential({ id: 'c2', name: '办公银行卡', type: 'bank-card', tagIds: ['tag-1'] }),
+          credential({ id: 'c3', name: '个人银行卡', type: 'bank-card', tagIds: ['tag-2'] })
         ])
       )
     renderHome()
 
     await chooseOption('筛选类型', '银行卡')
-    await chooseOption('筛选分类', '办公')
+    await chooseOption('筛选标签', '工作')
 
     await waitFor(() => expect(mainListCards()).toHaveLength(1))
     expect(within(mainListCards()[0]).getByText('办公银行卡')).toBeInTheDocument()
@@ -265,10 +260,9 @@ describe('HomePage 筛选', () => {
           id: 'c1',
           name: '办公网站',
           type: 'website',
-          categoryId: 'cat-1',
           tagIds: ['tag-1']
         }),
-        credential({ id: 'c2', name: '个人邮箱', type: 'email', categoryId: 'cat-2' })
+        credential({ id: 'c2', name: '个人邮箱', type: 'email' })
       ])
     )
     renderHome()
@@ -282,14 +276,6 @@ describe('HomePage 筛选', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByText('游戏 (0)', { selector: '.ant-select-item-option-content' })
-    ).toBeInTheDocument()
-
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: '筛选分类' }))
-    expect(
-      await screen.findByText('办公 (1)', { selector: '.ant-select-item-option-content' })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText('个人 (1)', { selector: '.ant-select-item-option-content' })
     ).toBeInTheDocument()
 
     fireEvent.mouseDown(screen.getByRole('combobox', { name: '筛选标签' }))
@@ -308,10 +294,9 @@ describe('HomePage 筛选', () => {
           id: 'c1',
           name: '办公网站',
           type: 'website',
-          categoryId: 'cat-1',
           tagIds: ['tag-1']
         }),
-        credential({ id: 'c2', name: '个人邮箱', type: 'email', categoryId: 'cat-2' })
+        credential({ id: 'c2', name: '个人邮箱', type: 'email', tagIds: ['tag-2'] })
       ])
     )
     renderHome()
@@ -319,18 +304,18 @@ describe('HomePage 筛选', () => {
     fireEvent.change(screen.getByLabelText('搜索凭据'), { target: { value: '个人' } })
     await waitFor(() => expect(screen.getByText('搜索结果')).toBeInTheDocument())
 
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: '筛选分类' }))
-    const officeOption = await screen.findByText('办公 (1)', {
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: '筛选标签' }))
+    const workOption = await screen.findByText('工作 (1)', {
       selector: '.ant-select-item-option-content'
     })
-    const officeOptionElement = officeOption.closest('.ant-select-item-option')
-    if (!(officeOptionElement instanceof HTMLElement)) throw new Error('option not found: 办公')
-    fireEvent.mouseDown(officeOptionElement)
-    fireEvent.click(officeOptionElement)
+    const workOptionElement = workOption.closest('.ant-select-item-option')
+    if (!(workOptionElement instanceof HTMLElement)) throw new Error('option not found: 工作')
+    fireEvent.mouseDown(workOptionElement)
+    fireEvent.click(workOptionElement)
 
     await waitFor(() => expect(screen.getByText('没有匹配的凭据')).toBeInTheDocument())
     const selectedItem = document.querySelector('.ant-select-selection-item')
-    expect(selectedItem).toHaveTextContent('办公')
+    expect(selectedItem).toHaveTextContent('工作')
     expect(selectedItem).not.toHaveTextContent('(1)')
 
     fireEvent.mouseDown(screen.getByRole('combobox', { name: '筛选类型' }))
@@ -342,14 +327,13 @@ describe('HomePage 筛选', () => {
     ).toBeInTheDocument()
   })
 
-  it('分类或标签被删除后清除无效筛选', async () => {
+  it('标签被删除后清除无效筛选', async () => {
     useVaultStore.getState().setPayload(payload([credential({ id: 'c1', name: '示例' })]))
-    useUiStore.getState().setFilters({ categoryId: 'cat-missing', tagIds: ['tag-missing'] })
+    useUiStore.getState().setFilters({ tagIds: ['tag-missing'] })
     renderHome()
 
     await waitFor(() => {
       const state = useUiStore.getState()
-      expect(state.categoryId).toBeNull()
       expect(state.tagIds).toEqual([])
     })
     expect(screen.queryByText('搜索结果')).not.toBeInTheDocument()

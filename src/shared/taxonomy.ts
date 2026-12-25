@@ -5,7 +5,7 @@ export interface TaxonomyNamedItem {
 
 export const TAXONOMY_NAME_MAX_LENGTH = 32
 
-/** 分类/标签判重键：NFKC、去首尾空白、忽略大小写。 */
+/** 标签判重键：NFKC、去首尾空白、忽略大小写。 */
 export function normalizeTaxonomyName(name: string): string {
   return name.trim().normalize('NFKC').toLowerCase()
 }

@@ -26,7 +26,6 @@ function credential(overrides: Partial<Credential> = {}): Credential {
     url: '',
     typeFields: {},
     imageId: null,
-    categoryId: null,
     tagIds: [],
     notes: '',
     favorite: false,
@@ -42,7 +41,7 @@ function credential(overrides: Partial<Credential> = {}): Credential {
 function payload(): VaultPayload {
   return {
     trash: [],
-    schemaVersion: 4,
+    schemaVersion: 5,
     vault: {
       id: 'vault-1',
       name: '测试密码库',
@@ -52,17 +51,12 @@ function payload(): VaultPayload {
       lastExportedAt: null,
       settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 }
     },
-    categories: [
-      { id: 'builtin', name: '办公', builtin: true, order: 0 },
-      { id: 'custom', name: '自定义', builtin: false, order: 1 }
-    ],
     tags: [{ id: 'tag-1', name: '内部' }],
     images: { [IMAGE_A]: imageAsset(IMAGE_A) },
     credentials: [
       credential({
         id: 'c1',
         imageId: IMAGE_A,
-        categoryId: 'custom',
         tagIds: ['tag-1']
       })
     ]
@@ -365,24 +359,6 @@ describe('回收站 action', () => {
     expect(credentials[1]?.id).not.toBe('c1')
   })
 
-  it('恢复时原分类已删除则置为未分类', () => {
-    const base = payload()
-    useVaultStore.getState().setPayload({
-      ...base,
-      credentials: [],
-      trash: [
-        {
-          id: 't1',
-          credential: credential({ id: 'c9', categoryId: 'removed-category' }),
-          deletedAt: NOW
-        }
-      ]
-    })
-
-    expect(useVaultStore.getState().restoreTrashEntry('t1')).toBe(true)
-    expect(useVaultStore.getState().payload?.credentials[0]?.categoryId).toBeNull()
-  })
-
   it('恢复时忽略已删除的标签', () => {
     const base = payload()
     useVaultStore.getState().setPayload({
@@ -456,18 +432,7 @@ describe('回收站 action', () => {
   })
 })
 
-describe('分类与标签 action', () => {
-  it('内置分类不可删除，删除自定义分类置为未分类', () => {
-    expect(useVaultStore.getState().deleteCategory('builtin')).toEqual({
-      ok: false,
-      reason: 'builtin'
-    })
-    expect(useVaultStore.getState().payload?.vault.revision).toBe(1)
-
-    expect(useVaultStore.getState().deleteCategory('custom')).toEqual({ ok: true, id: 'custom' })
-    expect(useVaultStore.getState().payload?.credentials[0].categoryId).toBeNull()
-  })
-
+describe('标签 action', () => {
   it('删除标签解除凭据关联但不删除凭据', () => {
     expect(useVaultStore.getState().deleteTag('tag-1')).toEqual({ ok: true, id: 'tag-1' })
     const state = useVaultStore.getState()
@@ -476,19 +441,11 @@ describe('分类与标签 action', () => {
     expect(state.payload?.credentials).toHaveLength(1)
   })
 
-  it('重名分类与标签被拒绝', () => {
-    expect(useVaultStore.getState().createCategory(' 办公 ')).toEqual({
-      ok: false,
-      reason: 'duplicate'
-    })
+  it('重名标签被拒绝', () => {
     expect(useVaultStore.getState().createTag('内部')).toEqual({ ok: false, reason: 'duplicate' })
   })
 
   it('重命名为自身名称允许，重复名称拒绝', () => {
-    expect(useVaultStore.getState().renameCategory('custom', '自定义')).toEqual({
-      ok: true,
-      id: 'custom'
-    })
     expect(useVaultStore.getState().renameTag('tag-1', '内部')).toEqual({
       ok: true,
       id: 'tag-1'

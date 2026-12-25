@@ -36,7 +36,6 @@ async function createSession(): Promise<SessionService> {
 function buildPayload(created: VaultPayload): VaultPayload {
   const now = '2026-12-17T00:00:00.000Z'
   const imageId = createHash('sha256').update(PNG_BYTES).digest('hex')
-  const categoryId = created.categories[0].id
   const tagId = randomUUID()
 
   return {
@@ -65,7 +64,6 @@ function buildPayload(created: VaultPayload): VaultPayload {
         url: '',
         typeFields: { bankName: '示例银行', cardNumber: CARD_NUMBER, holder: HOLDER },
         imageId,
-        categoryId,
         tagIds: [tagId],
         notes: CREDENTIAL_NOTES,
         favorite: true,
@@ -129,7 +127,6 @@ describe('凭据管理集成', () => {
     expect(credential).toMatchObject({
       name: '日常储蓄卡',
       type: 'bank-card',
-      categoryId: payload.credentials[0].categoryId,
       favorite: true,
       pinned: true,
       notes: CREDENTIAL_NOTES

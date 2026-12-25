@@ -26,7 +26,7 @@ function imageAsset(bytes: Uint8Array, mime: ImageAsset['mime'] = 'image/png'): 
 function payloadWith(image: ImageAsset): VaultPayload {
   return {
     trash: [],
-    schemaVersion: 4,
+    schemaVersion: 5,
     vault: {
       id: '55555555-5555-4555-8555-555555555555',
       name: '测试密码库',
@@ -36,7 +36,6 @@ function payloadWith(image: ImageAsset): VaultPayload {
       lastExportedAt: null,
       settings: { autoLockMinutes: 15, clipboardClearSeconds: 30 }
     },
-    categories: [],
     tags: [],
     images: { [image.id]: image },
     credentials: []
