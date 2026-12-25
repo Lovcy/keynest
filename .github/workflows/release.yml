@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify
+        run: npm run verify
+
+      - name: Build installers
+        run: npm run dist
+
+      - name: Generate checksums, license report and release notes
+        run: |
+          npm run report:hashes
+          npm run report:licenses
+          npm run release:notes
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: dist/RELEASE-NOTES.md
+          fail_on_unmatched_files: true
+          files: |
+            dist/KeyNest-Setup-*.exe
+            dist/KeyNest-Portable-*.exe
+            dist/SHA256SUMS.txt
+            docs/THIRD_PARTY_LICENSES.md
+            docs/PRIVACY.md

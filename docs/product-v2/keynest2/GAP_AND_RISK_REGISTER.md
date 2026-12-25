@@ -11,7 +11,7 @@
 | R2 | 迁移模块为空壳，schemaVersion 已定 2 | `src/shared/migrations/index.ts` 仅 `export {}` | 加字段（历史/回收站）需升版本并实现迁移/回滚 | 阶段 1 实现幂等迁移 + 加密备份 |
 | R3 | 生产依赖 3 个漏洞 | `docs/M8-DELIVERY-REPORT.md` §6：react-router(high)、react-router-dom(moderate)、zod(high) | 需破坏性主版本升级（react-router 7 / zod 4） | 独立变更评估；当前风险面为本地恶意文件 |
 | R4 | 无跨进程文件锁 | 仅 `app.requestSingleInstanceLock()`（`src/main/index.ts:29`） | 同一 vault 多实例可能互相覆盖 | 阶段 1 引入 FileLock/统一写入队列 |
-| R5 | 产物未签名 | `electron-builder.yml` | SmartScreen 提示“未知发布者” | 阶段 8 引入 Authenticode 签名 |
+| R5 | ~~产物未签名~~ **已接受（2026-12-24）** | `electron-builder.yml` | 个人开发者无企业主体，SmartScreen 提示「未知发布者」，需引导「更多信息 → 仍要运行」 | 移出 2.0 范围；取得企业主体资质后重新评估 |
 
 ## B. 中风险（需在设计中明确）
 
@@ -35,6 +35,7 @@
 | R16 | 表单无字段级错误 | `CredentialFormDrawer.tsx:256-310` | 错误只显示顶部 Alert |
 | R17 | 抽屉关闭即丢弃草稿 | `CredentialFormDrawer.tsx:316-327` | 误关导致编辑丢失 |
 | R18 | 关闭密码库无二次确认 | `VaultShell.tsx:97-117` | 危险操作缺确认 |
+| R19 | 无自动更新 | 无 `electron-updater`/`publish` 配置 | 用户需手动从 GitHub Releases 下载安装包覆盖升级；已决定移出 2.0 范围（未签名产物不宜自动更新） |
 
 ## D. 安全边界（不得放宽）
 

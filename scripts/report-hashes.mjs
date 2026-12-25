@@ -5,6 +5,15 @@ import { join, resolve } from 'node:path'
 const distDir = resolve('dist')
 const docsDir = resolve('docs')
 
+/** 从 electron-builder.yml 读取 productName，只收录本次构建的产物，
+ * 避免 dist/ 里残留的旧产品名安装包被算进校验和清单与 Release 资产。 */
+async function readProductName() {
+  const yml = await readFile(resolve('electron-builder.yml'), 'utf8')
+  const match = /^productName:\s*(.+)$/m.exec(yml)
+  if (!match) throw new Error('electron-builder.yml 缺少 productName')
+  return match[1].trim().replace(/^["']|["']$/g, '')
+}
+
 async function main() {
   let entries
   try {
@@ -15,8 +24,11 @@ async function main() {
     return
   }
 
+  const prefix = `${await readProductName()}-`
   const artifacts = []
-  for (const name of entries.filter((entry) => entry.toLowerCase().endsWith('.exe')).sort()) {
+  for (const name of entries
+    .filter((entry) => entry.toLowerCase().endsWith('.exe') && entry.startsWith(prefix))
+    .sort()) {
     const filePath = join(distDir, name)
     const fileStat = await stat(filePath)
     if (!fileStat.isFile()) continue
@@ -30,7 +42,7 @@ async function main() {
   }
 
   if (artifacts.length === 0) {
-    console.error('dist 目录中没有 .exe 产物')
+    console.error(`dist 目录中没有 ${prefix}*.exe 产物`)
     process.exitCode = 1
     return
   }
@@ -43,10 +55,18 @@ async function main() {
     'utf8'
   )
 
+  // 纯文本清单放在 dist/ 下，与产物同级，方便用户直接 `certutil -hashfile` 或
+  // `Get-FileHash` 逐条核对；JSON 继续供 CI 与脚本消费。
+  const checksumLines = artifacts
+    .map((artifact) => `${artifact.sha256}  ${artifact.file.slice('dist/'.length)}`)
+    .join('\n')
+  await writeFile(join(distDir, 'SHA256SUMS.txt'), `${checksumLines}\n`, 'utf8')
+
   for (const artifact of artifacts) {
     console.log(`${artifact.file}\t${artifact.sizeMb} MB\t${artifact.sha256}`)
   }
   console.log('产物哈希已写入 docs/artifact-hashes.json')
+  console.log(`校验和清单已写入 dist/SHA256SUMS.txt（${artifacts.length} 条）`)
 }
 
 await main()

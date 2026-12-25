@@ -29,6 +29,47 @@ KeyNest 把全部凭据保存在你自己选择的 `.vault` 文件中，用主�
 
 应用不加载远程资源：无 CDN、无远程字体、无在线图标，CSP 为 `connect-src 'none'`。
 
+## 下载与安装
+
+所有版本发布在 GitHub Releases，历史版本长期保留、可随时下载：
+
+<https://github.com/Lovcy/keynest/releases>
+
+每个 Release 包含：
+
+| 文件 | 说明 |
+| --- | --- |
+| `KeyNest-Setup-<version>.exe` | NSIS 安装包（per-user，可选安装目录） |
+| `KeyNest-Portable-<version>.exe` | 免安装单文件，数据写在可执行文件旁的 `data/` |
+| `SHA256SUMS.txt` | 校验和清单 |
+| 版本说明 | Release 正文，取自 `CHANGELOG.md` |
+
+### 首次运行的 SmartScreen 提示
+
+产物**未做代码签名**。首次运行时 Windows SmartScreen 会提示「未知发布者」，点「更多信息」→「仍要运行」即可。这是预期行为，不是中毒。
+
+### 校验下载文件
+
+下载后核对 SHA-256，确认文件未被篡改：
+
+```powershell
+Get-FileHash -Algorithm SHA256 .\KeyNest-Setup-<version>.exe
+```
+
+结果应与 `SHA256SUMS.txt` 中对应行一致（不区分大小写）。不一致请重新下载，不要安装。
+
+### 手动更新与回滚
+
+应用**不会**在后台检查或下载更新。有新版本时：
+
+1. 打开 Releases 页面，下载新版 `KeyNest-Setup-<version>.exe`；
+2. 双击运行，覆盖安装到原目录；
+3. 启动应用，用主密码解锁原有密码库。
+
+安装与升级只覆盖程序文件，**不会**修改或删除 `.vault`、设置与备份。回滚同理：从 Releases 下载旧版本安装包覆盖安装即可。
+
+卸载时只清理 Native Messaging 注册表项，密码库、设置与备份保留在原位置。
+
 ## 快速开始
 
 环境要求：Node.js >= 22、npm。
@@ -96,12 +137,15 @@ npm run benchmark      # 500 条凭据性能基准
 - [docs/PERFORMANCE.md](docs/PERFORMANCE.md)：性能基准与测量方法
 - [docs/E2E.md](docs/E2E.md)：端到端测试说明
 - [SECURITY.md](SECURITY.md)：安全模型与漏洞报告
+- [docs/PRIVACY.md](docs/PRIVACY.md)：隐私政策
+- [docs/THIRD_PARTY_LICENSES.md](docs/THIRD_PARTY_LICENSES.md)：第三方依赖许可证清单
 - [CHANGELOG.md](CHANGELOG.md)：版本变更
 
 ## 已知限制
 
 - 仅验证 Windows x64；未在 macOS / Linux 构建。
-- 产物未签名。
+- 产物未签名，首次运行有 SmartScreen 提示。
+- 不含自动更新，需从 Releases 手动下载安装包。
 - 不提供云同步、多人协作、浏览器扩展与自动填充。
 
 ## 许可证

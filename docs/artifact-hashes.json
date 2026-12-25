@@ -1,18 +1,17 @@
 {
-  "generatedAt": "2026-12-19T06:51:03.998Z",
-  "note": "产物生成于品牌重命名之前，文件名沿用当时的 PasswordWorkbench 前缀；2026-12-23 起 electron-builder.yml 产出 KeyNest-* 命名。本清单保留原始文件名与哈希，重命名后需重新构建并更新。",
+  "generatedAt": "2026-12-24T12:30:26.450Z",
   "artifacts": [
     {
-      "file": "dist/PasswordWorkbench-Portable-0.2.0.exe",
-      "sizeBytes": 114428894,
-      "sizeMb": 109.1,
-      "sha256": "401b0e233046dc81e6de4520c48dfa83244b34312aa5e24b64c0b13d8c5fd307"
+      "file": "dist/KeyNest-Portable-0.2.0.exe",
+      "sizeBytes": 115520561,
+      "sizeMb": 110.2,
+      "sha256": "a0708a80717ada315eafb7b1ef738e0bd72c084030eadb2b62dd805ce2ad8f09"
     },
     {
-      "file": "dist/PasswordWorkbench-Setup-0.2.0.exe",
-      "sizeBytes": 128591278,
-      "sizeMb": 122.6,
-      "sha256": "faa6a7975b53ce5c5e2d96fae96a7a2f629440ba7ec3b337dabff0742df0f91b"
+      "file": "dist/KeyNest-Setup-0.2.0.exe",
+      "sizeBytes": 130827179,
+      "sizeMb": 124.8,
+      "sha256": "f8a48172c562b9e6251c01dacfb204db168eb3c2eba1066dbeff6c21ddcfa3a6"
     }
   ]
 }

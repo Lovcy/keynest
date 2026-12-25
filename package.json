@@ -28,8 +28,11 @@
     "dist": "npm run build && electron-builder --win",
     "dist:portable": "npm run build && electron-builder --win portable",
     "report:hashes": "node scripts/report-hashes.mjs",
+    "report:licenses": "node scripts/report-licenses.mjs",
+    "release:notes": "node scripts/release-notes.mjs",
     "smoke:packaged": "node scripts/smoke-packaged.mjs",
-    "smoke:upgrade": "node scripts/smoke-upgrade.mjs"
+    "smoke:upgrade": "node scripts/smoke-upgrade.mjs",
+    "smoke:install": "node scripts/smoke-install.mjs"
   },
   "dependencies": {
     "@ant-design/icons": "^5.6.1",

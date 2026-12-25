@@ -13,7 +13,7 @@
 | 4 | keynest-2-browser-bridge | Native Messaging、桌面服务协议 | 0/1 通过 |
 | 5 | keynest-2-browser-extension | Chrome/Edge 主动填充 | 4 通过 |
 | 6 | keynest-2-import-center | 导入适配器、预览和冲突处理 | 1 通过 |
-| 7 | keynest-2-windows-release | 签名、安装、更新、回滚 | 发布范围功能通过 |
+| 7 | keynest-2-windows-release | Windows 安装包、发布物料、升级/卸载实测 | 发布范围功能通过 |
 | 8 | keynest-2-macos-readiness | 平台抽象和 macOS 评估 | Windows 2.0 稳定 |
 
 > 阶段 2 拆分说明（2026-12-24 用户确认）：原 `keynest-2-security-core` 拆为 2a–2d 四个独立 change，逐个提案、逐个实现、逐个归档，符合「一次只做一个可独立验证的增量」。已确认的业务规则：回收站默认不自动清理；密码历史每凭据保留最近 10 条；安全检测弱密码判定为长度 <12 或纯数字/纯字母，长期未更新为 180 天；「资料不完整」不含网址（v0.2 规定网址可空合法）；银行卡 PIN 只做空值判定，不参与弱密码/重复/长期未更新；安全中心只列风险项与数量，不评分、不分高/中/低。
@@ -21,6 +21,8 @@
 > 进度：2a `keynest-2-password-generator` 已实现并归档（2026-12-24）；2b `keynest-2-security-audit` 已实现并归档（2026-12-24）；2c `keynest-2-password-history` 已实现并归档（2026-12-24，payload schema 升到 3）；2d `keynest-2-trash` 已实现并归档（2026-12-24，payload schema 升到 4）。阶段 2 完成。阶段 3 `keynest-2-backup-center` 已实现并归档（2026-12-24，备份中心 + 自动备份 + 验证 + 恢复，payload schema 不变）；阶段 4 `keynest-2-browser-bridge` 已实现并归档（2026-12-24，Native Messaging host + 只读协议 + 站点匹配，扩展本体留到阶段 5）；阶段 5 `keynest-2-browser-extension` 已实现并归档（2026-12-24，Chrome/Edge 主动填充扩展 + 真实 Chromium E2E，并修正桥接帧字节序与 Electron stdout 对齐）；阶段 6 `keynest-2-import-center` 已实现并归档（2026-12-24，Chrome/Edge/Firefox CSV 导入 + 预览 + 逐行失败报告，payload schema 不变）。下一步为阶段 7 `keynest-2-windows-release`。
 >
 > 范围变更（2026-12-24 用户确认）：取消原阶段 7 `keynest-2-license`（Free/Pro 分档、许可证验签、激活），商业化与授权机制移出 2.0 范围；原阶段 8 `keynest-2-windows-release`、阶段 9 `keynest-2-macos-readiness` 顺延为阶段 7、阶段 8。
+>
+> 范围变更（2026-12-24 用户确认）：阶段 7 取消代码签名与自动更新。个人开发者无企业主体，无法申请 OV/EV 代码签名证书；未签名产物开启自动更新等于远程代码执行通道。阶段 7 收敛为「Windows 安装包 + GitHub Releases 历史版本分发 + 发布物料 + 升级/卸载实测 + 手动更新说明」。签名与自动更新移出 2.0 范围，取得企业主体资质后单独立项。
 
 ## 2. 每个 OpenSpec change 必须包含
 Proposal（问题/目标/非目标/用户价值）；Specs（能力和场景）；Design（架构/数据/安全/兼容）；Tasks（可执行任务和验收命令）；Test plan（单元/集成/E2E/人工）；Rollback；Security review。
@@ -38,7 +40,7 @@ Proposal（问题/目标/非目标/用户价值）；Specs（能力和场景）�
 - 阶段4：协议版本和 schema；来源 allowlist；锁定拒绝；超时/非法消息安全失败。
 - 阶段5：Chrome/Edge headed browser 验收；主动填充；精确域名；无明文持久化。
 - 阶段6：导入先预览；默认只新增；重复处理清楚；失败记录不丢失。
-- 阶段7：安装/升级/卸载不删 vault；签名有效；更新完整性验证和回滚通过。
+- 阶段7：真实安装/覆盖升级/卸载不删 vault；GitHub Release 附校验和与发布物料；手动更新路径可用。
 - 阶段8：macOS 平台抽象与可行性结论；不阻塞 Windows 2.0 发布。
 
 ## 5. 可直接复制给 Codex / Claude Code 的总控提示词

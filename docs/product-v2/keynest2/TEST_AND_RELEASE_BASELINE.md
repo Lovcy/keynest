@@ -62,9 +62,13 @@
 | 安装包 | Windows x64 NSIS（可选目录、非一键） | `electron-builder.yml:18-32` |
 | 便携版 | Windows x64 Portable | `electron-builder.yml:34-35` |
 | asar 内容 | 仅 `out/**/*`、`resources/**/*`、`package.json`；排除 `src/`、测试、`*.map` | `electron-builder.yml:7-16` |
-| 产物哈希 | `scripts/report-hashes.mjs` → `docs/artifact-hashes.json` | `package.json:28` |
-| 冒烟 | `scripts/smoke-packaged.mjs`、`scripts/smoke-upgrade.mjs` | `package.json:29-30` |
-| 代码签名 | **未签名**（SmartScreen 提示为预期） | `docs/M8-DELIVERY-REPORT.md` §4 |
+| 产物哈希 | `scripts/report-hashes.mjs` → `docs/artifact-hashes.json` + `dist/SHA256SUMS.txt` | `package.json:30` |
+| 第三方许可证 | `scripts/report-licenses.mjs` → `docs/THIRD_PARTY_LICENSES.md` | `package.json:31` |
+| 版本说明 | `scripts/release-notes.mjs` → `dist/RELEASE-NOTES.md` | `package.json:32` |
+| 冒烟（解包产物） | `scripts/smoke-packaged.mjs`、`scripts/smoke-upgrade.mjs` | `package.json:33-34` |
+| 冒烟（真实安装） | `scripts/smoke-install.mjs`：静默安装 → 覆盖升级 → 卸载，断言 vault/设置/备份保留、Native Messaging 注册表项清理 | `package.json:35` |
+| 发布工作流 | `.github/workflows/release.yml`：`v*` tag → `windows-latest` → verify → dist → 校验和 → 创建 Release | `.github/workflows/release.yml` |
+| 代码签名 | **未签名**（SmartScreen 提示为预期） | `docs/RELEASE-DELIVERY.md` §5 |
 
 ## 4. CI
 

@@ -179,6 +179,7 @@ session:touch
 | E2E | 4 用例（welcome/vault-flow/credentials/transfer）+ 性能基准 | `src/test/e2e/*`、`docs/E2E.md` |
 | 性能 | 500 凭据/1000 账号项，首页 ≤500ms、搜索 ≤50ms（已达标） | `docs/PERFORMANCE.md` |
 | 打包 | Windows x64 NSIS + Portable，**未签名**；asar 不含 `src/`/测试 | `electron-builder.yml` |
+| 分发 | GitHub Releases（`Lovcy/keynest`），历史版本长期保留；手动下载安装，无自动更新 | `docs/product-v2/keynest2/05-发行与UI.md` §1 |
 | CI | push/PR → `npm run verify` + `npm run build` | `.github/workflows/ci.yml` |
 
 详见同目录 `TEST_AND_RELEASE_BASELINE.md`。

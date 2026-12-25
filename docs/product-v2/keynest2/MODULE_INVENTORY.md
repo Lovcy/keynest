@@ -116,6 +116,5 @@
 | TrashService | 回收站（软删除/恢复/永久删除） | 现为硬删除 |
 | SecurityAuditService | 弱/重复/长期未更新/缺网址检测 | 无检测逻辑 |
 | BrowserIntegrationService + NativeHost | 扩展桥接、协议、来源白名单 | 无扩展/bridge 代码 |
-| UpdateService | 自动更新元数据与完整性 | 无更新机制 |
 | MigrationRunner | schemaVersion 迁移与回滚 | `migrations/index.ts` 空壳 |
 | FileLock | 跨进程写入锁 | 仅单实例锁 |
