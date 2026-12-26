@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 安全漏洞
+    url: https://github.com/Lovcy/keynest/security/advisories/new
+    about: 请勿在公开 issue 中报告安全漏洞，请使用私有安全公告。

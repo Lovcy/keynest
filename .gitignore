@@ -1,0 +1,42 @@
+node_modules/
+out/
+dist/
+dist-extension/
+test-results/
+playwright-report/
+_etest/
+
+# 本地密码库与备份（绝不提交）
+*.vault
+*.vault.bak
+*.vault.pre-import-*
+*.vault.pre-migration-*
+*.vault.pre-rekey-*
+settings.json
+
+# 日志与系统文件
+*.log
+.DS_Store
+Thumbs.db
+
+# 本地代理与编辑器配置
+.claude/settings.local.json
+.claude/settings.local.json.*
+.idea/
+.vscode/
+*.code-workspace
+
+# 环境变量与密钥材料
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+
+# 覆盖率与 TypeScript 增量缓存
+coverage/
+*.tsbuildinfo

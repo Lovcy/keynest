@@ -1,0 +1,10 @@
+node_modules
+out
+dist
+dist-extension
+package-lock.json
+openspec
+.agents
+.claude
+*.md
+stitch_password_workbench_ui_design

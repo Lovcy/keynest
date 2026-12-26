@@ -1,0 +1,78 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify
+        run: npm run verify
+
+      - name: Build installers
+        run: npm run dist
+
+      - name: Generate checksums, license report and release notes
+        run: |
+          npm run report:hashes
+          npm run report:licenses
+          npm run release:notes
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: dist/RELEASE-NOTES.md
+          fail_on_unmatched_files: true
+          files: |
+            dist/KeyNest-Setup-*.exe
+            dist/KeyNest-Portable-*.exe
+            dist/SHA256SUMS.txt
+            docs/THIRD_PARTY_LICENSES.md
+            docs/PRIVACY.md
+
+      # 产物哈希由 CI 构建生成，本地构建无法复现，所以把 report:hashes 的结果
+      # 回写到默认分支，保证 docs/artifact-hashes.json 与线上 Release 一致。
+      - name: Write artifact hashes back to the default branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          branch="${{ github.event.repository.default_branch }}"
+          cp docs/artifact-hashes.json "$RUNNER_TEMP/artifact-hashes.json"
+          git fetch --depth=1 origin "$branch"
+          # 标签提交与默认分支的该文件内容不同，本地又有生成结果，
+          # 普通 checkout 会因本地改动被拒绝，所以用 -f 丢弃工作区改动。
+          # 用 FETCH_HEAD 而不是 origin/<branch>：标签检出时未必存在该远程跟踪引用。
+          git checkout -f --detach FETCH_HEAD
+          cp "$RUNNER_TEMP/artifact-hashes.json" docs/artifact-hashes.json
+          if git diff --quiet --exit-code -- docs/artifact-hashes.json; then
+            echo "artifact hashes already up to date; nothing to commit"
+            exit 0
+          fi
+          git add docs/artifact-hashes.json
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "docs(release): refresh artifact hashes for ${GITHUB_REF_NAME} [skip ci]"
+          git push origin "HEAD:$branch"
