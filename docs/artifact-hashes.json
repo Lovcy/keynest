@@ -1,4 +1,17 @@
 {
-  "generatedAt": null,
-  "artifacts": []
+  "generatedAt": "2026-12-26T01:57:00.965Z",
+  "artifacts": [
+    {
+      "file": "dist/KeyNest-Portable-1.0.0.exe",
+      "sizeBytes": 115573016,
+      "sizeMb": 110.2,
+      "sha256": "d9344ffe32a619c0969b9e5b453b99770adfd1ae27c99a51c5ce48083e5d9115"
+    },
+    {
+      "file": "dist/KeyNest-Setup-1.0.0.exe",
+      "sizeBytes": 130883524,
+      "sizeMb": 124.8,
+      "sha256": "ef3db05fe2ae08840a2b56b4b46876b96dfe6422839a13a04f74c13780148a77"
+    }
+  ]
 }
