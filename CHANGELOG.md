@@ -4,12 +4,6 @@
 
 ## [Unreleased]
 
-## [1.0.1] - 2026-12-26
-
-### 修复
-
-- 浏览器扩展「保存到钥匣」表单在提交前按与主进程一致的规则校验名称、用户名、密码、网站链接与标签；不合法时不发送 `SAVE_CREDENTIAL`，在对应字段下显示固定中文提示并保留已输入内容，不再只显示通用的「桥接消息格式不正确」。
-
 ## [1.0.0] - 2026-12-26
 
 钥匣 1.0.0 为项目重置后的首个公开发行版本，包含以下内容。
@@ -54,7 +48,7 @@
 
 - 保持 `.vault` 容器格式与 payload schema 兼容，旧格式夹具可由 1.0.0 产物解锁。
 - 列表视图的凭据名称与头像垂直居中对齐。
+- 浏览器扩展「保存到钥匣」表单在提交前按与主进程一致的规则校验名称、用户名、密码、网站链接与标签；不合法时不发送 `SAVE_CREDENTIAL`，在对应字段下显示固定中文提示并保留已输入内容，不再只显示通用的「桥接消息格式不正确」。
 
-[Unreleased]: https://github.com/Lovcy/keynest/compare/v1.0.1...HEAD
-[1.0.1]: https://github.com/Lovcy/keynest/releases/tag/v1.0.1
+[Unreleased]: https://github.com/Lovcy/keynest/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/Lovcy/keynest/releases/tag/v1.0.0
