@@ -127,6 +127,16 @@ button {
   background: transparent;
 }
 
+.save-field-error {
+  margin-top: -2px;
+  font-size: 12px;
+  color: #cf1322;
+}
+
+.save-field-error:empty {
+  display: none;
+}
+
 [data-testid='save-submit'] {
   margin-top: 4px;
   padding: 6px 12px;

@@ -14,6 +14,7 @@ import type {
 import type { BridgeClient } from './bridge-client'
 import type { LoginFields } from './fill-fields'
 import { PopupView } from './popup-view'
+import { validateSaveForm } from './save-validation'
 
 export interface PopupTarget {
   tabId: number
@@ -128,6 +129,13 @@ async function submitSave(view: PopupView, deps: PopupControllerDeps): Promise<v
   const values = view.saveFormValues
   if (values === null) return
 
+  const errors = validateSaveForm(values)
+  if (Object.keys(errors).length > 0) {
+    view.showSaveErrors(errors)
+    return
+  }
+
+  view.showSaveErrors({})
   view.showLoading('正在保存…')
 
   const result = await deps.client.request<SaveCredentialResult>('SAVE_CREDENTIAL', {

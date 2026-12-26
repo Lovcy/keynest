@@ -6,6 +6,7 @@ import type { BridgeMatch, BridgeRequestType, FillDataResult } from '@shared/typ
 import type { BridgeClient } from '../../../../extension/lib/bridge-client'
 import { startPopup } from '../../../../extension/lib/popup-controller'
 import type { FillOutcome, PopupTarget } from '../../../../extension/lib/popup-controller'
+import { SAVE_FIELD_ERRORS } from '../../../../extension/lib/save-validation'
 
 const TARGET: PopupTarget = { tabId: 7, origin: 'https://example.com' }
 const MATCH: BridgeMatch = {
@@ -38,6 +39,12 @@ function recordingClient(
     },
     dispose: () => undefined
   }
+}
+
+function submitForm(root: HTMLElement): void {
+  const form = root.querySelector('form')
+  if (form === null) throw new Error('找不到保存表单')
+  form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
 }
 
 function setupRoot(): HTMLElement {
@@ -342,6 +349,122 @@ describe('保存到钥匣', () => {
         '该站点下已存在相同用户名的账号'
       )
     })
+  })
+
+  it('必填字段为空时不发送 SAVE_CREDENTIAL 并显示字段提示', async () => {
+    const root = setupRoot()
+    const client = saveClient(() => ({ ok: true, data: { tags: [] } }))
+
+    startPopup({
+      root,
+      client,
+      resolveTarget: async () => TARGET,
+      injectAndFill: async () => ({ ok: true }),
+      captureLoginFields: async () => null
+    })
+
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="open-save-form"]')).not.toBeNull()
+    })
+    click(root, 'open-save-form')
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="save-form"]')).not.toBeNull()
+    })
+
+    submitForm(root)
+
+    expect(root.querySelector('[data-testid="save-error-name"]')?.textContent).toBe(
+      SAVE_FIELD_ERRORS.nameRequired
+    )
+    expect(root.querySelector('[data-testid="save-error-username"]')?.textContent).toBe(
+      SAVE_FIELD_ERRORS.usernameRequired
+    )
+    expect(client.calls.some((call) => call.type === 'SAVE_CREDENTIAL')).toBe(false)
+    expect(root.querySelector('[data-testid="save-form"]')).not.toBeNull()
+    expect(root.querySelector('[data-testid="loading"]')).toBeNull()
+  })
+
+  it('非法链接与超限标签不发送请求并显示对应提示', async () => {
+    const root = setupRoot()
+    const client = saveClient(() => ({ ok: true, data: { tags: [] } }))
+
+    startPopup({
+      root,
+      client,
+      resolveTarget: async () => TARGET,
+      injectAndFill: async () => ({ ok: true }),
+      captureLoginFields: async () => null
+    })
+
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="open-save-form"]')).not.toBeNull()
+    })
+    click(root, 'open-save-form')
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="save-form"]')).not.toBeNull()
+    })
+
+    ;(root.querySelector('[data-testid="save-name"]') as HTMLInputElement).value = '新站点'
+    ;(root.querySelector('[data-testid="save-username"]') as HTMLInputElement).value = 'bob'
+    ;(root.querySelector('[data-testid="save-url"]') as HTMLInputElement).value =
+      'javascript:alert(1)'
+    ;(root.querySelector('[data-testid="save-tags"]') as HTMLInputElement).value = Array.from(
+      { length: 21 },
+      (_, index) => `标签${index}`
+    ).join(',')
+
+    submitForm(root)
+
+    expect(root.querySelector('[data-testid="save-error-url"]')?.textContent).toBe(
+      SAVE_FIELD_ERRORS.urlInvalid
+    )
+    expect(root.querySelector('[data-testid="save-error-tags"]')?.textContent).toBe(
+      SAVE_FIELD_ERRORS.tagsTooMany
+    )
+    expect(root.querySelector('[data-testid="save-error-name"]')?.textContent).toBe('')
+    expect(client.calls.some((call) => call.type === 'SAVE_CREDENTIAL')).toBe(false)
+  })
+
+  it('修正后再次提交清除旧提示并发送保存请求', async () => {
+    const root = setupRoot()
+    const client = saveClient((type) => {
+      if (type === 'GET_TAGS') return { ok: true, data: { tags: [] } }
+      if (type === 'SAVE_CREDENTIAL') {
+        return { ok: true, data: { outcome: 'created', credentialId: 'c9' } }
+      }
+      return { ok: false, error: { code: 'E_INTERNAL', message: '' } }
+    })
+
+    startPopup({
+      root,
+      client,
+      resolveTarget: async () => TARGET,
+      injectAndFill: async () => ({ ok: true }),
+      captureLoginFields: async () => null
+    })
+
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="open-save-form"]')).not.toBeNull()
+    })
+    click(root, 'open-save-form')
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="save-form"]')).not.toBeNull()
+    })
+
+    submitForm(root)
+    expect(root.querySelector('[data-testid="save-error-name"]')?.textContent).toBe(
+      SAVE_FIELD_ERRORS.nameRequired
+    )
+
+    ;(root.querySelector('[data-testid="save-name"]') as HTMLInputElement).value = '新站点'
+    ;(root.querySelector('[data-testid="save-username"]') as HTMLInputElement).value = 'bob'
+    submitForm(root)
+
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="result-success"]')).not.toBeNull()
+    })
+    expect(root.querySelector('[data-testid="save-error-name"]')).toBeNull()
+    expect(client.calls.filter((call) => call.type === 'SAVE_CREDENTIAL')).toHaveLength(1)
   })
 
   it('取消保存回到匹配列表', async () => {

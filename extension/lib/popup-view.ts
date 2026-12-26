@@ -5,6 +5,8 @@ import type { ErrorCode } from '@shared/error-codes'
 import { ERROR_MESSAGES } from '@shared/error-codes'
 import type { BridgeMatch } from '@shared/types/bridge'
 import type { CredentialType } from '@shared/types/vault'
+import { SAVE_FIELDS } from './save-validation'
+import type { SaveField, SaveFormErrors } from './save-validation'
 
 const TYPE_LABELS: Record<CredentialType, string> = {
   website: '网站',
@@ -59,6 +61,8 @@ export class PopupView {
   private readonly root: HTMLElement
   private selected: BridgeMatch | null = null
   private form: SaveFormValues | null = null
+  private saveErrorNodes: Partial<Record<SaveField, HTMLElement>> = {}
+  private saveInputs: Partial<Record<SaveField, HTMLElement>> = {}
 
   onSelectMatch: (match: BridgeMatch) => void = () => undefined
   onConfirmFill: () => void = () => undefined
@@ -83,6 +87,8 @@ export class PopupView {
   reset(): void {
     this.selected = null
     this.form = null
+    this.saveErrorNodes = {}
+    this.saveInputs = {}
     this.root.replaceChildren()
   }
 
@@ -125,6 +131,8 @@ export class PopupView {
     const form = element('form', { 'data-testid': 'save-form' })
 
     const nameInput = this.appendField(form, 'save-name', '名称', 'text', initial.name)
+    this.saveInputs.name = nameInput
+    this.appendError(form, 'name')
     const typeSelect = element('select', { 'data-testid': 'save-type' })
     for (const type of TYPE_OPTIONS) {
       const option = element('option', { value: type }, TYPE_LABELS[type])
@@ -140,6 +148,8 @@ export class PopupView {
       'text',
       initial.username
     )
+    this.saveInputs.username = usernameInput
+    this.appendError(form, 'username')
     const passwordInput = this.appendField(
       form,
       'save-password',
@@ -147,7 +157,11 @@ export class PopupView {
       'password',
       initial.password
     )
+    this.saveInputs.password = passwordInput
+    this.appendError(form, 'password')
     const urlInput = this.appendField(form, 'save-url', '网站链接', 'text', initial.url)
+    this.saveInputs.url = urlInput
+    this.appendError(form, 'url')
 
     const tagInput = this.appendField(
       form,
@@ -156,6 +170,8 @@ export class PopupView {
       'text',
       initial.tagNames.join(', ')
     )
+    this.saveInputs.tags = tagInput
+    this.appendError(form, 'tags')
     if (tagOptions.length > 0) {
       const datalist = element('datalist', { id: 'save-tag-options' })
       for (const name of tagOptions) {
@@ -193,6 +209,30 @@ export class PopupView {
 
     form.append(submit, cancel)
     this.root.append(form)
+  }
+
+  /** 显示或清除字段级提示；不改动用户已输入的内容。 */
+  showSaveErrors(errors: SaveFormErrors): void {
+    for (const field of SAVE_FIELDS) {
+      const message = errors[field]
+      const node = this.saveErrorNodes[field]
+      if (node !== undefined) node.textContent = message ?? ''
+      const input = this.saveInputs[field]
+      if (input !== undefined) {
+        if (message !== undefined) input.setAttribute('aria-invalid', 'true')
+        else input.removeAttribute('aria-invalid')
+      }
+    }
+  }
+
+  private appendError(form: HTMLElement, field: SaveField): void {
+    const node = element('span', {
+      'data-testid': `save-error-${field}`,
+      class: 'save-field-error',
+      role: 'alert'
+    })
+    this.saveErrorNodes[field] = node
+    form.append(node)
   }
 
   private appendField(

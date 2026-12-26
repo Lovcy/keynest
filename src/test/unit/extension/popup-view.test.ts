@@ -245,6 +245,67 @@ describe('保存表单', () => {
   })
 })
 
+describe('保存表单校验提示', () => {
+  const FORM = {
+    name: '',
+    type: 'website' as const,
+    username: '',
+    password: '',
+    url: 'https://example.com',
+    tagNames: []
+  }
+
+  it('每个字段都预留空的提示元素', () => {
+    const { root, view } = setup()
+
+    view.showSaveForm(FORM, [])
+
+    for (const field of ['name', 'username', 'password', 'url', 'tags']) {
+      const node = root.querySelector(`[data-testid="save-error-${field}"]`)
+      expect(node?.textContent).toBe('')
+      expect(node?.getAttribute('role')).toBe('alert')
+    }
+  })
+
+  it('显示字段提示、标记 aria-invalid 并保留已输入的值', () => {
+    const { root, view } = setup()
+
+    view.showSaveForm({ ...FORM, name: '站点', username: 'alice', password: 's3cret' }, [])
+    view.showSaveErrors({ name: '请填写名称', url: '网站链接格式不正确' })
+
+    expect(root.querySelector('[data-testid="save-error-name"]')?.textContent).toBe('请填写名称')
+    expect(root.querySelector('[data-testid="save-error-url"]')?.textContent).toBe(
+      '网站链接格式不正确'
+    )
+    expect(root.querySelector('[data-testid="save-error-username"]')?.textContent).toBe('')
+    expect(root.querySelector('[data-testid="save-name"]')?.getAttribute('aria-invalid')).toBe(
+      'true'
+    )
+    expect(root.querySelector('[data-testid="save-username"]')?.getAttribute('aria-invalid')).toBe(
+      null
+    )
+    expect((root.querySelector('[data-testid="save-name"]') as HTMLInputElement).value).toBe('站点')
+    expect((root.querySelector('[data-testid="save-password"]') as HTMLInputElement).value).toBe(
+      's3cret'
+    )
+  })
+
+  it('传入空错误对象时清除旧提示', () => {
+    const { root, view } = setup()
+
+    view.showSaveForm(FORM, [])
+    view.showSaveErrors({ name: '请填写名称', username: '请填写用户名' })
+    view.showSaveErrors({})
+
+    expect(root.querySelector('[data-testid="save-error-name"]')?.textContent).toBe('')
+    expect(root.querySelector('[data-testid="save-error-username"]')?.textContent).toBe('')
+    expect(root.querySelector('[data-testid="save-name"]')?.getAttribute('aria-invalid')).toBeNull()
+    expect(
+      root.querySelector('[data-testid="save-username"]')?.getAttribute('aria-invalid')
+    ).toBeNull()
+  })
+})
+
 describe('表单生命周期', () => {
   it('离开表单视图后密码不再留在 DOM 中', () => {
     const { root, view } = setup()

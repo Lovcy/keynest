@@ -10,6 +10,7 @@ const EXTENSION_SOURCES = [
   'extension/lib/fill-fields.ts',
   'extension/lib/popup-controller.ts',
   'extension/lib/popup-view.ts',
+  'extension/lib/save-validation.ts',
   'extension/lib/tab-target.ts'
 ]
 
