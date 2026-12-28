@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { RECENT_VAULTS_LIMIT, VAULT_LIBRARY_LIMIT } from '../constants'
 import { vaultNameSchema } from './vault'
 
-export const THEME_MODES = ['light', 'system'] as const
+export const THEME_MODES = ['light', 'dark', 'system'] as const
 
 export const themeModeSchema = z.enum(THEME_MODES)
 export const settingsVaultPathSchema = z.string().min(1).max(4096)

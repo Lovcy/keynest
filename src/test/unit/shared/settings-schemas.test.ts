@@ -36,9 +36,17 @@ describe('appSettingsSchema', () => {
     expect(result.success).toBe(true)
   })
 
+  it('接受浅色、深色与跟随系统三种主题', () => {
+    for (const theme of ['light', 'dark', 'system'] as const) {
+      expect(appSettingsSchema.safeParse({ ...VALID_SETTINGS, theme }).success).toBe(true)
+    }
+  })
+
   it('拒绝未知字段与非法主题', () => {
     expect(appSettingsSchema.safeParse({ ...VALID_SETTINGS, unexpected: true }).success).toBe(false)
-    expect(appSettingsSchema.safeParse({ ...VALID_SETTINGS, theme: 'dark' }).success).toBe(false)
+    expect(appSettingsSchema.safeParse({ ...VALID_SETTINGS, theme: 'auto' }).success).toBe(false)
+    expect(appSettingsSchema.safeParse({ ...VALID_SETTINGS, theme: null }).success).toBe(false)
+    expect(appSettingsSchema.safeParse({ ...VALID_SETTINGS, theme: 1 }).success).toBe(false)
   })
 
   it('拒绝超过 5 条的最近密码库', () => {
@@ -137,6 +145,8 @@ describe('settingsPatchSchema', () => {
   it('接受空补丁与单个可编辑字段', () => {
     expect(settingsPatchSchema.safeParse({}).success).toBe(true)
     expect(settingsPatchSchema.safeParse({ theme: 'light' }).success).toBe(true)
+    expect(settingsPatchSchema.safeParse({ theme: 'dark' }).success).toBe(true)
+    expect(settingsPatchSchema.safeParse({ theme: 'system' }).success).toBe(true)
     expect(settingsPatchSchema.safeParse({ backupReminderEnabled: false }).success).toBe(true)
     expect(settingsPatchSchema.safeParse({ autoBackupEnabled: false }).success).toBe(true)
     expect(settingsPatchSchema.safeParse({ openLastVaultOnStart: true }).success).toBe(true)
@@ -145,7 +155,7 @@ describe('settingsPatchSchema', () => {
   it('拒绝渲染进程直接修改最近密码库或未知字段', () => {
     expect(settingsPatchSchema.safeParse({ recentVaults: ['C:/x.vault'] }).success).toBe(false)
     expect(settingsPatchSchema.safeParse({ lastVaultPath: 'C:/x.vault' }).success).toBe(false)
-    expect(settingsPatchSchema.safeParse({ theme: 'dark' }).success).toBe(false)
+    expect(settingsPatchSchema.safeParse({ theme: 'auto' }).success).toBe(false)
   })
 })
 

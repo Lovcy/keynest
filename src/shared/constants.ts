@@ -6,6 +6,12 @@ export const VAULT_FILE_EXTENSION = '.vault'
 
 export const DEFAULT_AUTO_LOCK_MINUTES = 15
 export const DEFAULT_CLIPBOARD_CLEAR_SECONDS = 30
+
+/** 页面底色：渲染层 token 与主进程窗口背景共用，避免深色启动白帧。 */
+export const THEME_BACKGROUND_COLORS = {
+  light: '#F7F5F0',
+  dark: '#181511'
+} as const
 export const SAVE_DEBOUNCE_MS = 500
 export const SESSION_TOUCH_THROTTLE_MS = 5_000
 export const LOCK_FORCE_WAIT_MS = 2_000

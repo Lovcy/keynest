@@ -2,7 +2,12 @@ import { join } from 'node:path'
 import { app, BrowserWindow } from 'electron'
 import { buildWebPreferences, resolveWindowIconPath } from './window-options'
 
-export function createMainWindow(): BrowserWindow {
+export interface MainWindowOptions {
+  /** 窗口背景色；取生效主题的页面底色，避免加载前闪白。 */
+  backgroundColor?: string
+}
+
+export function createMainWindow(options: MainWindowOptions = {}): BrowserWindow {
   const window = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -10,6 +15,7 @@ export function createMainWindow(): BrowserWindow {
     minHeight: 720,
     show: false,
     autoHideMenuBar: true,
+    backgroundColor: options.backgroundColor,
     icon: resolveWindowIconPath(__dirname),
     webPreferences: buildWebPreferences(join(__dirname, '../preload/index.js'), app.isPackaged)
   })

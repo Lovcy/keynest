@@ -73,6 +73,66 @@
   text-rendering: optimizeLegibility;
 }
 
+/*
+ * 深色主题：暖炭底 + 提亮香槟金。
+ * 由 App.tsx 写入 data-resolved-theme；浅色 :root 保持不变。
+ * 颜色值与 theme/tokens.ts 的 uiTokensDark 镜像，由 ui-tokens 测试校验。
+ */
+:root[data-resolved-theme='dark'] {
+  color-scheme: dark;
+
+  /* 页面与表面 */
+  --paper: #181511;
+  --surface: #201c17;
+  --surface-muted: #1c1914;
+  --line: #3a342b;
+  --line-soft: #2c2821;
+
+  /* 品牌阶梯 */
+  --brass-700: #e4c592;
+  --brass-600: #d8b67e;
+  --brass-500: #c9a46a;
+  --brass-200: #4a3e2c;
+  --brass-100: #2a241c;
+  --selected: #3a3024;
+
+  /* 文字；--text-inverse 在深色下指品牌底上的深墨文字 */
+  --text-900: #f2ede4;
+  --text-600: #c6bfb3;
+  --text-tertiary: #9c9488;
+  --text-inverse: #1f1a13;
+
+  /* 语义 */
+  --success: #7fb894;
+  --success-bg: #1e2e24;
+  --success-border: #2f4736;
+  --warning: #d9a45b;
+  --warning-bg: #33271a;
+  --warning-border: #4c3a23;
+  --danger: #e29a8e;
+  --danger-bg: #33211e;
+  --danger-border: #54322c;
+  --info: #c6bfb3;
+  --info-bg: #26221c;
+  --info-border: #3a342b;
+
+  /* 侧栏 */
+  --rail-bg: #14110d;
+  --rail-bg-hover: #221e18;
+  --rail-bg-active: #2a241b;
+  --rail-text: #ede7dd;
+  --rail-text-muted: #b3ab9e;
+  --rail-icon: #d2ae74;
+  --rail-border: #2e2921;
+  --rail-danger: #e29a8e;
+  --rail-danger-bg: #33211e;
+
+  /* 阴影改为黑色投影 */
+  --shadow-card: 0 8px 24px rgb(0 0 0 / 40%);
+  --shadow-overlay: 0 16px 40px rgb(0 0 0 / 50%);
+  --shadow-auth: 0 18px 50px rgb(0 0 0 / 45%);
+}
+
 * {
   box-sizing: border-box;
 }

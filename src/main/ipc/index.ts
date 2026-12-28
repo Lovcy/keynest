@@ -11,6 +11,7 @@ import { browserSaveReplySchema } from '@shared/schemas/bridge'
 import { pickNewVaultPathInputSchema } from '@shared/schemas/vault'
 import type { Result } from '@shared/types/common'
 import type { AppBootstrap, ExtensionInfo, PathSelection } from '@shared/types/ipc'
+import type { ThemeMode } from '@shared/types/settings'
 import { createActionHandlers, type ShellOpener } from './actions'
 import { createBackupHandlers } from './backup-handlers'
 import { createVaultHandlers, parseInput } from './handlers'
@@ -100,6 +101,8 @@ export function registerIpcHandlers(deps: {
   browserSave?: BrowserSaveBridge
   /** 会话状态可能已变化；托盘据此刷新菜单。 */
   onSessionChange?: () => void
+  /** 主题写入成功后同步原生窗口与菜单。 */
+  onThemeApplied?: (theme: ThemeMode) => void
 }): void {
   const autoBackup = deps.autoBackup
   const notifySessionChange = deps.onSessionChange
@@ -113,7 +116,9 @@ export function registerIpcHandlers(deps: {
     clipboard: deps.clipboard,
     shell: deps.shell
   })
-  const settingsHandlers = createSettingsHandlers(deps.settings)
+  const settingsHandlers = createSettingsHandlers(deps.settings, {
+    onThemeApplied: deps.onThemeApplied
+  })
   const libraryHandlers = createLibraryHandlers(deps.settings, {
     isRecentPath: (path) => deps.settings.isRecentVaultPath(path),
     reveal: (path) => shell.showItemInFolder(path)

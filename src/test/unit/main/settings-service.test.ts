@@ -34,7 +34,7 @@ describe('设置加载', () => {
     await fs.writeFile(
       filePath,
       JSON.stringify({
-        theme: 'dark',
+        theme: 'auto',
         openLastVaultOnStart: true,
         lastVaultPath: 123,
         recentVaults: [
@@ -62,6 +62,25 @@ describe('设置加载', () => {
     expect(settings.recentVaults).toHaveLength(5)
     expect(settings.recentVaults.slice(0, 2)).toEqual(['C:/vaults/a.vault', 'C:/vaults/b.vault'])
     expect(settings).not.toHaveProperty('unknown')
+  })
+
+  it('深色主题按原值加载，非法主题只回退该字段', async () => {
+    await fs.writeFile(
+      filePath,
+      JSON.stringify({ settingsVersion: 2, theme: 'dark', openLastVaultOnStart: false })
+    )
+    const service = createService()
+    const settings = await service.load()
+    expect(settings.theme).toBe('dark')
+    expect(settings.openLastVaultOnStart).toBe(false)
+
+    await fs.writeFile(
+      filePath,
+      JSON.stringify({ settingsVersion: 2, theme: 'auto', openLastVaultOnStart: false })
+    )
+    const fallback = await createService().load()
+    expect(fallback.theme).toBe('system')
+    expect(fallback.openLastVaultOnStart).toBe(false)
   })
 
   it('整体损坏时隔离原文件并使用默认值', async () => {

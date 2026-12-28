@@ -1,6 +1,9 @@
 import type { IsoDateTime } from './common'
 
-export type ThemeMode = 'light' | 'system'
+export type ThemeMode = 'light' | 'dark' | 'system'
+
+/** 解析后的生效主题，只有浅/深两种。 */
+export type ResolvedTheme = 'light' | 'dark'
 
 export interface WindowBounds {
   width: number

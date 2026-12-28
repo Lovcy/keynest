@@ -1,14 +1,34 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { uiTokens, workbenchTheme } from '../../../renderer/src/theme/tokens'
+import {
+  uiTokens,
+  uiTokensDark,
+  workbenchTheme,
+  workbenchThemeDark
+} from '../../../renderer/src/theme/tokens'
 
 const css = readFileSync(resolve(process.cwd(), 'src/renderer/src/styles/global.css'), 'utf8')
 
-function cssVar(name: string): string {
-  const match = css.match(new RegExp(`(?:^|\\s)${name}:\\s*([^;]+);`))
+function cssBlock(selector: string): string {
+  const start = css.indexOf(selector)
+  if (start < 0) throw new Error(`missing css block ${selector}`)
+  const open = css.indexOf('{', start)
+  const end = css.indexOf('}', open)
+  return css.slice(open + 1, end)
+}
+
+const lightBlock = cssBlock(':root {')
+const darkBlock = cssBlock(":root[data-resolved-theme='dark']")
+
+function cssVarIn(block: string, name: string): string {
+  const match = block.match(new RegExp(`(?:^|\\s)${name}:\\s*([^;]+);`))
   if (!match?.[1]) throw new Error(`missing css variable ${name}`)
   return match[1].trim().toLowerCase()
+}
+
+function cssVar(name: string): string {
+  return cssVarIn(lightBlock, name)
 }
 
 describe('UI Token 一致性', () => {
@@ -60,6 +80,77 @@ describe('UI Token 一致性', () => {
     expect(workbenchTheme.token?.colorTextPlaceholder).toBe(uiTokens.color.textPlaceholder)
     expect(workbenchTheme.token?.colorBgLayout).toBe(uiTokens.color.page)
     expect(workbenchTheme.token?.colorBgContainer).toBe(uiTokens.color.surface)
+  })
+
+  it('侧栏 CSS 变量与设计 Token 使用同一组颜色', () => {
+    expect(cssVar('--rail-bg')).toBe(uiTokens.rail.bg.toLowerCase())
+    expect(cssVar('--rail-bg-hover')).toBe(uiTokens.rail.bgHover.toLowerCase())
+    expect(cssVar('--rail-bg-active')).toBe(uiTokens.rail.bgActive.toLowerCase())
+    expect(cssVar('--rail-text')).toBe(uiTokens.rail.text.toLowerCase())
+    expect(cssVar('--rail-text-muted')).toBe(uiTokens.rail.textMuted.toLowerCase())
+    expect(cssVar('--rail-icon')).toBe(uiTokens.rail.icon.toLowerCase())
+    expect(cssVar('--rail-border')).toBe(uiTokens.rail.border.toLowerCase())
+    expect(cssVar('--rail-danger')).toBe(uiTokens.rail.danger.toLowerCase())
+    expect(cssVar('--rail-danger-bg')).toBe(uiTokens.rail.dangerBg.toLowerCase())
+  })
+})
+
+describe('深色 UI Token 一致性', () => {
+  const darkVar = (name: string): string => cssVarIn(darkBlock, name)
+
+  it('深色块变量与 uiTokensDark 使用同一组颜色', () => {
+    expect(darkVar('--paper')).toBe(uiTokensDark.color.page.toLowerCase())
+    expect(darkVar('--surface')).toBe(uiTokensDark.color.surface.toLowerCase())
+    expect(darkVar('--surface-muted')).toBe(uiTokensDark.color.surfaceMuted.toLowerCase())
+    expect(darkVar('--line')).toBe(uiTokensDark.color.line.toLowerCase())
+    expect(darkVar('--line-soft')).toBe(uiTokensDark.color.lineSoft.toLowerCase())
+    expect(darkVar('--brass-500')).toBe(uiTokensDark.color.brand.toLowerCase())
+    expect(darkVar('--brass-600')).toBe(uiTokensDark.color.brandHover.toLowerCase())
+    expect(darkVar('--brass-700')).toBe(uiTokensDark.color.brandActive.toLowerCase())
+    expect(darkVar('--brass-200')).toBe(uiTokensDark.color.brandBorder.toLowerCase())
+    expect(darkVar('--brass-100')).toBe(uiTokensDark.color.brandTint.toLowerCase())
+    expect(darkVar('--selected')).toBe(uiTokensDark.color.brandSoft.toLowerCase())
+    expect(darkVar('--text-900')).toBe(uiTokensDark.color.textPrimary.toLowerCase())
+    expect(darkVar('--text-600')).toBe(uiTokensDark.color.textSecondary.toLowerCase())
+    expect(darkVar('--text-tertiary')).toBe(uiTokensDark.color.textTertiary.toLowerCase())
+    expect(darkVar('--text-inverse')).toBe(uiTokensDark.color.textInverse.toLowerCase())
+    expect(darkVar('--success')).toBe(uiTokensDark.color.success.toLowerCase())
+    expect(darkVar('--success-bg')).toBe(uiTokensDark.color.successBg.toLowerCase())
+    expect(darkVar('--success-border')).toBe(uiTokensDark.color.successBorder.toLowerCase())
+    expect(darkVar('--warning')).toBe(uiTokensDark.color.warning.toLowerCase())
+    expect(darkVar('--warning-bg')).toBe(uiTokensDark.color.warningBg.toLowerCase())
+    expect(darkVar('--warning-border')).toBe(uiTokensDark.color.warningBorder.toLowerCase())
+    expect(darkVar('--danger')).toBe(uiTokensDark.color.danger.toLowerCase())
+    expect(darkVar('--danger-bg')).toBe(uiTokensDark.color.dangerBg.toLowerCase())
+    expect(darkVar('--danger-border')).toBe(uiTokensDark.color.dangerBorder.toLowerCase())
+    expect(darkVar('--info')).toBe(uiTokensDark.color.info.toLowerCase())
+    expect(darkVar('--info-bg')).toBe(uiTokensDark.color.infoBg.toLowerCase())
+    expect(darkVar('--info-border')).toBe(uiTokensDark.color.infoBorder.toLowerCase())
+  })
+
+  it('深色侧栏、阴影与 color-scheme 生效', () => {
+    expect(darkVar('--rail-bg')).toBe(uiTokensDark.rail.bg.toLowerCase())
+    expect(darkVar('--rail-bg-hover')).toBe(uiTokensDark.rail.bgHover.toLowerCase())
+    expect(darkVar('--rail-bg-active')).toBe(uiTokensDark.rail.bgActive.toLowerCase())
+    expect(darkVar('--rail-text')).toBe(uiTokensDark.rail.text.toLowerCase())
+    expect(darkVar('--rail-text-muted')).toBe(uiTokensDark.rail.textMuted.toLowerCase())
+    expect(darkVar('--rail-icon')).toBe(uiTokensDark.rail.icon.toLowerCase())
+    expect(darkVar('--rail-border')).toBe(uiTokensDark.rail.border.toLowerCase())
+    expect(darkVar('--rail-danger')).toBe(uiTokensDark.rail.danger.toLowerCase())
+    expect(darkVar('--rail-danger-bg')).toBe(uiTokensDark.rail.dangerBg.toLowerCase())
+    expect(darkVar('--shadow-card')).toBe(uiTokensDark.shadow.card.toLowerCase())
+    expect(darkVar('--shadow-overlay')).toBe(uiTokensDark.shadow.overlay.toLowerCase())
+    expect(darkVar('--shadow-auth')).toBe(uiTokensDark.shadow.auth.toLowerCase())
+    expect(darkVar('color-scheme')).toBe('dark')
+  })
+
+  it('深色 Ant Design 主题引用 uiTokensDark 并使用 darkAlgorithm', () => {
+    expect(workbenchThemeDark.algorithm).toBeDefined()
+    expect(workbenchThemeDark.token?.colorPrimary).toBe(uiTokensDark.color.brandHover)
+    expect(workbenchThemeDark.token?.colorText).toBe(uiTokensDark.color.textPrimary)
+    expect(workbenchThemeDark.token?.colorBgLayout).toBe(uiTokensDark.color.page)
+    expect(workbenchThemeDark.token?.colorBgContainer).toBe(uiTokensDark.color.surface)
+    expect(workbenchThemeDark.token?.colorTextLightSolid).toBe(uiTokensDark.color.textInverse)
   })
 })
 

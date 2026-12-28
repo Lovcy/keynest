@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_APP_SETTINGS } from '@shared/constants'
 import { createSettingsHandlers } from '../../../main/ipc/settings-handlers'
 import { SettingsService } from '../../../main/services/settings'
@@ -37,11 +37,43 @@ describe('settings:update', () => {
     expect((await reloaded.load()).theme).toBe('light')
   })
 
+  it('接受深色主题并持久化', async () => {
+    const result = await handlers.update({ theme: 'dark' })
+    expect(result.settings.theme).toBe('dark')
+
+    const reloaded = new SettingsService({ filePath: join(directory, 'settings.json') })
+    expect((await reloaded.load()).theme).toBe('dark')
+  })
+
+  it('主题变化时回调一次，其他字段不回调', async () => {
+    const onThemeApplied = vi.fn()
+    const withCallback = createSettingsHandlers(service, { onThemeApplied })
+
+    await withCallback.update({ theme: 'dark' })
+    expect(onThemeApplied).toHaveBeenCalledTimes(1)
+    expect(onThemeApplied).toHaveBeenCalledWith('dark')
+
+    await withCallback.update({ openLastVaultOnStart: false })
+    expect(onThemeApplied).toHaveBeenCalledTimes(1)
+  })
+
+  it('原生主题回调抛错不影响已保存的设置', async () => {
+    const failing = createSettingsHandlers(service, {
+      onThemeApplied: () => {
+        throw new Error('native theme failed')
+      }
+    })
+
+    const result = await failing.update({ theme: 'dark' })
+    expect(result.settings.theme).toBe('dark')
+    expect(service.get().theme).toBe('dark')
+  })
+
   it('拒绝未知字段与非法值', async () => {
     await expect(handlers.update({ unknown: true })).rejects.toMatchObject({
       code: 'E_INVALID_INPUT'
     })
-    await expect(handlers.update({ theme: 'dark' })).rejects.toMatchObject({
+    await expect(handlers.update({ theme: 'auto' })).rejects.toMatchObject({
       code: 'E_INVALID_INPUT'
     })
     await expect(handlers.update({ recentVaults: ['C:/vaults/a.vault'] })).rejects.toMatchObject({

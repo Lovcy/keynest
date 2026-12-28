@@ -60,6 +60,38 @@ function installMockApi(initialSettings: AppSettings) {
   return api
 }
 
+function installMatchMedia(initialDark: boolean) {
+  let matches = initialDark
+  const listeners = new Set<(event: { matches: boolean }) => void>()
+  const media = {
+    get matches() {
+      return matches
+    },
+    media: '(prefers-color-scheme: dark)',
+    onchange: null,
+    addEventListener: (_type: string, listener: (event: { matches: boolean }) => void) => {
+      listeners.add(listener)
+    },
+    removeEventListener: (_type: string, listener: (event: { matches: boolean }) => void) => {
+      listeners.delete(listener)
+    },
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    dispatchEvent: () => false
+  }
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: () => media
+  })
+  return {
+    emit(nextMatches: boolean) {
+      matches = nextMatches
+      for (const listener of listeners) listener({ matches: nextMatches })
+    }
+  }
+}
+
 beforeEach(() => {
   resetSessionBridgeBootstrapForTests()
   useSettingsStore.getState().reset()
@@ -71,6 +103,7 @@ beforeEach(() => {
     lockReason: null,
     error: null
   })
+  installMatchMedia(false)
 })
 
 describe('App 主题', () => {
@@ -86,5 +119,40 @@ describe('App 主题', () => {
 
     expect(document.documentElement.dataset['theme']).toBe('light')
     expect(document.documentElement.dataset['resolvedTheme']).toBe('light')
+  })
+
+  it('深色偏好下生效主题为深色', async () => {
+    installMockApi(settings({ theme: 'dark' }))
+    render(<App />)
+
+    await screen.findByRole('heading', { name: '钥匣 · KeyNest' })
+    expect(document.documentElement.dataset['theme']).toBe('dark')
+    expect(document.documentElement.dataset['resolvedTheme']).toBe('dark')
+  })
+
+  it('跟随系统时随系统主题变化实时重解析', async () => {
+    installMockApi(settings({ theme: 'system' }))
+    const media = installMatchMedia(true)
+    render(<App />)
+
+    await screen.findByRole('heading', { name: '钥匣 · KeyNest' })
+    expect(document.documentElement.dataset['resolvedTheme']).toBe('dark')
+
+    act(() => media.emit(false))
+    expect(document.documentElement.dataset['resolvedTheme']).toBe('light')
+    expect(document.documentElement.dataset['theme']).toBe('system')
+
+    act(() => media.emit(true))
+    expect(document.documentElement.dataset['resolvedTheme']).toBe('dark')
+  })
+
+  it('显式深色不随系统切换改变', async () => {
+    installMockApi(settings({ theme: 'dark' }))
+    const media = installMatchMedia(false)
+    render(<App />)
+
+    await screen.findByRole('heading', { name: '钥匣 · KeyNest' })
+    act(() => media.emit(true))
+    expect(document.documentElement.dataset['resolvedTheme']).toBe('dark')
   })
 })

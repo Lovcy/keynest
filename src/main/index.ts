@@ -5,6 +5,7 @@ import {
   clipboard as electronClipboard,
   dialog,
   Menu,
+  nativeTheme,
   powerMonitor,
   shell,
   Tray
@@ -28,6 +29,7 @@ import { registerPowerLock } from './services/power-monitor'
 import { SESSION_EVENTS, SessionService } from './services/session'
 import { resolveSettingsPath, SettingsService } from './services/settings'
 import { applySecurityPolicy, configureApplicationMenu, validateRendererCspFile } from './security'
+import { applyNativeTheme, prepareStartupTheme, resolveWindowBackgroundColor } from './theme'
 import { resolveCloseAction, TrayService, type TrayConstructor } from './tray'
 import { createMainWindow } from './window'
 import { resolveWindowIconPath } from './window-options'
@@ -40,6 +42,7 @@ let bridgeServer: BridgeServer | null = null
 let logger: LoggerService | null = null
 let tray: TrayService | null = null
 let mainWindow: BrowserWindow | null = null
+let windowBackgroundColor: string | undefined
 let quitting = false
 
 /**
@@ -62,7 +65,7 @@ function sendBrowserSaveRequest(request: BrowserSaveRequest): boolean {
 function ensureMainWindow(): BrowserWindow {
   if (mainWindow && !mainWindow.isDestroyed()) return mainWindow
 
-  const window = createMainWindow()
+  const window = createMainWindow({ backgroundColor: windowBackgroundColor })
   window.on('close', (event) => {
     // 设置尚未加载时不拦截，保持原有「关闭即退出」语义。
     if (!settingsService) return
@@ -172,6 +175,16 @@ if (isNativeHostMode()) {
         })
       })
       await settingsService.load()
+      // 原生主题必须先于窗口创建：首帧即为已保存主题，避免白闪。
+      const startup = prepareStartupTheme(nativeTheme, settingsService.get().theme)
+      windowBackgroundColor = startup.backgroundColor
+      // 偏好为 system 时，操作系统主题变化也要同步窗口背景；显式主题由 IPC 回调处理。
+      nativeTheme.on('updated', () => {
+        if (settingsService?.get().theme !== 'system') return
+        if (!mainWindow || mainWindow.isDestroyed()) return
+        const resolved = nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
+        mainWindow.setBackgroundColor(resolveWindowBackgroundColor(resolved))
+      })
       autoBackupScheduler = new AutoBackupScheduler({
         canRun: (vaultPath) => {
           const snapshot = session?.getSession()
@@ -190,7 +203,13 @@ if (isNativeHostMode()) {
         settings: settingsService,
         autoBackup: autoBackupScheduler,
         browserSave,
-        onSessionChange: refreshTray
+        onSessionChange: refreshTray,
+        onThemeApplied: (theme) => {
+          const resolved = applyNativeTheme(nativeTheme, theme)
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.setBackgroundColor(resolveWindowBackgroundColor(resolved))
+          }
+        }
       })
       registerPowerLock(powerMonitor, session)
       // 自动锁定、休眠与锁屏都不经 IPC，必须单独订阅才能刷新托盘菜单。

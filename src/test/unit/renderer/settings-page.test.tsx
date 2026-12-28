@@ -253,7 +253,9 @@ describe('SettingsPage', () => {
     renderSettings()
 
     expect(screen.getByRole('radio', { name: '浅色' })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: '深色' })).not.toBeChecked()
     expect(screen.getByRole('radio', { name: '跟随系统' })).toBeChecked()
+    expect(screen.queryByText(/跟随系统时仍使用浅色/)).not.toBeInTheDocument()
     expect(screen.getByRole('switch', { name: '启动时打开上次密码库' })).toBeChecked()
     expect(screen.getByRole('switch', { name: '显示备份提醒' })).toBeChecked()
   })
@@ -267,6 +269,17 @@ describe('SettingsPage', () => {
     await waitFor(() => expect(api.settings.update).toHaveBeenCalledWith({ theme: 'light' }))
     await waitFor(() => expect(screen.getByRole('radio', { name: '浅色' })).toBeChecked())
     expect(await screen.findByText('设置已保存')).toBeInTheDocument()
+  })
+
+  it('选择深色立即保存并同步设置状态', async () => {
+    const api = installApi()
+    renderSettings()
+
+    fireEvent.click(screen.getByRole('radio', { name: '深色' }))
+
+    await waitFor(() => expect(api.settings.update).toHaveBeenCalledWith({ theme: 'dark' }))
+    expect(await screen.findByText('设置已保存')).toBeInTheDocument()
+    await waitFor(() => expect(useSettingsStore.getState().settings.theme).toBe('dark'))
   })
 
   it('启动打开与备份提醒开关立即保存', async () => {

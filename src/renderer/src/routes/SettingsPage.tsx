@@ -275,11 +275,10 @@ function AppSettingsCard() {
             onChange={(event) => void apply({ theme: event.target.value as ThemeMode })}
           >
             <Radio.Button value="light">浅色</Radio.Button>
+            <Radio.Button value="dark">深色</Radio.Button>
             <Radio.Button value="system">跟随系统</Radio.Button>
           </Radio.Group>
-          <Typography.Text type="secondary">
-            当前版本跟随系统时仍使用浅色界面，深色主题将在后续版本提供。
-          </Typography.Text>
+          <Typography.Text type="secondary">跟随系统会随操作系统深浅色实时切换。</Typography.Text>
         </Space>
 
         <Space size="middle" wrap>
