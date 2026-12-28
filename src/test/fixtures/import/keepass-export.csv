@@ -1,0 +1,6 @@
+Account,Login Name,Password,Web Site,Comments,Group
+示例邮箱,example-user-01,kp-secret-001,https://mail.example.test/login,个人邮箱,工作
+示例银行,bank-user,"KP-Secret,002",https://bank.example.test/signin,"备注, 含逗号",工作
+示例论坛,forum_user,001234,https://forum.example.test,前导零密码,生活
+示例空网址,no-url-user,NoUrl-Secret-003,,这条没有网址,
+示例带引号,"user ""quoted""",Quote-Secret-004,https://quote.example.test,"备注里有 ""双引号""",生活

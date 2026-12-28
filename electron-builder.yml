@@ -1,0 +1,41 @@
+appId: com.keynest.app
+productName: KeyNest
+executableName: keynest
+directories:
+  buildResources: resources
+  output: dist
+files:
+  - out/**/*
+  - resources/**/*
+  - package.json
+  - '!**/*.map'
+  - '!src/**'
+  - '!test/**'
+  - '!tests/**'
+  - '!**/__tests__/**'
+asar: true
+
+# 扩展必须位于 asar 之外，Chrome 才能把 resources/extension 当作已解压扩展加载。
+extraResources:
+  - from: dist-extension
+    to: extension
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  artifactName: KeyNest-${version}-${arch}.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  include: resources/nsis/installer.nsh
+  artifactName: KeyNest-Setup-${version}.${ext}
+
+portable:
+  artifactName: KeyNest-Portable-${version}.${ext}

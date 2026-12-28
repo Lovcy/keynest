@@ -1,0 +1,5 @@
+name,url,username,password,note
+正常行,https://ok.example.test,ok-user,Ok-Secret-001,这一行应当导入成功
+字段数不符,只有,三列
+空必填行,,,,
+"未闭合引号,https://broken.example.test,broken-user,Broken-Secret-002

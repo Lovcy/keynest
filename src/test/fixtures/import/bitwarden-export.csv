@@ -1,0 +1,7 @@
+folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp
+工作,1,login,示例邮箱,个人邮箱,,,https://mail.example.test/login,example-user-01,bw-secret-001,JBSWY3DPEHPK3PXP
+工作,0,login,示例银行,"备注, 含逗号",,,https://bank.example.test/signin,bank-user,Bank-Secret-002,
+生活,1,login,示例论坛,前导零密码,,,https://forum.example.test,forum_user,001234,
+生活,0,login,示例空网址,这条没有网址,,,,"no-url-user",NoUrl-Secret-003,
+,0,card,示例银行卡,card 行会按 website 导入,,,https://bank.example.test/card,card-user,Card-Secret-004,
+,0,login,示例带引号,"备注里有 ""双引号""",,,https://quote.example.test,"user ""quoted""",Quote-Secret-005,

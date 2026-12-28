@@ -1,0 +1,5 @@
+url,username,password,httpRealm,formActionOrigin,guid,timeCreated,timeLastUsed,timePasswordChanged
+https://mail.example.test/login,example-user-01,ff-secret-001,,,,,,
+https://shop.example.test/cart,shop-user,001234,,,,,,
+,no-url-user,NoUrl-Secret-003,,,,,,
+https://quote.example.test,"user, with comma",FF-Secret-004,,,,,,

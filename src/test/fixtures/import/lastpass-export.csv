@@ -1,0 +1,6 @@
+url,username,password,extra,name,grouping,fav
+https://mail.example.test/login,example-user-01,lp-secret-001,个人邮箱,示例邮箱,工作,1
+https://bank.example.test/signin,bank-user,"LP-Secret,002","备注, 含逗号",示例银行,工作,0
+https://forum.example.test,forum_user,001234,前导零密码,示例论坛,生活,1
+,no-url-user,NoUrl-Secret-003,这条没有网址,示例空网址,,0
+https://quote.example.test,"user ""quoted""",Quote-Secret-004,"备注里有 ""双引号""",示例带引号,生活,0
