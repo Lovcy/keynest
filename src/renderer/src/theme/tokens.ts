@@ -204,13 +204,24 @@ function buildWorkbenchTheme(tokens: UiTokens): ThemeConfig {
 
 export const workbenchTheme: ThemeConfig = buildWorkbenchTheme(uiTokens)
 
+const darkBaseTheme = buildWorkbenchTheme(uiTokensDark)
+
 export const workbenchThemeDark: ThemeConfig = {
-  ...buildWorkbenchTheme(uiTokensDark),
+  ...darkBaseTheme,
   algorithm: [antdTheme.darkAlgorithm],
   token: {
-    ...buildWorkbenchTheme(uiTokensDark).token,
-    // 金色主按钮上使用深墨文字，避免白字压浅金底导致对比度不足。
-    colorTextLightSolid: uiTokensDark.color.textInverse
+    ...darkBaseTheme.token,
+    // Tooltip 等组件用该 token 作为深色底上的文字色，固定白色保证可读。
+    colorTextLightSolid: '#FFFFFF'
+  },
+  components: {
+    ...darkBaseTheme.components,
+    // 金色/浅红实底按钮改用深墨文字，避免白字压浅底导致对比度不足。
+    Button: {
+      ...darkBaseTheme.components?.Button,
+      primaryColor: uiTokensDark.color.textInverse,
+      dangerColor: uiTokensDark.color.textInverse
+    }
   }
 }
 

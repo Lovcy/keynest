@@ -5,6 +5,9 @@ export type ThemeMode = 'light' | 'dark' | 'system'
 /** 解析后的生效主题，只有浅/深两种。 */
 export type ResolvedTheme = 'light' | 'dark'
 
+/** 首页凭据列表的展示模式。 */
+export type CredentialViewMode = 'grid' | 'list'
+
 export interface WindowBounds {
   width: number
   height: number
@@ -28,6 +31,8 @@ export interface VaultLibraryEntry {
 /** 应用级设置：只允许非敏感数据。 */
 export interface AppSettings {
   theme: ThemeMode
+  /** 首页网格/列表视图偏好；全局记忆，重启后恢复。 */
+  homeViewMode: CredentialViewMode
   openLastVaultOnStart: boolean
   lastVaultPath: string | null
   recentVaults: string[]

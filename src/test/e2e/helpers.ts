@@ -53,8 +53,10 @@ export async function createVault(
 }
 
 export async function closeVault(app: TestApp): Promise<void> {
+  // 侧栏不再提供「关闭密码库」：先锁定，再在锁定页关闭。
+  await app.page.getByRole('button', { name: '锁定' }).click()
+  await expect(app.page.getByRole('heading', { name: '密码库已锁定' })).toBeVisible()
   await app.page.getByRole('button', { name: '关闭密码库' }).click()
-  await app.page.getByRole('dialog').getByRole('button', { name: '关闭密码库' }).click()
   await expect(app.page.getByRole('button', { name: '创建密码库' })).toBeVisible()
 }
 

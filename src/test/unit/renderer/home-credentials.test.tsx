@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
 import { webcrypto } from 'node:crypto'
 import { App as AntdApp } from 'antd'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_APP_SETTINGS } from '@shared/constants'
+import type { WorkbenchApi } from '@shared/types/ipc'
 import type { Credential, VaultPayload } from '@shared/types/vault'
 import { TagManagerModal } from '../../../renderer/src/components/credentials/TagManagerModal'
 import { VaultShell } from '../../../renderer/src/components/layout/VaultShell'
 import { HomePage } from '../../../renderer/src/routes/HomePage'
 import { useSessionStore } from '../../../renderer/src/stores/session-store'
+import { useSettingsStore } from '../../../renderer/src/stores/settings-store'
 import { useVaultStore } from '../../../renderer/src/stores/vault-store'
 
 const NOW = '2026-12-17T00:00:00.000Z'
@@ -288,6 +291,34 @@ describe('HomePage 凭据卡片', () => {
     expect(all.querySelector('.credential-list')).not.toBeNull()
     expect(within(all).getAllByTestId('credential-card')).toHaveLength(2)
     expect(useVaultStore.getState().payload?.credentials).toHaveLength(2)
+  })
+
+  it('切换视图模式会持久化到应用设置', async () => {
+    const update = vi.fn(
+      async (
+        patch: Partial<typeof DEFAULT_APP_SETTINGS>
+      ): Promise<{
+        ok: true
+        data: { settings: typeof DEFAULT_APP_SETTINGS }
+      }> => ({
+        ok: true as const,
+        data: { settings: { ...useSettingsStore.getState().settings, ...patch } }
+      })
+    )
+    Object.defineProperty(window, 'workbench', {
+      configurable: true,
+      writable: true,
+      value: { settings: { update } } as unknown as WorkbenchApi
+    })
+    useSettingsStore.getState().apply({ ...DEFAULT_APP_SETTINGS, recentVaults: [] })
+    useSettingsStore.setState({ loaded: true })
+    useVaultStore.getState().setPayload(payload([credential({ id: 'view-c', name: '视图凭据 C' })]))
+    renderHome()
+
+    fireEvent.click(screen.getByRole('button', { name: '网格视图' }))
+
+    await waitFor(() => expect(update).toHaveBeenCalledWith({ homeViewMode: 'grid' }))
+    await waitFor(() => expect(useSettingsStore.getState().settings.homeViewMode).toBe('grid'))
   })
 
   it('空态与添加入口可用，保存错误显示固定文案', () => {

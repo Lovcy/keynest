@@ -150,7 +150,12 @@ describe('深色 UI Token 一致性', () => {
     expect(workbenchThemeDark.token?.colorText).toBe(uiTokensDark.color.textPrimary)
     expect(workbenchThemeDark.token?.colorBgLayout).toBe(uiTokensDark.color.page)
     expect(workbenchThemeDark.token?.colorBgContainer).toBe(uiTokensDark.color.surface)
-    expect(workbenchThemeDark.token?.colorTextLightSolid).toBe(uiTokensDark.color.textInverse)
+  })
+
+  it('深色下 Tooltip 文案为白色，实底按钮仍用深墨文字', () => {
+    expect(workbenchThemeDark.token?.colorTextLightSolid).toBe('#FFFFFF')
+    expect(workbenchThemeDark.components?.Button?.primaryColor).toBe(uiTokensDark.color.textInverse)
+    expect(workbenchThemeDark.components?.Button?.dangerColor).toBe(uiTokensDark.color.textInverse)
   })
 })
 

@@ -67,19 +67,31 @@ describe('设置加载', () => {
   it('深色主题按原值加载，非法主题只回退该字段', async () => {
     await fs.writeFile(
       filePath,
-      JSON.stringify({ settingsVersion: 2, theme: 'dark', openLastVaultOnStart: false })
+      JSON.stringify({
+        settingsVersion: 2,
+        theme: 'dark',
+        homeViewMode: 'grid',
+        openLastVaultOnStart: false
+      })
     )
     const service = createService()
     const settings = await service.load()
     expect(settings.theme).toBe('dark')
+    expect(settings.homeViewMode).toBe('grid')
     expect(settings.openLastVaultOnStart).toBe(false)
 
     await fs.writeFile(
       filePath,
-      JSON.stringify({ settingsVersion: 2, theme: 'auto', openLastVaultOnStart: false })
+      JSON.stringify({
+        settingsVersion: 2,
+        theme: 'auto',
+        homeViewMode: 'table',
+        openLastVaultOnStart: false
+      })
     )
     const fallback = await createService().load()
     expect(fallback.theme).toBe('system')
+    expect(fallback.homeViewMode).toBe('list')
     expect(fallback.openLastVaultOnStart).toBe(false)
   })
 
@@ -165,6 +177,7 @@ describe('设置更新', () => {
       'autoBackupEnabled',
       'backupReminderEnabled',
       'closeToTray',
+      'homeViewMode',
       'lastVaultPath',
       'openLastVaultOnStart',
       'recentVaults',

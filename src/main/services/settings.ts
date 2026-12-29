@@ -18,6 +18,7 @@ import { VaultError } from './errors'
 
 const SETTINGS_FIELDS = [
   'theme',
+  'homeViewMode',
   'openLastVaultOnStart',
   'lastVaultPath',
   'recentVaults',

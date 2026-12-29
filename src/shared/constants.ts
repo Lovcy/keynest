@@ -55,6 +55,7 @@ export const BRIDGE_INFO_PATH_ENV = 'KEYNEST_BRIDGE_INFO_PATH'
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   theme: 'system',
+  homeViewMode: 'list',
   openLastVaultOnStart: true,
   lastVaultPath: null,
   recentVaults: [],

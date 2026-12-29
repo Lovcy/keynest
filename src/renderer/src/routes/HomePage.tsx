@@ -24,6 +24,7 @@ import {
   hasSearchCriteria,
   searchCredentials
 } from '@shared/search'
+import type { CredentialViewMode } from '@shared/types/settings'
 import type { Credential, CredentialType } from '@shared/types/vault'
 import { shouldShowBackupReminder } from '@shared/backup-reminder'
 import { CredentialCard } from '../components/credentials/CredentialCard'
@@ -79,6 +80,8 @@ export function HomePage() {
   const clearFilters = useUiStore((state) => state.clearFilters)
   const viewMode = useUiStore((state) => state.viewMode)
   const setViewMode = useUiStore((state) => state.setViewMode)
+  const persistedViewMode = useSettingsStore((state) => state.settings.homeViewMode)
+  const updateSettings = useSettingsStore((state) => state.update)
   const backupReminderDismissed = useUiStore((state) => state.backupReminderDismissed)
   const dismissBackupReminder = useUiStore((state) => state.dismissBackupReminder)
   const backupReminderEnabled = useSettingsStore((state) => state.settings.backupReminderEnabled)
@@ -98,6 +101,16 @@ export function HomePage() {
   useEffect(() => {
     setSearchInput(searchQuery)
   }, [searchQuery])
+
+  // 重启或切换密码库后，用持久化的视图偏好恢复即时渲染值。
+  useEffect(() => {
+    setViewMode(persistedViewMode)
+  }, [persistedViewMode, setViewMode])
+
+  const handleViewModeChange = (mode: CredentialViewMode): void => {
+    setViewMode(mode)
+    void updateSettings({ homeViewMode: mode })
+  }
 
   useEffect(() => {
     if (searchInput === searchQuery) return
@@ -324,13 +337,13 @@ export function HomePage() {
                 tooltip="网格视图"
                 icon={<AppstoreOutlined />}
                 active={viewMode === 'grid'}
-                onClick={() => setViewMode('grid')}
+                onClick={() => handleViewModeChange('grid')}
               />
               <IconButton
                 tooltip="列表视图"
                 icon={<UnorderedListOutlined />}
                 active={viewMode === 'list'}
-                onClick={() => setViewMode('list')}
+                onClick={() => handleViewModeChange('list')}
               />
             </div>
             {hasCriteria ? (

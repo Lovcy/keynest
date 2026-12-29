@@ -11,6 +11,7 @@ import {
 
 const VALID_SETTINGS = {
   theme: 'system' as const,
+  homeViewMode: 'list' as const,
   openLastVaultOnStart: false,
   lastVaultPath: 'C:/vaults/mine.vault',
   recentVaults: ['C:/vaults/mine.vault'],
@@ -42,6 +43,15 @@ describe('appSettingsSchema', () => {
     }
   })
 
+  it('接受网格与列表两种视图模式', () => {
+    for (const homeViewMode of ['grid', 'list'] as const) {
+      expect(appSettingsSchema.safeParse({ ...VALID_SETTINGS, homeViewMode }).success).toBe(true)
+    }
+    expect(appSettingsSchema.safeParse({ ...VALID_SETTINGS, homeViewMode: 'table' }).success).toBe(
+      false
+    )
+  })
+
   it('拒绝未知字段与非法主题', () => {
     expect(appSettingsSchema.safeParse({ ...VALID_SETTINGS, unexpected: true }).success).toBe(false)
     expect(appSettingsSchema.safeParse({ ...VALID_SETTINGS, theme: 'auto' }).success).toBe(false)
@@ -70,6 +80,7 @@ describe('appSettingsSchema', () => {
       'autoBackupEnabled',
       'backupReminderEnabled',
       'closeToTray',
+      'homeViewMode',
       'lastVaultPath',
       'openLastVaultOnStart',
       'recentVaults',
@@ -147,6 +158,8 @@ describe('settingsPatchSchema', () => {
     expect(settingsPatchSchema.safeParse({ theme: 'light' }).success).toBe(true)
     expect(settingsPatchSchema.safeParse({ theme: 'dark' }).success).toBe(true)
     expect(settingsPatchSchema.safeParse({ theme: 'system' }).success).toBe(true)
+    expect(settingsPatchSchema.safeParse({ homeViewMode: 'grid' }).success).toBe(true)
+    expect(settingsPatchSchema.safeParse({ homeViewMode: 'list' }).success).toBe(true)
     expect(settingsPatchSchema.safeParse({ backupReminderEnabled: false }).success).toBe(true)
     expect(settingsPatchSchema.safeParse({ autoBackupEnabled: false }).success).toBe(true)
     expect(settingsPatchSchema.safeParse({ openLastVaultOnStart: true }).success).toBe(true)

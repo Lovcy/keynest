@@ -1,7 +1,6 @@
 import { create } from 'zustand'
+import type { CredentialViewMode } from '@shared/types/settings'
 import type { CredentialType } from '@shared/types/vault'
-
-export type CredentialViewMode = 'grid' | 'list'
 
 interface OverlayState {
   credentialFormOpen: boolean
@@ -13,6 +12,7 @@ interface UiState extends OverlayState {
   searchQuery: string
   typeFilter: CredentialType | null
   tagIds: string[]
+  /** 视图模式的即时渲染值；持久化值在 settings.homeViewMode。 */
   viewMode: CredentialViewMode
   backupReminderDismissed: boolean
   setSearchQuery: (searchQuery: string) => void

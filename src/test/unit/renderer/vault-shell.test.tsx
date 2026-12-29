@@ -72,6 +72,7 @@ function renderShell() {
         </Route>
         <Route path="/locked" element={<div>locked-screen</div>} />
         <Route path="/welcome" element={<div>welcome-screen</div>} />
+        <Route path="/vaults" element={<div>vaults-screen</div>} />
       </Routes>
     </MemoryRouter>
   )
@@ -112,8 +113,19 @@ describe('VaultShell', () => {
     expect(within(footer as HTMLElement).getByRole('link', { name: '设置' })).toBeInTheDocument()
     expect(within(footer as HTMLElement).getByRole('button', { name: '锁定' })).toBeInTheDocument()
     expect(
-      within(footer as HTMLElement).getByRole('button', { name: '关闭密码库' })
+      within(footer as HTMLElement).getByRole('button', { name: '切换密码库' })
     ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '关闭密码库' })).not.toBeInTheDocument()
+  })
+
+  it('点击切换密码库跳转到密码库管理页', () => {
+    installMockApi()
+    useVaultStore.getState().setPayload(makePayload())
+    renderShell()
+
+    fireEvent.click(screen.getByRole('button', { name: '切换密码库' }))
+
+    expect(screen.getByText('vaults-screen')).toBeInTheDocument()
   })
 
   it('当前页面对应的导航项带选中态', () => {
@@ -160,56 +172,22 @@ describe('VaultShell', () => {
     expect(useSessionStore.getState().status).toBe('locked')
   })
 
-  it('点击关闭密码库回到欢迎页并重置会话', async () => {
-    const api = installMockApi()
-    useVaultStore.getState().setPayload(makePayload())
-    renderShell()
-
-    fireEvent.click(screen.getByRole('button', { name: '关闭密码库' }))
-    const dialog = await screen.findByRole('dialog')
-    fireEvent.click(within(dialog).getByRole('button', { name: '关闭密码库' }))
-
-    await screen.findByText('welcome-screen')
-    expect(api.vault.close).toHaveBeenCalledTimes(1)
-    expect(useVaultStore.getState().payload).toBeNull()
-    expect(useSessionStore.getState().status).toBe('welcome')
-  })
-
-  it('关闭密码库需确认，取消后保持当前会话', async () => {
-    const api = installMockApi()
-    useVaultStore.getState().setPayload(makePayload())
-    renderShell()
-
-    fireEvent.click(screen.getByRole('button', { name: '关闭密码库' }))
-    const dialog = await screen.findByRole('dialog')
-    expect(dialog).toHaveTextContent('关闭后将返回欢迎页')
-
-    fireEvent.click(within(dialog).getByRole('button', { name: /取\s*消/ }))
-
-    expect(api.vault.close).not.toHaveBeenCalled()
-    expect(useSessionStore.getState().status).toBe('unlocked')
-    expect(useVaultStore.getState().payload).not.toBeNull()
-  })
-
-  it('关闭前先落盘未保存修改', async () => {
+  it('锁定前先落盘未保存修改', async () => {
     const api = installMockApi()
     useVaultStore.getState().setPayload(makePayload())
     useVaultStore.setState({ dirty: true })
     renderShell()
 
-    fireEvent.click(screen.getByRole('button', { name: '关闭密码库' }))
-    const dialog = await screen.findByRole('dialog')
-    fireEvent.click(within(dialog).getByRole('button', { name: '关闭密码库' }))
+    fireEvent.click(screen.getByRole('button', { name: '锁定' }))
 
-    await screen.findByText('welcome-screen')
+    await screen.findByText('locked-screen')
     expect(api.vault.save).toHaveBeenCalledTimes(1)
-    expect(api.vault.close).toHaveBeenCalledTimes(1)
     expect(api.vault.save.mock.invocationCallOrder[0]).toBeLessThan(
-      api.vault.close.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY
+      api.vault.lock.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY
     )
   })
 
-  it('落盘失败时中止关闭并显示错误', async () => {
+  it('落盘失败时中止锁定并显示错误', async () => {
     const api = installMockApi()
     api.vault.save.mockResolvedValueOnce({
       ok: false,
@@ -219,12 +197,10 @@ describe('VaultShell', () => {
     useVaultStore.setState({ dirty: true })
     renderShell()
 
-    fireEvent.click(screen.getByRole('button', { name: '关闭密码库' }))
-    const dialog = await screen.findByRole('dialog')
-    fireEvent.click(within(dialog).getByRole('button', { name: '关闭密码库' }))
+    fireEvent.click(screen.getByRole('button', { name: '锁定' }))
 
     await screen.findByText('密码库已被外部修改')
-    expect(api.vault.close).not.toHaveBeenCalled()
+    expect(api.vault.lock).not.toHaveBeenCalled()
     expect(useSessionStore.getState().status).toBe('unlocked')
     expect(useVaultStore.getState().payload).not.toBeNull()
   })

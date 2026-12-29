@@ -5,6 +5,8 @@ import { vaultNameSchema } from './vault'
 export const THEME_MODES = ['light', 'dark', 'system'] as const
 
 export const themeModeSchema = z.enum(THEME_MODES)
+export const CREDENTIAL_VIEW_MODES = ['grid', 'list'] as const
+export const homeViewModeSchema = z.enum(CREDENTIAL_VIEW_MODES)
 export const settingsVaultPathSchema = z.string().min(1).max(4096)
 
 export const windowBoundsSchema = z
@@ -39,6 +41,7 @@ export const vaultLibrarySchema = z.array(vaultLibraryEntrySchema).max(VAULT_LIB
 export const appSettingsSchema = z
   .object({
     theme: themeModeSchema,
+    homeViewMode: homeViewModeSchema,
     openLastVaultOnStart: z.boolean(),
     lastVaultPath: settingsVaultPathSchema.nullable(),
     recentVaults: recentVaultsSchema,
@@ -53,6 +56,7 @@ export const appSettingsSchema = z
 /** 逐字段校验用：单个字段损坏时只回退该字段的默认值。 */
 export const appSettingsFieldSchemas = {
   theme: themeModeSchema,
+  homeViewMode: homeViewModeSchema,
   openLastVaultOnStart: z.boolean(),
   lastVaultPath: settingsVaultPathSchema.nullable(),
   recentVaults: recentVaultsSchema,
@@ -67,6 +71,7 @@ export const appSettingsFieldSchemas = {
 export const settingsPatchSchema = z
   .object({
     theme: themeModeSchema.optional(),
+    homeViewMode: homeViewModeSchema.optional(),
     openLastVaultOnStart: z.boolean().optional(),
     backupReminderEnabled: z.boolean().optional(),
     autoBackupEnabled: z.boolean().optional(),

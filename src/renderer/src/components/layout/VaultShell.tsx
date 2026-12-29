@@ -5,13 +5,12 @@ import {
   DeleteOutlined,
   LockOutlined,
   PlusOutlined,
-  PoweroffOutlined,
   SafetyCertificateOutlined,
   SettingOutlined,
   SwapOutlined,
   TagsOutlined
 } from '@ant-design/icons'
-import { Alert, Button, Modal } from 'antd'
+import { Alert, Button } from 'antd'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -22,7 +21,7 @@ import { CredentialFormDrawer } from '../credentials/CredentialFormDrawer'
 import { TransferDialog } from '../transfer/TransferDialog'
 import { useSessionStore } from '../../stores/session-store'
 import { useUiStore } from '../../stores/ui-store'
-import { flushVaultSave, useVaultStore } from '../../stores/vault-store'
+import { useVaultStore, flushVaultSave } from '../../stores/vault-store'
 
 function railLinkClass(active: boolean): string {
   return `vault-rail-link${active ? ' is-active' : ''}`
@@ -67,7 +66,6 @@ export function VaultShell() {
   const transferOpen = useUiStore((state) => state.transferOpen)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [closeConfirmOpen, setCloseConfirmOpen] = useState(false)
   const workbenchActive =
     location.pathname === '/vault' || location.pathname.startsWith('/vault/credentials')
 
@@ -84,6 +82,13 @@ export function VaultShell() {
     setError(null)
     setBusy(true)
     try {
+      // 先落盘未保存修改：主进程锁定会立即清零 DEK，防抖窗口内的改动会随之丢失。
+      await flushVaultSave()
+      const saveError = useVaultStore.getState().saveError
+      if (saveError) {
+        setError(saveError.message)
+        return
+      }
       const result = await window.workbench.vault.lock({ reason: 'manual' })
       if (!result.ok) {
         setError(result.error.message)
@@ -93,36 +98,6 @@ export function VaultShell() {
       useVaultStore.getState().clear()
       useSessionStore.getState().markLocked('manual')
       navigate('/locked', { replace: true })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const handleClose = async (): Promise<void> => {
-    if (typeof window === 'undefined' || !window.workbench) {
-      setError('应用接口不可用')
-      return
-    }
-    setError(null)
-    setBusy(true)
-    try {
-      // 先落盘未保存修改：关闭会立即清零主进程密钥，防抖窗口内的改动会随之丢失。
-      await flushVaultSave()
-      const saveError = useVaultStore.getState().saveError
-      if (saveError) {
-        setError(saveError.message)
-        return
-      }
-
-      const result = await window.workbench.vault.close()
-      if (!result.ok) {
-        setError(result.error.message)
-        return
-      }
-      useUiStore.getState().closeOverlays()
-      useVaultStore.getState().clear()
-      useSessionStore.getState().resetToWelcome()
-      navigate('/welcome', { replace: true })
     } finally {
       setBusy(false)
     }
@@ -167,15 +142,6 @@ export function VaultShell() {
           >
             导入 / 导出
           </RailAction>
-          <RailAction
-            icon={<DatabaseOutlined aria-hidden />}
-            onClick={() => {
-              useUiStore.getState().closeOverlays()
-              navigate('/vaults')
-            }}
-          >
-            切换密码库
-          </RailAction>
           <NavLink to="/vault/security" className={({ isActive }) => railLinkClass(isActive)}>
             <SafetyCertificateOutlined aria-hidden />
             <span className="vault-rail-label">安全中心</span>
@@ -203,12 +169,14 @@ export function VaultShell() {
             锁定
           </RailAction>
           <RailAction
-            icon={<PoweroffOutlined aria-hidden />}
-            className="is-danger"
+            icon={<DatabaseOutlined aria-hidden />}
             disabled={busy}
-            onClick={() => setCloseConfirmOpen(true)}
+            onClick={() => {
+              useUiStore.getState().closeOverlays()
+              navigate('/vaults')
+            }}
           >
-            关闭密码库
+            切换密码库
           </RailAction>
         </div>
       </aside>
@@ -232,21 +200,6 @@ export function VaultShell() {
         onClose={() => useUiStore.getState().closeTagManager()}
       />
       <TransferDialog open={transferOpen} onClose={() => useUiStore.getState().closeTransfer()} />
-
-      <Modal
-        open={closeConfirmOpen}
-        title="关闭密码库"
-        okText="关闭密码库"
-        cancelText="取消"
-        okButtonProps={{ danger: true, loading: busy }}
-        onCancel={() => setCloseConfirmOpen(false)}
-        onOk={() => {
-          setCloseConfirmOpen(false)
-          void handleClose()
-        }}
-      >
-        关闭后将返回欢迎页，并清除本次会话的解锁状态。密码库文件不会被删除。确定关闭吗？
-      </Modal>
     </div>
   )
 }

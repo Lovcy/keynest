@@ -116,3 +116,31 @@ test('深色主题重启后保持', async () => {
     await cleanRoot(rootDir)
   }
 })
+
+test('深色下图标 Tooltip 文案为白色', async () => {
+  const rootDir = await makeRoot()
+  const password = fakePassword()
+  try {
+    await seedTheme(rootDir, 'dark')
+    const app = await launchApp({ rootDir })
+    try {
+      await createVault(app, {
+        path: app.pathFor('tooltip.vault'),
+        name: '提示测试库',
+        password
+      })
+
+      await app.page.getByRole('button', { name: '网格视图' }).hover()
+      const tooltip = app.page.locator('.ant-tooltip')
+      await expect(tooltip).toBeVisible()
+      const color = await tooltip
+        .locator('.ant-tooltip-inner')
+        .evaluate((element) => getComputedStyle(element).color)
+      expect(color).toBe('rgb(255, 255, 255)')
+    } finally {
+      await app.close()
+    }
+  } finally {
+    await cleanRoot(rootDir)
+  }
+})
