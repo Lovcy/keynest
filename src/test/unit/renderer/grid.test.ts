@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { getCredentialGridColumns } from '../../../renderer/src/lib/grid'
 
 describe('getCredentialGridColumns', () => {
-  it('宽窗口最多 3 列', () => {
-    expect(getCredentialGridColumns(1200)).toBe(3)
+  it('按最小卡片宽度自动填充列数，不封顶', () => {
+    expect(getCredentialGridColumns(1200)).toBe(4)
+    expect(getCredentialGridColumns(1900)).toBe(6)
     expect(getCredentialGridColumns(900)).toBe(3)
   })
 

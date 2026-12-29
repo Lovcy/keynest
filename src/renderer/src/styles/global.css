@@ -350,8 +350,7 @@ body {
 }
 
 .vault-main-alert {
-  max-width: 1200px;
-  margin: 20px auto -8px;
+  margin: 20px 0 -8px;
   padding-inline: 40px;
 }
 
@@ -359,13 +358,8 @@ body {
 
 .home-shell {
   width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
+  margin: 0;
   padding: 32px 40px 64px;
-}
-
-.home-page {
-  max-width: 1200px;
 }
 
 /* ---------- 安全中心 ---------- */
