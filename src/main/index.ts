@@ -14,6 +14,12 @@ import { IPC_EVENTS } from '@shared/ipc-channels'
 import { registerIpcHandlers } from './ipc'
 import { isNativeHostMode } from './native-host/detect'
 import { runNativeHost } from './native-host'
+import {
+  isQuitRequestSignal,
+  QUIT_REQUEST_NO_INSTANCE_EXIT_CODE,
+  QUIT_REQUEST_SIGNAL,
+  resolveLaunchMode
+} from './launch-mode'
 import { AutoBackupScheduler } from './services/auto-backup'
 import { BrowserSaveBridge, type BrowserSaveRequest } from './services/browser-save-bridge'
 import { createBrowserBridge } from './services/browser-bridge'
@@ -44,6 +50,11 @@ let tray: TrayService | null = null
 let mainWindow: BrowserWindow | null = null
 let windowBackgroundColor: string | undefined
 let quitting = false
+/**
+ * 退出清理链的兜底时限。剪贴板清理、桥接关闭或会话释放卡住时，
+ * 超时直接结束进程，避免托盘图标已消失、进程却仍在运行。
+ */
+const QUIT_TIMEOUT_MS = 5_000
 
 /**
  * 把保存请求转发给已打开的界面。没有可用窗口时返回 false，
@@ -121,9 +132,19 @@ function startTray(): void {
   }
 }
 
-if (isNativeHostMode()) {
+const launchMode = resolveLaunchMode({
+  argv: process.argv,
+  isNativeHost: isNativeHostMode()
+})
+
+if (launchMode === 'native-host') {
   // Chrome/Edge 启动的 Native Messaging host：只做 stdio 与命名管道之间的帧转发。
   void runNativeHost({ primeStdout: true })
+} else if (launchMode === 'quit-request') {
+  // 安装器请求退出：把信号交给已运行的实例。没有已运行实例时
+  // requestSingleInstanceLock 返回 true，用单独的退出码告诉安装器不必等待。
+  const lockAcquired = app.requestSingleInstanceLock(QUIT_REQUEST_SIGNAL)
+  app.exit(lockAcquired ? QUIT_REQUEST_NO_INSTANCE_EXIT_CODE : 0)
 } else {
   // 仅开发构建支持 E2E 临时用户目录，打包产物忽略该变量。
   const e2eUserDataDir = app.isPackaged ? undefined : process.env['PW_E2E_USER_DATA_DIR']
@@ -133,8 +154,16 @@ if (isNativeHostMode()) {
   if (!hasSingleInstanceLock) {
     app.quit()
   } else {
-    // 窗口可能处于隐藏或最小化状态，统一走恢复逻辑。
-    app.on('second-instance', () => showMainWindow())
+    // 窗口可能处于隐藏或最小化状态，统一走恢复逻辑；
+    // 安装器的退出请求则交给正常的退出清理链。
+    app.on('second-instance', (_event, _commandLine, _workingDirectory, additionalData) => {
+      if (isQuitRequestSignal(additionalData)) {
+        logger?.info('app.quit.requested', {})
+        app.quit()
+        return
+      }
+      showMainWindow()
+    })
 
     app.whenReady().then(async () => {
       applySecurityPolicy(app)
@@ -258,6 +287,14 @@ if (isNativeHostMode()) {
       }
       event.preventDefault()
       quitting = true
+      logger?.info('app.quit.started', {})
+      // 兜底：清理链卡住时直接结束进程。托盘图标在 finally 里已经销毁，
+      // 残留的进程既没有窗口也没有图标，安装器却会按进程名把它拦下来。
+      const watchdog = setTimeout(() => {
+        logger?.error('app.quit.timeout', {})
+        void logger?.flush()
+        app.exit(0)
+      }, QUIT_TIMEOUT_MS)
       void (async () => {
         try {
           await clipboardService?.dispose()
@@ -268,7 +305,9 @@ if (isNativeHostMode()) {
           autoBackupScheduler?.dispose()
           await bridgeServer?.stop()
           await session?.dispose()
+          logger?.info('app.quit.finished', {})
           await logger?.flush()
+          clearTimeout(watchdog)
           app.quit()
         }
       })()
