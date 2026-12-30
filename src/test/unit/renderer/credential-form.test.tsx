@@ -208,6 +208,24 @@ describe('CredentialFormDrawer', () => {
     expect(items.map((item) => item.isDefault)).toEqual([false, true])
   })
 
+  it('账号项卡片显示序号与默认项标记', async () => {
+    useVaultStore.getState().setPayload(makePayload())
+    render(<CredentialFormDrawer open initial={null} onClose={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: '添加账号项' }))
+    fireEvent.click(screen.getByRole('button', { name: '添加账号项' }))
+
+    const cards = [...document.querySelectorAll<HTMLElement>('.account-item-card')]
+    expect(cards).toHaveLength(2)
+    expect(within(cards[0] as HTMLElement).getByText('账号项 1')).toBeTruthy()
+    expect(within(cards[1] as HTMLElement).getByText('账号项 2')).toBeTruthy()
+
+    await chooseOption('默认账号项', '账号 2')
+
+    expect(within(cards[1] as HTMLElement).getByText('默认')).toBeTruthy()
+    expect(within(cards[0] as HTMLElement).queryByText('默认')).toBeNull()
+  })
+
   it('删除最后一个账号项后凭据仍然保留', async () => {
     useVaultStore.getState().setPayload(makePayload())
     const onClose = vi.fn()

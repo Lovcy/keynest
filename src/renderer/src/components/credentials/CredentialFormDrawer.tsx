@@ -526,7 +526,30 @@ export function CredentialFormDrawer({ open, initial, onClose }: CredentialFormD
                   {draft.items.map((item, index) => {
                     const hidden = hiddenItemIds.has(item.id)
                     return (
-                      <Card key={item.id} size="small">
+                      <Card
+                        key={item.id}
+                        size="small"
+                        className="account-item-card"
+                        title={
+                          <span>
+                            账号项 {index + 1}
+                            {item.isDefault ? (
+                              <span className="account-item-badge">默认</span>
+                            ) : null}
+                          </span>
+                        }
+                        extra={
+                          <Button
+                            danger
+                            type="text"
+                            size="small"
+                            aria-label="删除账号项"
+                            onClick={() => setPendingRemoveItemId(item.id)}
+                          >
+                            删除
+                          </Button>
+                        }
+                      >
                         <Form.Item label="账号项名称">
                           <Input
                             aria-label={`账号项 ${index + 1} 名称`}
@@ -597,10 +620,6 @@ export function CredentialFormDrawer({ open, initial, onClose }: CredentialFormD
                             onChange={(event) => updateItem(item.id, { notes: event.target.value })}
                           />
                         </Form.Item>
-
-                        <Button danger type="text" onClick={() => setPendingRemoveItemId(item.id)}>
-                          删除账号项
-                        </Button>
                       </Card>
                     )
                   })}
@@ -621,7 +640,7 @@ export function CredentialFormDrawer({ open, initial, onClose }: CredentialFormD
 
           <section className="form-section">
             <h3 className="form-section-title">备注</h3>
-            <Form.Item label="备注">
+            <Form.Item>
               <Input.TextArea
                 aria-label="备注"
                 rows={3}

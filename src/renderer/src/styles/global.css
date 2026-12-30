@@ -1478,41 +1478,121 @@ body {
 
 /* ---------- 编辑抽屉与表单 ---------- */
 
+.credential-form-drawer .ant-drawer-header,
+.credential-form-drawer .ant-drawer-body,
+.credential-form-drawer .ant-drawer-footer {
+  background: var(--paper);
+}
+
+.credential-form-drawer .ant-drawer-header {
+  border-bottom: 1px solid var(--line);
+}
+
 .credential-form-drawer .ant-drawer-body {
-  padding: 24px;
+  padding: 20px 24px;
+}
+
+.credential-form-drawer .ant-drawer-footer {
+  border-top: 1px solid var(--line);
 }
 
 .credential-form-drawer input[type='file'] {
   display: none;
 }
 
+/* 模块卡片：表单按「基础信息 / 组织与识别 / 账号项 / 备注」分组，卡片浮在纸面上 */
+.credential-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.form-section {
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.form-section-title {
+  margin: 0 0 14px;
+  padding-bottom: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-900);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.form-section-description {
+  margin: -6px 0 12px;
+  font-size: 12px;
+  color: var(--text-600);
+}
+
 .credential-form .ant-form-item {
   margin-bottom: 16px;
 }
 
-.form-section {
-  padding-bottom: 20px;
-  margin-bottom: 20px;
+.form-section > .ant-form-item:last-child {
+  margin-bottom: 0;
+}
+
+/* 字段标签降为次要信息：字号更小、颜色更浅，与模块标题拉开层级 */
+.credential-form .ant-form-item-label {
+  padding-bottom: 4px;
+}
+
+.credential-form .ant-form-item-label > label {
+  height: auto;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-600);
+}
+
+/* 账号项：模块卡片内的次级卡片，用底色 + 明显边框区分多个账号 */
+.account-item-card.ant-card {
+  background: var(--surface-muted);
+  border-color: var(--line);
+  border-radius: var(--radius-md);
+}
+
+.account-item-card .ant-card-head {
+  min-width: 0;
+  padding-inline: 12px;
   border-bottom: 1px solid var(--line-soft);
 }
 
-.form-section:last-of-type {
-  padding-bottom: 0;
-  margin-bottom: 0;
-  border-bottom: 0;
-}
-
-.form-section-title {
-  margin: 0 0 12px;
-  font-size: 14px;
+.account-item-card .ant-card-head-title {
+  padding: 10px 0;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-900);
 }
 
-.form-section-description {
-  margin: -4px 0 12px;
-  font-size: 12px;
-  color: var(--text-600);
+.account-item-card .ant-card-extra {
+  padding: 6px 0;
+}
+
+.account-item-card .ant-card-body {
+  padding: 14px 12px;
+}
+
+.account-item-card .ant-form-item:last-child {
+  margin-bottom: 0;
+}
+
+.account-item-badge {
+  margin-left: 8px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--brass-700);
+  vertical-align: 1px;
+  background: var(--brass-100);
+  border: 1px solid var(--brass-200);
+  border-radius: var(--radius-xs);
 }
 
 .drawer-footer {
