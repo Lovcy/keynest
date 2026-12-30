@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Result } from '@shared/types/common'
 import {
-  INLINE_LOCKED_NOTICE,
   INLINE_TRIGGER_FLAG,
   attachInlineFillTrigger
 } from '../../../../extension/lib/content-script'
@@ -28,10 +27,6 @@ function createControllerDouble(): ControllerDouble {
     },
     anchorTo() {
       calls.push('anchor')
-    },
-    showEntry(count) {
-      state = { kind: 'entry', count }
-      calls.push(`entry:${count}`)
     },
     showList(candidates) {
       state = { kind: 'list', candidates }
@@ -60,8 +55,8 @@ function createControllerDouble(): ControllerDouble {
 interface Harness {
   sendMessage: ReturnType<typeof vi.fn>
   calls: string[]
-  expand: () => void
   pick: (candidate: PromptCandidate) => void
+  dismiss: () => void
   dispose: () => void
 }
 
@@ -83,21 +78,40 @@ function setup(first: Result<unknown>, second?: Result<unknown>): Harness {
   return {
     sendMessage,
     calls,
-    expand: () => handlers?.onExpand(),
     pick: (candidate) => handlers?.onPick(candidate),
+    dismiss: () => handlers?.onDismiss(),
     dispose
   }
 }
 
+interface LoginForm {
+  username: HTMLInputElement
+  password: HTMLInputElement
+}
+
+function setupLoginForm(): LoginForm {
+  const form = document.createElement('form')
+  const username = document.createElement('input')
+  username.type = 'text'
+  username.autocomplete = 'username'
+  const password = document.createElement('input')
+  password.type = 'password'
+  form.append(username, password)
+  document.body.append(form)
+  return { username, password }
+}
+
 function setupPasswordField(): HTMLInputElement {
-  const input = document.createElement('input')
-  input.type = 'password'
-  document.body.append(input)
-  return input
+  const { password } = setupLoginForm()
+  return password
 }
 
 function focus(element: HTMLElement): void {
   element.dispatchEvent(new Event('focusin', { bubbles: true }))
+}
+
+function pointerDown(element: HTMLElement): void {
+  element.dispatchEvent(new Event('pointerdown', { bubbles: true }))
 }
 
 beforeEach(() => {
@@ -126,25 +140,57 @@ const MATCHES_OK: Result<unknown> = {
   }
 }
 
+const FILL_OK: Result<unknown> = {
+  ok: true,
+  data: {
+    credentialName: '示例站点',
+    itemName: '主号',
+    username: 'alice',
+    password: 's3cret'
+  }
+}
+
+const CANDIDATE: PromptCandidate = {
+  credentialId: 'c1',
+  credentialName: '示例站点',
+  itemId: 'i1',
+  itemName: '主号',
+  username: 'alice'
+}
+
 describe('attachInlineFillTrigger', () => {
-  it('聚焦密码框才查询匹配', async () => {
+  it('聚焦密码框直接展示候选列表，不再有中间入口', async () => {
     const harness = setup(MATCHES_OK)
     const input = setupPasswordField()
 
     focus(input)
 
     await vi.waitFor(() => {
-      expect(harness.sendMessage).toHaveBeenCalledTimes(1)
+      expect(harness.calls).toContain('list:1')
     })
+    expect(harness.sendMessage).toHaveBeenCalledTimes(1)
     expect(harness.sendMessage.mock.calls[0]?.[0]).toEqual({
       type: 'KEYNEST_INLINE_MATCHES',
       origin: document.location.origin
     })
-    expect(harness.calls).toContain('entry:1')
+    expect(harness.calls.some((call) => call.startsWith('entry'))).toBe(false)
     harness.dispose()
   })
 
-  it('聚焦普通文本框不查询', () => {
+  it('聚焦账号框同样直接展示候选列表', async () => {
+    const harness = setup(MATCHES_OK)
+    const { username } = setupLoginForm()
+
+    focus(username)
+
+    await vi.waitFor(() => {
+      expect(harness.calls).toContain('list:1')
+    })
+    expect(harness.sendMessage).toHaveBeenCalledTimes(1)
+    harness.dispose()
+  })
+
+  it('页面没有密码框时聚焦普通文本框不查询', () => {
     const harness = setup(MATCHES_OK)
     const input = document.createElement('input')
     input.type = 'text'
@@ -153,7 +199,7 @@ describe('attachInlineFillTrigger', () => {
     focus(input)
 
     expect(harness.sendMessage).not.toHaveBeenCalled()
-    expect(harness.calls).not.toContain('entry:1')
+    expect(harness.calls).not.toContain('list:1')
     harness.dispose()
   })
 
@@ -162,26 +208,54 @@ describe('attachInlineFillTrigger', () => {
     const input = setupPasswordField()
 
     focus(input)
-    await vi.waitFor(() => expect(harness.sendMessage).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(harness.calls).toContain('list:1'))
     focus(input)
 
     expect(harness.sendMessage).toHaveBeenCalledTimes(1)
     harness.dispose()
   })
 
-  it('无匹配时不显示入口', async () => {
+  it('点击与紧随的聚焦不重复查询', async () => {
+    const harness = setup(MATCHES_OK)
+    const input = setupPasswordField()
+
+    pointerDown(input)
+    focus(input)
+
+    await vi.waitFor(() => expect(harness.calls).toContain('list:1'))
+    expect(harness.sendMessage).toHaveBeenCalledTimes(1)
+    harness.dispose()
+  })
+
+  it('列表收起后再次点击同一字段可重新唤出', async () => {
+    const harness = setup(MATCHES_OK, MATCHES_OK)
+    const input = setupPasswordField()
+
+    focus(input)
+    await vi.waitFor(() => expect(harness.calls).toContain('list:1'))
+
+    harness.dismiss()
+    pointerDown(input)
+
+    await vi.waitFor(() => {
+      expect(harness.calls.filter((call) => call === 'list:1')).toHaveLength(2)
+    })
+    expect(harness.sendMessage).toHaveBeenCalledTimes(2)
+    harness.dispose()
+  })
+
+  it('无匹配时不显示列表', async () => {
     const harness = setup({ ok: true, data: { matches: [] } })
     const input = setupPasswordField()
 
     focus(input)
     await vi.waitFor(() => expect(harness.sendMessage).toHaveBeenCalledTimes(1))
 
-    expect(harness.calls).not.toContain('entry:1')
-    expect(harness.calls.filter((call) => call.startsWith('entry'))).toHaveLength(0)
+    expect(harness.calls).not.toContain('list:1')
     harness.dispose()
   })
 
-  it('已锁定时显示解锁引导', async () => {
+  it('已锁定时同样静默，不显示列表也不显示解锁提示', async () => {
     const harness = setup({
       ok: false,
       error: { code: 'E_LOCKED', message: 'locked' }
@@ -189,7 +263,10 @@ describe('attachInlineFillTrigger', () => {
     const input = setupPasswordField()
 
     focus(input)
-    await vi.waitFor(() => expect(harness.calls).toContain(`notice:${INLINE_LOCKED_NOTICE}`))
+    await vi.waitFor(() => expect(harness.sendMessage).toHaveBeenCalledTimes(1))
+
+    expect(harness.calls.filter((call) => call.startsWith('notice'))).toHaveLength(0)
+    expect(harness.calls.filter((call) => call.startsWith('list'))).toHaveLength(0)
     harness.dispose()
   })
 
@@ -207,31 +284,23 @@ describe('attachInlineFillTrigger', () => {
     harness.dispose()
   })
 
-  it('点击候选后请求填充并写入密码框', async () => {
-    const harness = setup(MATCHES_OK, {
-      ok: true,
-      data: {
-        credentialName: '示例站点',
-        itemName: '主号',
-        username: 'alice',
-        password: 's3cret'
-      }
-    })
-    const input = setupPasswordField()
-    focus(input)
-    await vi.waitFor(() => expect(harness.calls).toContain('entry:1'))
+  it('点击候选后请求填充，账号与密码都写入且不提交表单', async () => {
+    const harness = setup(MATCHES_OK, FILL_OK)
+    const form = document.createElement('form')
+    const username = document.createElement('input')
+    username.type = 'text'
+    username.autocomplete = 'username'
+    const password = document.createElement('input')
+    password.type = 'password'
+    form.append(username, password)
+    document.body.append(form)
+    const submit = vi.fn()
+    form.addEventListener('submit', submit)
 
-    harness.expand()
-    expect(harness.calls).toContain('list:1')
+    focus(password)
+    await vi.waitFor(() => expect(harness.calls).toContain('list:1'))
 
-    const candidate: PromptCandidate = {
-      credentialId: 'c1',
-      credentialName: '示例站点',
-      itemId: 'i1',
-      itemName: '主号',
-      username: 'alice'
-    }
-    harness.pick(candidate)
+    harness.pick(CANDIDATE)
 
     await vi.waitFor(() => {
       expect(harness.sendMessage).toHaveBeenCalledTimes(2)
@@ -242,32 +311,8 @@ describe('attachInlineFillTrigger', () => {
     expect(fillMessage['credentialId']).toBe('c1')
     expect(fillMessage['itemId']).toBe('i1')
     // 密码只写入输入框，浮层里不留存。
-    expect(input.value).toBe('s3cret')
-    harness.dispose()
-  })
-
-  it('不提交表单、不点击按钮', async () => {
-    const harness = setup(MATCHES_OK)
-    const form = document.createElement('form')
-    const input = document.createElement('input')
-    input.type = 'password'
-    form.append(input)
-    document.body.append(form)
-    const submit = vi.fn()
-    form.addEventListener('submit', submit)
-
-    focus(input)
-    await vi.waitFor(() => expect(harness.calls).toContain('entry:1'))
-    harness.expand()
-    harness.pick({
-      credentialId: 'c1',
-      credentialName: '示例站点',
-      itemId: 'i1',
-      itemName: '主号',
-      username: 'alice'
-    })
-
-    await vi.waitFor(() => expect(harness.sendMessage).toHaveBeenCalledTimes(2))
+    expect(password.value).toBe('s3cret')
+    expect(username.value).toBe('alice')
     expect(submit).not.toHaveBeenCalled()
     harness.dispose()
   })

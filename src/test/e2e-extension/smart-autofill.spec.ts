@@ -63,7 +63,7 @@ async function launchBrowser(
 
 test.describe.configure({ mode: 'serial' })
 
-test('聚焦密码框出现候选入口，点选后填充且不提交表单', async () => {
+test('聚焦登录字段直接出现候选列表，点选后填充且不提交表单', async () => {
   const { server, port } = await startLoginServer()
   let app: PackagedTestApp | null = null
   let context: BrowserContext | null = null
@@ -95,14 +95,26 @@ test('聚焦密码框出现候选入口，点选后填充且不提交表单', as
     // 页面加载阶段不自动查询，也不显示任何浮层。
     await expect(page.locator(PROMPT_HOST)).toHaveCount(0)
 
-    await page.locator('input[type="password"]').focus()
-
+    // 账号框与密码框都直接展示候选列表，没有中间入口。
     const host = page.locator(PROMPT_HOST)
+    await page.locator('input[name="username"]').click()
     await expect(host).toHaveCount(1)
-    await expect(host.getByRole('button', { name: /钥匣 · 1/ })).toBeVisible()
+    await expect(host).toContainText('钥匣 · KeyNest')
+    await expect(host).toContainText('1 个账号')
+    await expect(host.getByRole('button', { name: /示例站点/ })).toBeVisible()
 
-    // 展开候选。
-    await host.getByRole('button', { name: /钥匣 · 1/ }).click()
+    // 侧边优先：列表落在字段右侧、与字段顶部对齐，不占用浏览器下拉常驻的下方区域。
+    const panelBox = await host.locator('.panel').boundingBox()
+    const fieldBox = await page.locator('input[name="username"]').boundingBox()
+    expect(panelBox).not.toBeNull()
+    expect(fieldBox).not.toBeNull()
+    expect(panelBox!.x).toBeGreaterThanOrEqual(fieldBox!.x + fieldBox!.width)
+    expect(panelBox!.y).toBeLessThan(fieldBox!.y + fieldBox!.height)
+
+    // 收起后点击密码框可再次唤出。
+    await page.keyboard.press('Escape')
+    await expect(host).toHaveCount(0)
+    await page.locator('input[type="password"]').click()
     await expect(host.getByRole('button', { name: /示例站点/ })).toBeVisible()
 
     // 点选后填充。
@@ -125,7 +137,7 @@ test('聚焦密码框出现候选入口，点选后填充且不提交表单', as
   }
 })
 
-test('无匹配站点时聚焦密码框不出现入口', async () => {
+test('无匹配站点时聚焦登录字段不出现候选列表', async () => {
   const { server, port } = await startLoginServer()
   let app: PackagedTestApp | null = null
   let context: BrowserContext | null = null
@@ -154,9 +166,9 @@ test('无匹配站点时聚焦密码框不出现入口', async () => {
 
     const page = await context.newPage()
     await page.goto(`http://localhost:${port}/login`)
-    await page.locator('input[type="password"]').focus()
+    await page.locator('input[type="password"]').click()
 
-    // 等待一小段时间，确认没有出现入口。
+    // 等待一小段时间，确认没有出现列表。
     await page.waitForTimeout(1500)
     await expect(page.locator(PROMPT_HOST)).toHaveCount(0)
     await expect(page.locator('input[type="password"]')).toHaveValue('')

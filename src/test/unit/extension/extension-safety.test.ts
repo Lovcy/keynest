@@ -8,6 +8,7 @@ const EXTENSION_SOURCES = [
   'extension/lib/bridge-client.ts',
   'extension/lib/content-script.ts',
   'extension/lib/fill-fields.ts',
+  'extension/lib/inline-prompt.ts',
   'extension/lib/popup-controller.ts',
   'extension/lib/popup-view.ts',
   'extension/lib/save-validation.ts',
@@ -55,5 +56,16 @@ describe('扩展安全边界', () => {
       const source = stripComments(readSource(path))
       expect(source, `${path} 不应使用远程脚本`).not.toMatch(/eval\(|new Function\(/)
     }
+  })
+
+  it('页面内浮层的图标以内联 data URI 打包，不引用扩展 URL', () => {
+    const source = readSource('extension/lib/inline-prompt.ts')
+    expect(source).toMatch(/icon-48\.png\?inline/)
+    expect(stripComments(source)).not.toMatch(/chrome-extension:\/\/|chrome\.runtime\.getURL/)
+  })
+
+  it('页面内浮层不承载密码字段', () => {
+    const source = stripComments(readSource('extension/lib/inline-prompt.ts'))
+    expect(source).not.toMatch(/type\s*=\s*['"]password['"]/)
   })
 })
