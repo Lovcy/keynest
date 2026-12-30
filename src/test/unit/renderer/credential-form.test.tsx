@@ -2,7 +2,7 @@
 import { webcrypto } from 'node:crypto'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Credential, VaultPayload } from '@shared/types/vault'
+import type { Credential, CredentialItem, VaultPayload } from '@shared/types/vault'
 import { CredentialFormDrawer } from '../../../renderer/src/components/credentials/CredentialFormDrawer'
 import { DeleteCredentialModal } from '../../../renderer/src/components/credentials/DeleteCredentialModal'
 import { useVaultStore } from '../../../renderer/src/stores/vault-store'
@@ -26,6 +26,21 @@ function makeCredential(overrides: Partial<Credential> = {}): Credential {
     createdAt: NOW,
     updatedAt: NOW,
     lastUsedAt: null,
+    ...overrides
+  }
+}
+
+function makeItem(overrides: Partial<CredentialItem> = {}): CredentialItem {
+  return {
+    id: 'item-1',
+    name: '主号',
+    username: 'demo@example.test',
+    password: 'demo-password-123',
+    notes: '',
+    isDefault: false,
+    createdAt: NOW,
+    updatedAt: NOW,
+    passwordHistory: [],
     ...overrides
   }
 }
@@ -224,6 +239,47 @@ describe('CredentialFormDrawer', () => {
 
     expect(within(cards[1] as HTMLElement).getByText('默认')).toBeTruthy()
     expect(within(cards[0] as HTMLElement).queryByText('默认')).toBeNull()
+  })
+
+  it('「添加账号项」入口打开时追加一个空白账号项并滚动定位到它', async () => {
+    const scrollSpy = vi.spyOn(Element.prototype, 'scrollTop', 'set')
+    const credential = makeCredential({ items: [makeItem()] })
+    useVaultStore.getState().setPayload(makePayload([credential]))
+    render(
+      <CredentialFormDrawer open initial={credential} addItemToken="request-1" onClose={vi.fn()} />
+    )
+
+    const cards = [...document.querySelectorAll<HTMLElement>('.account-item-card')]
+    expect(cards).toHaveLength(2)
+    expect(within(cards[0] as HTMLElement).getByText('账号项 1')).toBeTruthy()
+    expect(within(cards[1] as HTMLElement).getByText('账号项 2')).toBeTruthy()
+    expect(within(cards[1] as HTMLElement).getByLabelText('账号项 2 名称')).toHaveValue('')
+
+    await waitFor(() => expect(scrollSpy).toHaveBeenCalled())
+    scrollSpy.mockRestore()
+  })
+
+  it('未带添加标记打开抽屉时保持原有账号项', () => {
+    const credential = makeCredential({ items: [makeItem()] })
+    useVaultStore.getState().setPayload(makePayload([credential]))
+    render(<CredentialFormDrawer open initial={credential} onClose={vi.fn()} />)
+
+    expect(document.querySelectorAll('.account-item-card')).toHaveLength(1)
+  })
+
+  it('追加的账号项放弃修改后不落盘', async () => {
+    const credential = makeCredential({ items: [makeItem()] })
+    useVaultStore.getState().setPayload(makePayload([credential]))
+    render(
+      <CredentialFormDrawer open initial={credential} addItemToken="request-2" onClose={vi.fn()} />
+    )
+
+    fireEvent.change(screen.getByLabelText('账号项 2 名称'), { target: { value: '备用号' } })
+    fireEvent.click(screen.getByRole('button', { name: /取\s*消/ }))
+
+    currentModal().getByRole('button', { name: '放弃修改' }).click()
+
+    expect(useVaultStore.getState().payload?.credentials[0]?.items).toHaveLength(1)
   })
 
   it('删除最后一个账号项后凭据仍然保留', async () => {

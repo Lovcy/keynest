@@ -1490,6 +1490,7 @@ body {
 
 .credential-form-drawer .ant-drawer-body {
   padding: 20px 24px;
+  scroll-behavior: smooth;
 }
 
 .credential-form-drawer .ant-drawer-footer {
@@ -1905,5 +1906,9 @@ body {
   *::after {
     transition: none !important;
     animation: none !important;
+  }
+
+  .credential-form-drawer .ant-drawer-body {
+    scroll-behavior: auto;
   }
 }

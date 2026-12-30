@@ -37,9 +37,22 @@ export function CredentialDetailPage() {
   const credential = payload?.credentials.find((entry) => entry.id === credentialId) ?? null
   const [hiddenItemIds, setHiddenItemIds] = useState<Set<string>>(() => new Set())
   const [formOpen, setFormOpen] = useState(false)
+  const [addItemToken, setAddItemToken] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const markedCredentialIdRef = useRef<string | null>(null)
   const currentCredentialId = credential?.id ?? null
+
+  /** 打开编辑抽屉：只编辑现有内容，不改动账号项。 */
+  const openForm = (): void => {
+    setAddItemToken(null)
+    setFormOpen(true)
+  }
+
+  /** 打开编辑抽屉并追加一个空白账号项：供「添加账号项」入口使用。 */
+  const openFormWithNewItem = (): void => {
+    setAddItemToken(crypto.randomUUID())
+    setFormOpen(true)
+  }
 
   useEffect(() => {
     if (status === 'welcome') navigate('/welcome', { replace: true })
@@ -123,7 +136,7 @@ export function CredentialDetailPage() {
                 打开网站
               </Button>
             ) : null}
-            <Button icon={<EditOutlined />} onClick={() => setFormOpen(true)}>
+            <Button icon={<EditOutlined />} onClick={openForm}>
               编辑凭据
             </Button>
             <Button
@@ -211,7 +224,7 @@ export function CredentialDetailPage() {
                 type="text"
                 className="detail-section-action"
                 icon={<PlusOutlined />}
-                onClick={() => setFormOpen(true)}
+                onClick={openFormWithNewItem}
               >
                 添加账号项
               </Button>
@@ -219,7 +232,7 @@ export function CredentialDetailPage() {
 
             {credential.items.length === 0 ? (
               <Empty description="暂无账号项">
-                <Button onClick={() => setFormOpen(true)}>编辑凭据并添加账号项</Button>
+                <Button onClick={openForm}>编辑凭据并添加账号项</Button>
               </Empty>
             ) : (
               <div className="credential-account-list">
@@ -340,6 +353,7 @@ export function CredentialDetailPage() {
       <CredentialFormDrawer
         open={formOpen}
         initial={credential}
+        addItemToken={addItemToken}
         onClose={() => setFormOpen(false)}
       />
       <DeleteCredentialModal

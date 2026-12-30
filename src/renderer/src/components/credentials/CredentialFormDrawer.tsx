@@ -38,10 +38,16 @@ export interface CredentialFormDrawerProps {
   open: boolean
   initial: Credential | null
   onClose: () => void
+  /** 打开时自动追加一个空白账号项；用于详情页「添加账号项」入口。传新的值即视为一次新请求。 */
+  addItemToken?: string | null
 }
 
 const EMPTY_TAGS: Tag[] = []
 const EMPTY_IMAGES: Record<string, ImageAsset> = {}
+/** 单条凭据的账号项上限，与保存校验保持一致。 */
+const MAX_ITEMS = 200
+/** 自动定位时留给内容区顶部的留白。 */
+const SCROLL_MARGIN = 12
 
 function nowIso(): string {
   return new Date().toISOString()
@@ -117,7 +123,12 @@ function resolveTagNames(
   return { tagIds, newTagNames }
 }
 
-export function CredentialFormDrawer({ open, initial, onClose }: CredentialFormDrawerProps) {
+export function CredentialFormDrawer({
+  open,
+  initial,
+  onClose,
+  addItemToken = null
+}: CredentialFormDrawerProps) {
   const payload = useVaultStore((state) => state.payload)
   const saveError = useVaultStore((state) => state.saveError)
   const addCredential = useVaultStore((state) => state.addCredential)
@@ -134,6 +145,7 @@ export function CredentialFormDrawer({ open, initial, onClose }: CredentialFormD
   const [pendingRemoveItemId, setPendingRemoveItemId] = useState<string | null>(null)
   const [pendingClose, setPendingClose] = useState(false)
   const [generatorItemId, setGeneratorItemId] = useState<string | null>(null)
+  const [scrollToItemId, setScrollToItemId] = useState<string | null>(null)
   const [confirmModal, confirmContextHolder] = Modal.useModal()
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
@@ -149,6 +161,7 @@ export function CredentialFormDrawer({ open, initial, onClose }: CredentialFormD
       setPendingRemoveItemId(null)
       setPendingClose(false)
       setGeneratorItemId(null)
+      setScrollToItemId(null)
       setError(null)
       setFieldErrors({})
       initialSnapshotRef.current = ''
@@ -159,6 +172,13 @@ export function CredentialFormDrawer({ open, initial, onClose }: CredentialFormD
     const tagNameList = base.tagIds
       .map((tagId) => tags.find((tag) => tag.id === tagId)?.name ?? '')
       .filter((name) => name !== '')
+    if (addItemToken && base.items.length < MAX_ITEMS) {
+      const appended = createItem()
+      base.items = [...base.items, appended]
+      setScrollToItemId(appended.id)
+    } else {
+      setScrollToItemId(null)
+    }
     setDraft(base)
     setTagNames(tagNameList)
     setImageAsset(null)
@@ -170,7 +190,23 @@ export function CredentialFormDrawer({ open, initial, onClose }: CredentialFormD
     setError(null)
     setFieldErrors({})
     initialSnapshotRef.current = snapshotOf(base, tagNameList, null)
-  }, [open, initial, tags])
+  }, [open, initial, tags, addItemToken])
+
+  // 详情页「添加账号项」入口打开抽屉时，把新追加的账号项滚到内容区顶部。
+  useEffect(() => {
+    if (!scrollToItemId) return
+    const frame = requestAnimationFrame(() => {
+      const node = document.querySelector<HTMLElement>(
+        `[data-credential-item-id='${scrollToItemId}']`
+      )
+      const scroller = node?.closest<HTMLElement>('.ant-drawer-body')
+      if (!node || !scroller) return
+      const offset =
+        node.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+      scroller.scrollTop = Math.max(offset - SCROLL_MARGIN, 0)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [scrollToItemId])
 
   const currentImage = imageAsset ?? (draft?.imageId ? (images[draft.imageId] ?? null) : null)
   const defaultItemId = draft?.items.find((item) => item.isDefault)?.id ?? ''
@@ -235,7 +271,7 @@ export function CredentialFormDrawer({ open, initial, onClose }: CredentialFormD
 
   const addItem = (): void => {
     updateDraft((current) =>
-      current.items.length >= 200
+      current.items.length >= MAX_ITEMS
         ? current
         : { ...current, items: [...current.items, createItem()] }
     )
@@ -530,6 +566,7 @@ export function CredentialFormDrawer({ open, initial, onClose }: CredentialFormD
                         key={item.id}
                         size="small"
                         className="account-item-card"
+                        data-credential-item-id={item.id}
                         title={
                           <span>
                             账号项 {index + 1}
@@ -631,7 +668,7 @@ export function CredentialFormDrawer({ open, initial, onClose }: CredentialFormD
               type="dashed"
               block
               style={{ marginTop: 12 }}
-              disabled={draft.items.length >= 200}
+              disabled={draft.items.length >= MAX_ITEMS}
               onClick={addItem}
             >
               添加账号项
