@@ -1,18 +1,40 @@
-import { execFileSync } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { test as base } from '@playwright/test'
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
 import { BRIDGE_INFO_FILE_NAME, BRIDGE_INFO_PATH_ENV } from '@shared/constants'
+import {
+  captureHostRegistry,
+  createHostRegistryAccess,
+  HOST_REGISTRY_KEYS,
+  restoreHostRegistry
+} from './host-registry'
 
-const HOST_NAME = 'com.keynest.app.bridge'
+export { HOST_REGISTRY_KEYS, hostManifestExists, removeHostManifest } from './host-registry'
 
-/** 应用启动时注册的 Native Messaging 注册表项。 */
-export const HOST_REGISTRY_KEYS: readonly string[] = [
-  `HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\${HOST_NAME}`,
-  `HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\${HOST_NAME}`
-]
+/**
+ * 每个 worker 启动时快照真实注册表，结束时无条件恢复。
+ *
+ * 应用每次启动都会用临时 userData 重写注册表；一旦用例失败或被中断，
+ * 临时 manifest 已经删除、注册表仍指向它。不恢复就会让开发机的浏览器扩展
+ * 持续报 "Specified native messaging host not found"。
+ */
+/* eslint-disable @typescript-eslint/no-empty-object-type -- Playwright 的 extend 把 worker fixture 放在第二个类型参数，这里没有 test fixture，第一个只能留空。 */
+export const test = base.extend<{}, { hostRegistrySnapshot: void }>({
+  hostRegistrySnapshot: [
+    // eslint-disable-next-line no-empty-pattern -- fixture 签名固定为 (fixtures, use)，本次用不到 fixtures。
+    async ({}, use) => {
+      const access = createHostRegistryAccess()
+      const snapshot = captureHostRegistry(HOST_REGISTRY_KEYS, access)
+      await use(undefined)
+      restoreHostRegistry(snapshot, access)
+    },
+    // as const：字面量在可变对象里会被推成 string，导致 scope 无法匹配 worker。
+    { scope: 'worker', auto: true } as const
+  ]
+})
 
 const LOGIN_PAGE = `<!doctype html>
 <html lang="zh-CN">
@@ -115,25 +137,4 @@ export async function startLoginServer(): Promise<{ server: Server; port: number
   const address = server.address()
   if (address === null || typeof address === 'string') throw new Error('无法获取登录服务端口')
   return { server, port: address.port }
-}
-
-/** 删除应用注册的 Native Messaging 注册表项。 */
-export function removeHostManifest(): void {
-  for (const key of HOST_REGISTRY_KEYS) {
-    try {
-      execFileSync('reg', ['delete', key, '/f'], { stdio: 'ignore' })
-    } catch {
-      // 键不存在时忽略。
-    }
-  }
-}
-
-/** 注册表项是否存在。 */
-export function hostManifestExists(key: string): boolean {
-  try {
-    execFileSync('reg', ['query', key], { stdio: 'ignore' })
-    return true
-  } catch {
-    return false
-  }
 }

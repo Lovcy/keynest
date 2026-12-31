@@ -1,4 +1,4 @@
-import { chromium, expect, test, type BrowserContext } from '@playwright/test'
+import { chromium, expect, type BrowserContext } from '@playwright/test'
 import { promises as fs } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,6 +11,7 @@ import {
   launchPackagedApp,
   removeHostManifest,
   startLoginServer,
+  test,
   type PackagedTestApp
 } from './fixture'
 
