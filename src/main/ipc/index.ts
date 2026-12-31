@@ -137,7 +137,11 @@ export function registerIpcHandlers(deps: {
       return result.filePath
     }
   })
-  const backupHandlers = createBackupHandlers({ session: deps.session })
+  const backupHandlers = createBackupHandlers({
+    session: deps.session,
+    settings: deps.settings,
+    autoBackup
+  })
   const currentExtensionDir = (): string =>
     resolveExtensionDir({
       isPackaged: app.isPackaged,

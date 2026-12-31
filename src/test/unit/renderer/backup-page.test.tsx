@@ -7,11 +7,13 @@ import { DEFAULT_APP_SETTINGS } from '@shared/constants'
 import type { Result } from '@shared/types/common'
 import type {
   BackupInfo,
+  BackupListResult,
   BackupRestoreResult,
   BackupStats,
   BackupVerifyResult
 } from '@shared/types/backup'
 import type { WorkbenchApi } from '@shared/types/ipc'
+import type { AppSettings } from '@shared/types/settings'
 import type { VaultPayload } from '@shared/types/vault'
 import { BackupPage } from '../../../renderer/src/routes/BackupPage'
 import { useSettingsStore } from '../../../renderer/src/stores/settings-store'
@@ -19,17 +21,29 @@ import { useVaultStore } from '../../../renderer/src/stores/vault-store'
 
 const NOW = '2026-12-24T00:00:00.000Z'
 const OLDER = '2026-12-20T00:00:00.000Z'
+const DELAY_MS = 300_000
+const NEXT_RUN_AT = '2026-12-24T02:05:00.000Z'
+
 const NEW_BACKUP: BackupInfo = {
   path: 'C:/vaults/.backup-20261224100000000.vault',
   createdAt: NOW,
-  size: 2048
+  size: 2048,
+  relation: 'changed'
 }
 const OLD_BACKUP: BackupInfo = {
   path: 'C:/vaults/.backup-20261220100000000.vault',
   createdAt: OLDER,
-  size: 1024
+  size: 1024,
+  relation: 'identical'
 }
 const STATS: BackupStats = { credentials: 3, items: 5, images: 1 }
+
+function listResult(
+  backups: BackupInfo[],
+  nextRunAt: string | null = null
+): Result<BackupListResult> {
+  return { ok: true, data: { backups, autoBackup: { delayMs: DELAY_MS, nextRunAt } } }
+}
 
 function makePayload(): VaultPayload {
   return {
@@ -55,11 +69,12 @@ interface BackupApiMocks {
   create: ReturnType<typeof vi.fn>
   verify: ReturnType<typeof vi.fn>
   restore: ReturnType<typeof vi.fn>
+  updateSettings: ReturnType<typeof vi.fn>
 }
 
 function installApi(overrides: Partial<BackupApiMocks> = {}): BackupApiMocks {
   const mocks: BackupApiMocks = {
-    list: vi.fn(async (): Promise<Result<BackupInfo[]>> => ({ ok: true, data: [] })),
+    list: vi.fn(async (): Promise<Result<BackupListResult>> => listResult([])),
     create: vi.fn(async (): Promise<Result<BackupInfo>> => ({ ok: true, data: NEW_BACKUP })),
     verify: vi.fn(async (): Promise<Result<BackupVerifyResult>> => ({
       ok: true,
@@ -68,6 +83,10 @@ function installApi(overrides: Partial<BackupApiMocks> = {}): BackupApiMocks {
     restore: vi.fn(async (): Promise<Result<BackupRestoreResult>> => ({
       ok: true,
       data: { createdAt: NOW, stats: STATS, payload: makePayload() }
+    })),
+    updateSettings: vi.fn(async (patch: Partial<AppSettings>) => ({
+      ok: true as const,
+      data: { settings: { ...DEFAULT_APP_SETTINGS, recentVaults: [], ...patch } }
     })),
     ...overrides
   }
@@ -78,6 +97,9 @@ function installApi(overrides: Partial<BackupApiMocks> = {}): BackupApiMocks {
       create: mocks.create,
       verify: mocks.verify,
       restore: mocks.restore
+    },
+    settings: {
+      update: mocks.updateSettings
     }
   }
   Object.defineProperty(window, 'workbench', {
@@ -125,12 +147,7 @@ describe('BackupPage', () => {
   })
 
   it('列表展示备份时间、大小与未校验状态', async () => {
-    installApi({
-      list: vi.fn(async (): Promise<Result<BackupInfo[]>> => ({
-        ok: true,
-        data: [NEW_BACKUP, OLD_BACKUP]
-      }))
-    })
+    installApi({ list: vi.fn(async () => listResult([NEW_BACKUP, OLD_BACKUP])) })
     const { container } = renderPage()
 
     await screen.findByText(/2048|2\.0 KB/)
@@ -148,8 +165,8 @@ describe('BackupPage', () => {
     const mocks = installApi({
       list: vi
         .fn()
-        .mockResolvedValueOnce({ ok: true, data: [] })
-        .mockResolvedValueOnce({ ok: true, data: [NEW_BACKUP] })
+        .mockResolvedValueOnce(listResult([]))
+        .mockResolvedValueOnce(listResult([NEW_BACKUP]))
     })
     renderPage()
 
@@ -162,9 +179,7 @@ describe('BackupPage', () => {
   })
 
   it('验证成功展示备份统计并标记已通过', async () => {
-    const mocks = installApi({
-      list: vi.fn(async (): Promise<Result<BackupInfo[]>> => ({ ok: true, data: [NEW_BACKUP] }))
-    })
+    const mocks = installApi({ list: vi.fn(async () => listResult([NEW_BACKUP])) })
     renderPage()
 
     fireEvent.click(await screen.findByRole('button', { name: /验证 .* 的备份/ }))
@@ -186,7 +201,7 @@ describe('BackupPage', () => {
 
   it('验证失败展示错误并标记校验失败', async () => {
     installApi({
-      list: vi.fn(async (): Promise<Result<BackupInfo[]>> => ({ ok: true, data: [NEW_BACKUP] })),
+      list: vi.fn(async () => listResult([NEW_BACKUP])),
       verify: vi.fn(async (): Promise<Result<BackupVerifyResult>> => ({
         ok: false,
         error: { code: 'E_BAD_PASSWORD_OR_CORRUPT', message: '密码错误或文件已损坏' }
@@ -206,9 +221,7 @@ describe('BackupPage', () => {
   })
 
   it('恢复需要验证并二次确认，取消不改动数据', async () => {
-    const mocks = installApi({
-      list: vi.fn(async (): Promise<Result<BackupInfo[]>> => ({ ok: true, data: [NEW_BACKUP] }))
-    })
+    const mocks = installApi({ list: vi.fn(async () => listResult([NEW_BACKUP])) })
     const payload = makePayload()
     useVaultStore.getState().setPayload(payload)
     renderPage()
@@ -235,8 +248,8 @@ describe('BackupPage', () => {
     const mocks = installApi({
       list: vi
         .fn()
-        .mockResolvedValueOnce({ ok: true, data: [NEW_BACKUP] })
-        .mockResolvedValueOnce({ ok: true, data: [NEW_BACKUP] })
+        .mockResolvedValueOnce(listResult([NEW_BACKUP]))
+        .mockResolvedValueOnce(listResult([NEW_BACKUP]))
     })
     const payload = makePayload()
     useVaultStore.getState().setPayload(payload)
@@ -263,9 +276,7 @@ describe('BackupPage', () => {
   })
 
   it('列表不展示任何凭据秘密', async () => {
-    installApi({
-      list: vi.fn(async (): Promise<Result<BackupInfo[]>> => ({ ok: true, data: [NEW_BACKUP] }))
-    })
+    installApi({ list: vi.fn(async () => listResult([NEW_BACKUP])) })
     const payload = makePayload()
     payload.credentials = [
       {
@@ -305,10 +316,98 @@ describe('BackupPage', () => {
     expect(container.textContent).not.toContain('user@example.test')
   })
 
-  it('自动备份开启时展示说明文案', async () => {
+  it('自动备份开启时展示说明文案与触发规则', async () => {
     installApi()
     renderPage()
 
-    expect(await screen.findByText(/自动备份已开启：保存后延迟 5 分钟生成备份/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/自动备份已开启：保存密码库后自动生成一份备份/)
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByText(/触发规则：每次保存后延迟 5 分钟生成备份，连续保存会重新计时。/)
+    ).toBeInTheDocument()
+    expect(screen.getByText(/当前没有排队中的自动备份/)).toBeInTheDocument()
+  })
+
+  it('有排队中的备份时展示下次备份时间', async () => {
+    installApi({ list: vi.fn(async () => listResult([], NEXT_RUN_AT)) })
+    renderPage()
+
+    const expected = new Date(NEXT_RUN_AT).toLocaleString('zh-CN', { hour12: false })
+    expect(await screen.findByText(new RegExp(`下次备份：${expected}`))).toBeInTheDocument()
+  })
+
+  it('自动备份关闭时说明已关闭，且不展示触发规则与下次备份时间', async () => {
+    installApi({ list: vi.fn(async () => listResult([], NEXT_RUN_AT)) })
+    useSettingsStore
+      .getState()
+      .apply({ ...DEFAULT_APP_SETTINGS, recentVaults: [], autoBackupEnabled: false })
+    renderPage()
+
+    expect(await screen.findByText(/自动备份已关闭/)).toBeInTheDocument()
+    expect(screen.queryByText(/触发规则/)).toBeNull()
+    expect(screen.queryByText(/下次备份/)).toBeNull()
+  })
+
+  it('关闭自动备份开关会写入设置并刷新列表', async () => {
+    const mocks = installApi()
+    renderPage()
+
+    await screen.findByText('还没有备份')
+    fireEvent.click(screen.getByRole('switch', { name: '自动备份' }))
+
+    await waitFor(() =>
+      expect(mocks.updateSettings).toHaveBeenCalledWith({ autoBackupEnabled: false })
+    )
+    expect(await screen.findByText(/自动备份已关闭/)).toBeInTheDocument()
+    expect(screen.queryByText(/触发规则/)).toBeNull()
+    expect(useSettingsStore.getState().settings.autoBackupEnabled).toBe(false)
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2))
+  })
+
+  it('开关保存失败时提示错误且不改变开关状态', async () => {
+    installApi({
+      updateSettings: vi.fn(async () => ({
+        ok: false as const,
+        error: { code: 'E_SAVE_FAILED' as const, message: '设置保存失败' }
+      }))
+    })
+    renderPage()
+
+    await screen.findByText('还没有备份')
+    fireEvent.click(screen.getByRole('switch', { name: '自动备份' }))
+
+    expect(await screen.findByText('设置保存失败')).toBeInTheDocument()
+    expect(useSettingsStore.getState().settings.autoBackupEnabled).toBe(true)
+    expect(screen.getByRole('switch', { name: '自动备份' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('窗口重新获得焦点时刷新列表', async () => {
+    const mocks = installApi()
+    renderPage()
+
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(1))
+    fireEvent.focus(window)
+
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2))
+  })
+
+  it('每份备份展示与当前密码库的关系标注', async () => {
+    const backups: BackupInfo[] = [
+      { ...NEW_BACKUP, path: 'C:/vaults/.backup-20261224100000000.vault', relation: 'identical' },
+      { ...NEW_BACKUP, path: 'C:/vaults/.backup-20261224100000001.vault', relation: 'changed' },
+      { ...NEW_BACKUP, path: 'C:/vaults/.backup-20261224100000002.vault', relation: 'foreign' },
+      { ...NEW_BACKUP, path: 'C:/vaults/.backup-20261224100000003.vault', relation: 'unknown' }
+    ]
+    installApi({ list: vi.fn(async () => listResult(backups)) })
+    renderPage()
+
+    expect(await screen.findByText('与当前库一致')).toBeInTheDocument()
+    expect(screen.getByText('备份后有修改')).toBeInTheDocument()
+    expect(screen.getByText('非当前库备份')).toBeInTheDocument()
+    expect(screen.getByText('无法比较')).toBeInTheDocument()
+    expect(
+      screen.getByText(/关系标注按备份文件与当前密码库文件逐字节比较得出，不需要输入主密码/)
+    ).toBeInTheDocument()
   })
 })

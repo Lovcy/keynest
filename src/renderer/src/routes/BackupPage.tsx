@@ -1,8 +1,13 @@
 import { CloudUploadOutlined, RollbackOutlined, SafetyCertificateOutlined } from '@ant-design/icons'
-import { App, Button, Empty, Input, Modal, Space, Tag, Typography } from 'antd'
+import { App, Button, Empty, Input, Modal, Space, Switch, Tag, Typography } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { BackupInfo, BackupStats } from '@shared/types/backup'
+import type {
+  AutoBackupStatus,
+  BackupInfo,
+  BackupStats,
+  BackupVaultRelation
+} from '@shared/types/backup'
 import { formatBytes, formatRelativeTime } from '../lib/format'
 import { useSettingsStore } from '../stores/settings-store'
 import { useVaultStore } from '../stores/vault-store'
@@ -21,8 +26,29 @@ const VERIFY_COLOR: Record<VerifyState, 'default' | 'success' | 'error'> = {
   failed: 'error'
 }
 
+/** 免密关系标注：只说明备份与当前密码库文件的异同，不涉及任何凭据内容。 */
+const RELATION_LABEL: Record<BackupVaultRelation, string> = {
+  identical: '与当前库一致',
+  changed: '备份后有修改',
+  foreign: '非当前库备份',
+  unknown: '无法比较'
+}
+
+const RELATION_COLOR: Record<BackupVaultRelation, 'default' | 'success' | 'warning'> = {
+  identical: 'success',
+  changed: 'warning',
+  foreign: 'default',
+  unknown: 'default'
+}
+
 function formatLocalTime(value: string): string {
   return new Date(value).toLocaleString('zh-CN', { hour12: false })
+}
+
+function formatDelay(delayMs: number): string {
+  if (!Number.isFinite(delayMs) || delayMs <= 0) return '0 分钟'
+  if (delayMs % 60_000 === 0) return `${delayMs / 60_000} 分钟`
+  return `${Math.max(1, Math.round(delayMs / 1_000))} 秒`
 }
 
 function statsText(stats: BackupStats): string {
@@ -32,11 +58,14 @@ function statsText(stats: BackupStats): string {
 export function BackupPage() {
   const navigate = useNavigate()
   const autoBackupEnabled = useSettingsStore((state) => state.settings.autoBackupEnabled)
+  const updateSettings = useSettingsStore((state) => state.update)
   const applyImportedPayload = useVaultStore((state) => state.applyImportedPayload)
   const { message } = App.useApp()
 
   const [backups, setBackups] = useState<BackupInfo[]>([])
+  const [autoBackup, setAutoBackup] = useState<AutoBackupStatus | null>(null)
   const [creating, setCreating] = useState(false)
+  const [togglingAutoBackup, setTogglingAutoBackup] = useState(false)
   const [verifyStates, setVerifyStates] = useState<Record<string, VerifyState>>({})
 
   const [verifyTarget, setVerifyTarget] = useState<BackupInfo | null>(null)
@@ -54,12 +83,33 @@ export function BackupPage() {
   const refresh = useCallback(async (): Promise<void> => {
     if (typeof window === 'undefined' || !window.workbench) return
     const result = await window.workbench.backup.list()
-    if (result.ok) setBackups(result.data)
+    if (!result.ok) return
+    setBackups(result.data.backups)
+    setAutoBackup(result.data.autoBackup)
   }, [])
 
   useEffect(() => {
     void refresh()
+    // 排队中的备份可能在页面停留期间生成，窗口重新获得焦点时再拉取一次。
+    const onFocus = (): void => void refresh()
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
   }, [refresh])
+
+  const handleToggleAutoBackup = async (checked: boolean): Promise<void> => {
+    setTogglingAutoBackup(true)
+    try {
+      const ok = await updateSettings({ autoBackupEnabled: checked })
+      if (!ok) {
+        message.error(useSettingsStore.getState().error ?? '自动备份设置保存失败')
+        return
+      }
+      // 开关变化后刷新，让「下次备份时间」与主进程的实际调度状态一致。
+      await refresh()
+    } finally {
+      setTogglingAutoBackup(false)
+    }
+  }
 
   const handleCreate = async (): Promise<void> => {
     if (typeof window === 'undefined' || !window.workbench) {
@@ -215,11 +265,30 @@ export function BackupPage() {
           </Button>
         </header>
 
-        <Typography.Text type="secondary" className="backup-auto-hint">
-          {autoBackupEnabled
-            ? '自动备份已开启：保存后延迟 5 分钟生成备份，可在设置中关闭。'
-            : '自动备份已关闭：仅手动生成的备份会出现在这里。'}
-        </Typography.Text>
+        <div className="backup-auto">
+          <Space size="middle" wrap>
+            <Switch
+              aria-label="自动备份"
+              checked={autoBackupEnabled}
+              disabled={togglingAutoBackup}
+              onChange={(checked) => void handleToggleAutoBackup(checked)}
+            />
+            <Typography.Text strong>自动备份</Typography.Text>
+          </Space>
+          <Typography.Text type="secondary" className="backup-auto-hint">
+            {autoBackupEnabled
+              ? '自动备份已开启：保存密码库后自动生成一份备份，可随时在上方关闭。'
+              : '自动备份已关闭：保存密码库后不再自动生成备份，仍可手动「立即备份」。'}
+          </Typography.Text>
+          {autoBackupEnabled && autoBackup ? (
+            <Typography.Text type="secondary" className="backup-auto-hint">
+              {`触发规则：每次保存后延迟 ${formatDelay(autoBackup.delayMs)}生成备份，连续保存会重新计时。`}
+              {autoBackup.nextRunAt
+                ? ` 下次备份：${formatLocalTime(autoBackup.nextRunAt)}。`
+                : ' 当前没有排队中的自动备份。'}
+            </Typography.Text>
+          ) : null}
+        </div>
 
         {backups.length === 0 ? (
           <Empty description="还没有备份">
@@ -229,43 +298,51 @@ export function BackupPage() {
             </Space>
           </Empty>
         ) : (
-          <div className="backup-list">
-            {backups.map((backup) => {
-              const state = verifyStates[backup.path] ?? 'unknown'
-              return (
-                <div className="backup-row" key={backup.path}>
-                  <span className="backup-row-main">
-                    <Typography.Text strong>{formatLocalTime(backup.createdAt)}</Typography.Text>
-                    <Typography.Text type="secondary" className="backup-row-meta">
-                      {formatRelativeTime(backup.createdAt)} · {formatBytes(backup.size)}
-                    </Typography.Text>
-                  </span>
-                  <Space className="backup-row-actions">
-                    <Tag color={VERIFY_COLOR[state]}>{VERIFY_LABEL[state]}</Tag>
-                    <Button
-                      type="text"
-                      size="small"
-                      icon={<SafetyCertificateOutlined />}
-                      aria-label={`验证 ${formatLocalTime(backup.createdAt)} 的备份`}
-                      onClick={() => openVerify(backup)}
-                    >
-                      验证
-                    </Button>
-                    <Button
-                      type="text"
-                      size="small"
-                      danger
-                      icon={<RollbackOutlined />}
-                      aria-label={`恢复 ${formatLocalTime(backup.createdAt)} 的备份`}
-                      onClick={() => openRestore(backup)}
-                    >
-                      恢复
-                    </Button>
-                  </Space>
-                </div>
-              )
-            })}
-          </div>
+          <>
+            <div className="backup-list">
+              {backups.map((backup) => {
+                const state = verifyStates[backup.path] ?? 'unknown'
+                return (
+                  <div className="backup-row" key={backup.path}>
+                    <span className="backup-row-main">
+                      <Typography.Text strong>{formatLocalTime(backup.createdAt)}</Typography.Text>
+                      <Typography.Text type="secondary" className="backup-row-meta">
+                        {formatRelativeTime(backup.createdAt)} · {formatBytes(backup.size)}
+                      </Typography.Text>
+                    </span>
+                    <Space className="backup-row-actions">
+                      <Tag color={RELATION_COLOR[backup.relation]}>
+                        {RELATION_LABEL[backup.relation]}
+                      </Tag>
+                      <Tag color={VERIFY_COLOR[state]}>{VERIFY_LABEL[state]}</Tag>
+                      <Button
+                        type="text"
+                        size="small"
+                        icon={<SafetyCertificateOutlined />}
+                        aria-label={`验证 ${formatLocalTime(backup.createdAt)} 的备份`}
+                        onClick={() => openVerify(backup)}
+                      >
+                        验证
+                      </Button>
+                      <Button
+                        type="text"
+                        size="small"
+                        danger
+                        icon={<RollbackOutlined />}
+                        aria-label={`恢复 ${formatLocalTime(backup.createdAt)} 的备份`}
+                        onClick={() => openRestore(backup)}
+                      >
+                        恢复
+                      </Button>
+                    </Space>
+                  </div>
+                )
+              })}
+            </div>
+            <Typography.Text type="secondary" className="backup-auto-hint">
+              关系标注按备份文件与当前密码库文件逐字节比较得出，不需要输入主密码；「备份后有修改」表示备份生成后密码库被保存过。
+            </Typography.Text>
+          </>
         )}
       </Space>
 

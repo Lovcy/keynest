@@ -427,6 +427,12 @@ body {
 
 /* ---------- 备份中心 ---------- */
 
+.backup-auto {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .backup-auto-hint {
   display: block;
 }

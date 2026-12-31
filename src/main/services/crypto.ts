@@ -282,9 +282,14 @@ export async function createVaultContainer(
   return { bytes: sealed.bytes, header: sealed.header, dek }
 }
 
-export function parseContainer(bytes: Buffer): ParsedContainer {
-  if (!Buffer.isBuffer(bytes) || bytes.length < 10 + TAG_BYTES + 1) throw corrupt()
-  if (bytes.length > VAULT_MAX_BYTES) throw corrupt()
+const CONTAINER_PREFIX_BYTES = 10
+
+/**
+ * 只读取并校验容器头部：不解密，也不要求密文段存在。
+ * 供「只需要密码库身份」的场景使用，例如备份中心免密判断备份是否属于当前密码库。
+ */
+export function parseContainerHeader(bytes: Buffer): VaultHeader {
+  if (!Buffer.isBuffer(bytes) || bytes.length < CONTAINER_PREFIX_BYTES) throw corrupt()
   if (!bytes.subarray(0, 4).equals(VAULT_MAGIC)) throw corrupt()
 
   const version = bytes.readUInt16BE(4)
@@ -293,11 +298,9 @@ export function parseContainer(bytes: Buffer): ParsedContainer {
 
   const headerLength = bytes.readUInt32BE(6)
   if (headerLength === 0 || headerLength > HEADER_MAX_BYTES) throw corrupt()
-  if (10 + headerLength >= bytes.length) throw corrupt()
+  if (CONTAINER_PREFIX_BYTES + headerLength > bytes.length) throw corrupt()
 
-  const headerRaw = Buffer.from(bytes.subarray(10, 10 + headerLength))
-  const payloadCiphertext = Buffer.from(bytes.subarray(10 + headerLength))
-  if (payloadCiphertext.length <= TAG_BYTES) throw corrupt()
+  const headerRaw = bytes.subarray(CONTAINER_PREFIX_BYTES, CONTAINER_PREFIX_BYTES + headerLength)
 
   let header: VaultHeader
   try {
@@ -316,6 +319,23 @@ export function parseContainer(bytes: Buffer): ParsedContainer {
   decodeBase64(header.wrappedDek.nonce, NONCE_BYTES)
   decodeBase64(header.wrappedDek.data, DEK_BYTES + TAG_BYTES)
   decodeBase64(header.payload.nonce, NONCE_BYTES)
+
+  return header
+}
+
+export function parseContainer(bytes: Buffer): ParsedContainer {
+  if (!Buffer.isBuffer(bytes) || bytes.length < CONTAINER_PREFIX_BYTES + TAG_BYTES + 1) {
+    throw corrupt()
+  }
+  if (bytes.length > VAULT_MAX_BYTES) throw corrupt()
+
+  const header = parseContainerHeader(bytes)
+  const headerLength = bytes.readUInt32BE(6)
+  const headerRaw = Buffer.from(
+    bytes.subarray(CONTAINER_PREFIX_BYTES, CONTAINER_PREFIX_BYTES + headerLength)
+  )
+  const payloadCiphertext = Buffer.from(bytes.subarray(CONTAINER_PREFIX_BYTES + headerLength))
+  if (payloadCiphertext.length <= TAG_BYTES) throw corrupt()
 
   return { header, headerRaw, payloadCiphertext }
 }

@@ -12,6 +12,7 @@ import {
   createVaultContainer,
   deriveKek,
   parseContainer,
+  parseContainerHeader,
   sealPayload,
   unlockVaultContainer,
   type VaultHeader
@@ -159,6 +160,50 @@ describe('容器创建与解析', () => {
     const unlocked = await unlockVaultContainer(sealed.bytes, PASSWORD)
     expect(unlocked.payload.vault.name).toBe('改名后的库')
     expect(unlocked.payload.vault.revision).toBe(2)
+  })
+})
+
+describe('容器头部解析', () => {
+  it('只读头部即可得到 vaultId，不需要密文段', async () => {
+    const { created, vaultId } = await createTestContainer()
+    const headerLength = created.bytes.readUInt32BE(6)
+    const headerOnly = created.bytes.subarray(0, 10 + headerLength)
+
+    expect(parseContainerHeader(headerOnly).vaultId).toBe(vaultId)
+    expect(parseContainerHeader(created.bytes).vaultId).toBe(vaultId)
+  })
+
+  it('头部截断、缺少载荷或头部非法时返回 E_FILE_CORRUPT', async () => {
+    const { created } = await createTestContainer()
+
+    expect(() => parseContainerHeader(created.bytes.subarray(0, 20))).toThrowError(
+      expect.objectContaining({ code: 'E_FILE_CORRUPT' })
+    )
+
+    const missingPayload = created.bytes.subarray(0, 10 + created.bytes.readUInt32BE(6))
+    expect(() => parseContainer(missingPayload)).toThrowError(
+      expect.objectContaining({ code: 'E_FILE_CORRUPT' })
+    )
+
+    const parsed = parseContainer(created.bytes)
+    const badHeader = rebuildWithHeader(
+      created.bytes,
+      { ...parsed.header, vaultId: 'not-a-uuid' },
+      parsed.payloadCiphertext
+    )
+    expect(() => parseContainerHeader(badHeader)).toThrowError(
+      expect.objectContaining({ code: 'E_FILE_CORRUPT' })
+    )
+  })
+
+  it('容器版本高于当前版本时返回 E_UNSUPPORTED_VERSION', async () => {
+    const { created } = await createTestContainer()
+    const badVersion = Buffer.from(created.bytes)
+    badVersion.writeUInt16BE(2, 4)
+
+    expect(() => parseContainerHeader(badVersion)).toThrowError(
+      expect.objectContaining({ code: 'E_UNSUPPORTED_VERSION' })
+    )
   })
 })
 

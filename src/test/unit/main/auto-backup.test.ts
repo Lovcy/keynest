@@ -50,6 +50,12 @@ afterEach(async () => {
 })
 
 describe('AutoBackupScheduler', () => {
+  it('默认延迟为 5 分钟', () => {
+    const fallback = new AutoBackupScheduler({ canRun: () => true })
+
+    expect(fallback.delayMs).toBe(5 * 60 * 1000)
+  })
+
   it('保存后延迟生成一份备份', async () => {
     scheduler.schedule(vaultPath)
 
@@ -93,5 +99,40 @@ describe('AutoBackupScheduler', () => {
     await sleep(DELAY_MS * 2)
 
     expect(await listBackups(vaultPath)).toHaveLength(0)
+  })
+
+  it('没有排队时 getSchedule 返回 null', () => {
+    expect(scheduler.getSchedule()).toBeNull()
+  })
+
+  it('排队后能读到预计触发时间与对应密码库', () => {
+    const before = Date.now()
+    scheduler.schedule(vaultPath)
+
+    const schedule = scheduler.getSchedule()
+    expect(schedule?.vaultPath).toBe(vaultPath)
+    expect(schedule?.fireAt).toBeGreaterThanOrEqual(before + DELAY_MS)
+    expect(schedule?.fireAt).toBeLessThanOrEqual(Date.now() + DELAY_MS)
+  })
+
+  it('连续保存后预计触发时间后移', async () => {
+    scheduler.schedule(vaultPath)
+    const first = scheduler.getSchedule()
+
+    await sleep(DELAY_MS / 2)
+    scheduler.schedule(vaultPath)
+    const second = scheduler.getSchedule()
+
+    expect(second?.fireAt).toBeGreaterThan(first?.fireAt ?? 0)
+  })
+
+  it('触发后与取消后都不再报告排队', async () => {
+    scheduler.schedule(vaultPath)
+    await waitForBackups(vaultPath, 1)
+    expect(scheduler.getSchedule()).toBeNull()
+
+    scheduler.schedule(vaultPath)
+    scheduler.cancel()
+    expect(scheduler.getSchedule()).toBeNull()
   })
 })

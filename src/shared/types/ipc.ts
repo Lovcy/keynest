@@ -2,7 +2,13 @@ import type { ErrorCode } from '../error-codes'
 import type { ImportSource } from '../import/source-rules'
 import type { MigrationMeta } from '../migrations'
 import type { PasswordGeneratorOptions } from '../password-generator'
-import type { BackupInfo, BackupPathInput, BackupRestoreResult, BackupVerifyResult } from './backup'
+import type {
+  BackupInfo,
+  BackupListResult,
+  BackupPathInput,
+  BackupRestoreResult,
+  BackupVerifyResult
+} from './backup'
 import type { BrowserSaveReply, BrowserSaveRequest } from './bridge'
 import type { Result } from './common'
 import type { AppSettings, VaultLibraryEntry } from './settings'
@@ -267,7 +273,8 @@ export interface WorkbenchApi {
     generate(options: PasswordGeneratorOptions): Promise<Result<GeneratePasswordResult>>
   }
   backup: {
-    list(): Promise<Result<BackupInfo[]>>
+    /** 备份列表与自动备份状态（开关、触发延迟、下次备份时间）。 */
+    list(): Promise<Result<BackupListResult>>
     create(): Promise<Result<BackupInfo>>
     verify(input: BackupPathInput): Promise<Result<BackupVerifyResult>>
     restore(input: BackupPathInput): Promise<Result<BackupRestoreResult>>
