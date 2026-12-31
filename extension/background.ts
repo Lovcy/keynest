@@ -13,6 +13,7 @@ import type { Result } from '@shared/types/common'
 import type { BridgePort } from './lib/bridge-client'
 import { handleInlineMessage, parseInlineRequest } from './lib/bridge-router'
 import { createBridgeClient } from './lib/bridge-client'
+import { connectBridgePort } from './lib/native-port'
 import { ensureContentScriptRegistration, type ScriptingApi } from './lib/register-content-script'
 
 function appNotRunning(): Result<never> {
@@ -33,6 +34,8 @@ export interface BackgroundRuntime {
     ) => void
   }
   connectNative: (name: string) => BridgePort
+  /** 读取并清除 `chrome.runtime.lastError`。 */
+  readLastError: () => void
 }
 
 /**
@@ -40,7 +43,10 @@ export interface BackgroundRuntime {
  */
 export function attachBackground(runtime: BackgroundRuntime, scripting: ScriptingApi): void {
   const client = createBridgeClient({
-    connectNative: (name) => runtime.connectNative(name)
+    connectNative: connectBridgePort(
+      (name) => runtime.connectNative(name),
+      () => runtime.readLastError()
+    )
   })
 
   void ensureContentScriptRegistration(scripting).catch((error: unknown) => {
@@ -64,6 +70,13 @@ export function attachBackground(runtime: BackgroundRuntime, scripting: Scriptin
 }
 
 attachBackground(
-  chrome.runtime as unknown as BackgroundRuntime,
+  {
+    onMessage: chrome.runtime.onMessage,
+    connectNative: (name) => chrome.runtime.connectNative(name),
+    readLastError: () => {
+      // 读一次即视为已处理，Chrome 不再把它记进扩展错误页。
+      void chrome.runtime.lastError
+    }
+  },
   chrome.scripting as unknown as ScriptingApi
 )

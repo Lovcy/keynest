@@ -3,6 +3,7 @@ import { FILL_MESSAGE_TYPE, READ_LOGIN_FIELDS_MESSAGE_TYPE } from './lib/content
 import type { FillReply, LoginFieldsReply } from './lib/content-script'
 import { createBridgeClient } from './lib/bridge-client'
 import type { LoginFields } from './lib/fill-fields'
+import { connectBridgePort } from './lib/native-port'
 import { startPopup } from './lib/popup-controller'
 import type { FillOutcome, PopupTarget } from './lib/popup-controller'
 import { originOf, pickTargetTab } from './lib/tab-target'
@@ -10,9 +11,15 @@ import { originOf, pickTargetTab } from './lib/tab-target'
 const root = document.getElementById('app')
 if (root === null) throw new Error('popup 根节点缺失')
 
-const client = createBridgeClient({
-  connectNative: (name) => chrome.runtime.connectNative(name)
-})
+const connectNative = connectBridgePort(
+  (name) => chrome.runtime.connectNative(name),
+  () => {
+    // 读一次即视为已处理，Chrome 不再把它记进扩展错误页。
+    void chrome.runtime.lastError
+  }
+)
+
+const client = createBridgeClient({ connectNative })
 
 async function resolveTarget(): Promise<PopupTarget | null> {
   const tabs = await chrome.tabs.query({})
